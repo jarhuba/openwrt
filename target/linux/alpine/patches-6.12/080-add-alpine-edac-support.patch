@@ -1,0 +1,9 @@
+--- a/drivers/edac/Kconfig
++++ b/drivers/edac/Kconfig
+@@ -561,4 +561,6 @@ config EDAC_NPCM
+ 	  error detection (in-line ECC in which a section 1/8th of the memory
+ 	  device used to store data is used for ECC storage).
+ 
++source "drivers/edac/al/Kconfig"
++
+ endif # EDAC

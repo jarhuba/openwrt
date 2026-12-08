@@ -1,0 +1,30 @@
+#!/bin/sh
+# FlightAware dump1090 9.0 removed the built-in HTTP server and no longer
+# accepts the --html-dir option (web UI is served by uhttpd on port 8080).
+# Upstream OpenWrt packages still ship option html_dir in /etc/config/dump1090
+# and pass --html-dir in /etc/init.d/dump1090, which causes dump1090 to abort.
+
+if [ -f /etc/config/dump1090 ]; then
+	. /lib/functions.sh
+
+	changed=0
+	clear_html_dir() {
+		local val
+		config_get val "$1" html_dir
+		if [ -n "$val" ]; then
+			uci -q delete "dump1090.$1.html_dir"
+			changed=1
+		fi
+	}
+
+	config_load dump1090
+	config_foreach clear_html_dir dump1090
+	[ "$changed" = "1" ] && uci commit dump1090
+fi
+
+if [ -f /etc/init.d/dump1090 ] && grep -q -- '--html-dir' /etc/init.d/dump1090; then
+	sed -i '/--html-dir/d' /etc/init.d/dump1090
+	chmod 0755 /etc/init.d/dump1090
+fi
+
+exit 0

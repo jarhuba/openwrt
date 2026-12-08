@@ -1,0 +1,7 @@
+
+#include "alpine-netgear.dtsi"
+
+/ {
+	model = "Netgear Nighthawk Pro Gaming XR700";
+	compatible = "netgear,xr700", "netgear,r9000", "annapurna-labs,alpine";
+};

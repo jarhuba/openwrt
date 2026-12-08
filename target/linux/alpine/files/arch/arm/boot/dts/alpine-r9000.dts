@@ -1,0 +1,7 @@
+
+#include "alpine-netgear.dtsi"
+
+/ {
+	model = "Netgear Nighthawk X10 R9000";
+	compatible = "netgear,r9000", "annapurna-labs,alpine";
+};
