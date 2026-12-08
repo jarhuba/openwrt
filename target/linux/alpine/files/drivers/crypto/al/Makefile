@@ -1,4 +1,5 @@
 ccflags-y := -I$(srctree)/arch/arm/mach-alpine/include
+ccflags-y += -Wno-error
 
 obj-$(CONFIG_CRYPTO_DEV_AL_CRYPTO) += al_crypto.o
 

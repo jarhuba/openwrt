@@ -7,6 +7,9 @@ CONFIG_TARGET_alpine=y
 CONFIG_TARGET_alpine_generic=y
 CONFIG_TARGET_alpine_generic_DEVICE_netgear_r9000=y
 
+# Default GCC toolchain implies KERNEL_WERROR; disable so vendor Alpine HAL builds cleanly
+# CONFIG_KERNEL_WERROR is not set
+
 # Enable ath10k hwmon thermal sensors (2.4 GHz / 5 GHz temps in `sensors` and LuCI Statistics)
 CONFIG_ATH10K_THERMAL=y
 

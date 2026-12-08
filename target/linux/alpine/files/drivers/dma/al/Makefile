@@ -1,4 +1,5 @@
 ccflags-y := -I$(srctree)/arch/arm/mach-alpine/include
+ccflags-y += -Wno-error
 
 obj-$(CONFIG_AL_DMA) += al_dma.o
 

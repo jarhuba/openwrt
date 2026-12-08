@@ -1,4 +1,5 @@
 ccflags-y := -I$(srctree)/arch/arm/mach-alpine/include
+ccflags-y += -Wno-error
 
 obj-$(CONFIG_NET_AL_ETH) += al_eth_drv.o
 

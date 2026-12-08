@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
 ccflags-$(CONFIG_ARCH_MULTIPLATFORM) := -I$(srctree)/$(src)/include
+ccflags-y += -Wno-error
 
 obj-y				+= alpine_machine.o
 obj-y				+= al_hal_serdes.o
