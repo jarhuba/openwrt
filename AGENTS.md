@@ -38,8 +38,8 @@
 ## 3. Live Router Role & Critical Safety Rules (If Flashing Later)
 - **Role:** 5 GHz AP + 10G SFP+/GbE switch + USB multimedia NAS (`ksmbd`, `wsdd2`, `avahi`, `minidlna`, `hd-idle`, `filebrowser`) + RTL-SDR v3 ADS-B (`dump1090-fa 10.2`, `rtl-sdr`) + mesh failover (`batman-adv` + `usteer`) + web console (`ttyd`) + diagnostics. Main router is a **Banana Pi R4** (`192.168.1.1`).
 - **Live IP:** `192.168.1.11/24` (static, DHCP/RA disabled on `lan`).
-- **CRITICAL NETWORK CONSTRAINT:** The uplink cable from the main router is physically plugged into the **WAN port (`eth2.2`)**, which is bridged into `br-lan` (`eth0`, `eth1.1`, `eth2.2`).
-  - **NEVER run `sysupgrade -n`** or reset `/etc/config/network` on the live router without explicit user preparation — defaults revert to `192.168.1.1` (IP conflict with Banana Pi R4) and remove `eth2.2` from `br-lan`, locking out remote access (router is in a garage).
+- **Physical uplink & bridge layout:** The uplink cable from the main router (`192.168.1.1`) was moved off the WAN port (`eth2.2`) to a **LAN port (`eth1.1`)**; `br-lan` should only bridge `eth0` (10G SFP+) and `eth1.1` (LAN) without `eth2.2`.
+  - **Safety rule when flashing/resetting:** Do **not** run `sysupgrade -n` while the uplink to Banana Pi R4 is connected unless prepared for local recovery — default OpenWrt config starts on `192.168.1.1` with DHCP enabled (IP conflict with Banana Pi R4 at `192.168.1.1`).
 
 ---
 
@@ -49,6 +49,7 @@
   - Preserves verified R9000/XR700 DTS (`alpine-netgear.dtsi`), `alpine/generic` subtarget, dual QCA8337 switch setup, 10G SFP+ `al_eth`, `mdio-al-gpio`, `al_crypto`, `al_nand`, `al_thermal`, `al_dma`, `al_edac`, and `cpuidle-alpine`.
   - Refreshed all 29 patches in `target/linux/alpine/patches-6.18/` (zero fuzz), including updated `130-ar8327-preserve-port5-status.patch` (DT-only `ar8327.c`/`ar8327.h`) and `150-add-alpine-crypto-support.patch`.
   - Refreshed `target/linux/alpine/config-6.18` (zero `listnewconfig` prompts; keeps `CONFIG_GPIO_PCA953X=y`, `CONFIG_SENSORS_G762=y`, `CONFIG_NVMEM_LAYOUT_U_BOOT_ENV=y`).
+  - Disabled `KERNEL_WERROR` in `configs/r9000.diffconfig` and added `ccflags-y += -Wno-error` in the 6 vendor Alpine HAL Makefiles (OpenWrt's default GCC toolchain implies `KERNEL_WERROR=y`, which breaks legacy Annapurna Labs HAL missing prototypes).
   - Updated Alpine kernel drivers for Linux 6.18 APIs & verified full `zImage`, DTBs, and module compilation + `MODPOST` with GCC 14.2:
     - `arch/arm/mach-alpine/alpine_machine.c`: `of_platform_populate(..., of_default_bus_match_table, ...)` -> `of_platform_default_populate(NULL, NULL, NULL)`.
     - `arch/arm/mach-alpine/pcie_of.c`: replaced removed `of_pci_parse_bus_range()` with direct `of_property_read_u32_array(np, "bus-range", ...)`.
@@ -60,7 +61,7 @@
   - `package/base-files/files/lib/upgrade/nand.sh`: OpenWrt PR `#26033` (propagate NAND `mtd`/`ubiupdatevol`/`flash_erase`/`nandwrite` failures during `sysupgrade`).
   - Note: OpenWrt `main` already includes `ksmbd` multi-iovec response signing (`502-v7.3-smb-server-fix-signing-multi-iov-response.patch`) and `xhci` disconnect fixes (`856-02/03-v7.3`).
 - **In-tree packages & config:**
-  - `package/alpine/alpine-fan-control` (`v2.0.0-r2`), `package/alpine/luci-app-r9000` (`v1.0.0-r2`), `99-dump1090-fix-html-dir`, `configs/r9000.diffconfig` (with `batman-adv`, `usteer`, NAS, RTL-SDR, Argon v3.2.0, Polish LuCI).
+  - `package/alpine/alpine-fan-control` (`v2.0.0-r2`), `package/alpine/luci-app-r9000` (`v1.0.0-r2`), `99-dump1090-fix-html-dir`, `configs/r9000.diffconfig` (with `batman-adv`, `usteer`, NAS, minimal `CONFIG_FFMPEG_SELECT_COMPONENTS=y` for `minidlna`, RTL-SDR, Argon v3.2.0, Polish LuCI).
 
 ---
 
