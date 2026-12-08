@@ -1,0 +1,66 @@
+# Netgear Nighthawk X10 R9000 (OpenWrt 25.12.6 / Linux 6.12.112)
+# Role: 5GHz AP + 10G SFP+/GbE switch + USB multimedia NAS + RTL-SDR ADS-B + diagnostics
+# Note: Before `make defconfig`, clone Argon v3 into package/openwrt-packages/luci-theme-argon:
+#   git clone -b v3.2.0 https://github.com/jerrykuku/luci-theme-argon.git package/openwrt-packages/luci-theme-argon
+
+CONFIG_TARGET_alpine=y
+CONFIG_TARGET_alpine_generic=y
+CONFIG_TARGET_alpine_generic_DEVICE_netgear_r9000=y
+
+# Enable ath10k hwmon thermal sensors (2.4 GHz / 5 GHz temps in `sensors` and LuCI Statistics)
+CONFIG_ATH10K_THERMAL=y
+
+# LuCI Web UI (OpenSSL + Argon v3 theme + Polish language for all LuCI apps)
+CONFIG_LUCI_LANG_pl=y
+CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-ssl-openssl=y
+CONFIG_PACKAGE_luci-mod-dashboard=y
+CONFIG_PACKAGE_luci-theme-argon=y
+CONFIG_PACKAGE_luci-app-ledtrig-switch=y
+
+# R9000 hardware control center (live overview, fan tuning, Wi-Fi repair) & monitoring
+CONFIG_PACKAGE_luci-app-r9000=y
+CONFIG_PACKAGE_lm-sensors=y
+CONFIG_PACKAGE_luci-app-statistics=y
+CONFIG_PACKAGE_collectd-mod-disk=y
+CONFIG_PACKAGE_collectd-mod-iwinfo=y
+CONFIG_PACKAGE_collectd-mod-ping=y
+CONFIG_PACKAGE_collectd-mod-sensors=y
+CONFIG_PACKAGE_collectd-mod-thermal=y
+
+# USB multimedia NAS (SMB/ksmbd, DLNA, discovery, disk tools & filesystems)
+CONFIG_PACKAGE_kmod-usb-storage-uas=y
+CONFIG_PACKAGE_kmod-fs-exfat=y
+CONFIG_PACKAGE_kmod-fs-ntfs3=y
+CONFIG_PACKAGE_luci-app-ksmbd=y
+CONFIG_PACKAGE_wsdd2=y
+CONFIG_PACKAGE_avahi-dbus-daemon=y
+CONFIG_PACKAGE_luci-app-minidlna=y
+CONFIG_PACKAGE_luci-app-hd-idle=y
+CONFIG_PACKAGE_smartmontools=y
+CONFIG_PACKAGE_luci-app-filebrowser=y
+
+# RTL-SDR v3 ADS-B aircraft tracking (dump1090 web map + rtl_tcp)
+CONFIG_PACKAGE_rtl-sdr=y
+CONFIG_PACKAGE_dump1090=y
+CONFIG_PACKAGE_luci-app-dump1090=y
+
+# Web console, Wake-on-LAN, networking & hardware diagnostics
+CONFIG_PACKAGE_luci-app-ttyd=y
+CONFIG_PACKAGE_luci-app-wol=y
+CONFIG_PACKAGE_kmod-sfp=y
+CONFIG_PACKAGE_i2c-tools=y
+CONFIG_PACKAGE_irqbalance=y
+CONFIG_PACKAGE_ethtool-full=y
+CONFIG_PACKAGE_iperf3-ssl=y
+CONFIG_PACKAGE_tcpdump-mini=y
+CONFIG_PACKAGE_htop=y
+CONFIG_PACKAGE_btop=y
+CONFIG_PACKAGE_mc=y
+CONFIG_PACKAGE_curl=y
+CONFIG_PACKAGE_socat=y
+CONFIG_PACKAGE_usbutils=y
+CONFIG_PACKAGE_pciutils=y
+CONFIG_PACKAGE_lsblk=y
+CONFIG_PACKAGE_dmesg=y
+CONFIG_PACKAGE_openssl-util=y

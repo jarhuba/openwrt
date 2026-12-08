@@ -1,0 +1,3 @@
+{
+  "install": "sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true && sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq flex bison gcc-multilib g++-multilib gettext python3-setuptools python3-dev swig xsltproc libelf-dev time && ./scripts/feeds update -a && ./scripts/feeds install -a && if [ ! -d package/openwrt-packages/luci-theme-argon ]; then mkdir -p package/openwrt-packages && git clone --depth 1 -b v3.2.0 https://github.com/jerrykuku/luci-theme-argon.git package/openwrt-packages/luci-theme-argon; fi && cp configs/r9000.diffconfig .config && make defconfig && make prereq"
+}
