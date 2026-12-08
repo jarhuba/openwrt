@@ -1,0 +1,24 @@
+#
+# Copyright (C) 2026 OpenWrt.org
+#
+
+. /lib/functions/uci-defaults.sh
+
+board_config_update
+
+board=$(board_name)
+
+case "$board" in
+netgear,r9000|\
+netgear,xr700)
+	ucidef_set_led_netdev "sfp" "SFP" "white:sfp" "eth0"
+	ucidef_set_led_switch "wan" "WAN" "white:wan" "switch0" "0x08"
+	ucidef_set_led_usbport "usb1" "USB 1" "white:usb1" "usb1-port1" "usb2-port1"
+	ucidef_set_led_usbport "usb2" "USB 2" "white:usb2" "usb1-port2" "usb2-port2"
+	ucidef_set_led_wlan "radio" "WiFi" "white:radio" "phy1tpt"
+	;;
+esac
+
+board_config_flush
+
+exit 0

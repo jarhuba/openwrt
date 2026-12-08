@@ -1,0 +1,22 @@
+--- a/drivers/thermal/Makefile
++++ b/drivers/thermal/Makefile
+@@ -68,3 +68,4 @@ obj-$(CONFIG_SPRD_THERMAL)	+= sprd_therm
+ obj-$(CONFIG_KHADAS_MCU_FAN_THERMAL)	+= khadas_mcu_fan.o
+ obj-$(CONFIG_LOONGSON2_THERMAL)	+= loongson2_thermal.o
+ obj-$(CONFIG_THERMAL_CORE_TESTING)	+= testing/
++obj-$(CONFIG_AL_THERMAL)	+= al/
+--- a/drivers/thermal/Kconfig
++++ b/drivers/thermal/Kconfig
+@@ -517,4 +517,12 @@ config LOONGSON2_THERMAL
+ 	  is higher than the high temperature threshold or lower than the low
+ 	  temperature threshold, the interrupt will occur.
+ 
++config AL_THERMAL
++	bool "Annapurna Labs thermal sensor driver"
++	depends on ARCH_ALPINE
++	depends on OF
++	help
++	  Enable this to plug the Annapurna Labs thermal sensor driver into the
++	  Linux thermal framework
++
+ endif

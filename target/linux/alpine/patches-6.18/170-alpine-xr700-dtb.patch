@@ -1,0 +1,9 @@
+--- a/arch/arm/boot/dts/Makefile
++++ b/arch/arm/boot/dts/Makefile
+@@ -40,4 +40,5 @@ subdir-y += xen
+ subdir-y += xilinx
+ 
+ dtb-$(CONFIG_ARCH_ALPINE) += \
+-	alpine-r9000.dtb
++	alpine-r9000.dtb \
++	alpine-xr700.dtb

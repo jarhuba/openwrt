@@ -1,0 +1,91 @@
+#!/bin/sh
+# Night-mode LED controller for Netgear Nighthawk X10 R9000 / XR700
+# Usage: r9000-led-ctl [on|off|toggle|status]
+
+STATE_FILE="/var/run/r9000-leds.state"
+
+get_active_trigger() {
+	local trig
+	trig="$(cat "$1/trigger" 2>/dev/null)"
+	case "$trig" in
+	*"["*"]"*)
+		trig="${trig#*\[}"
+		echo "${trig%%\]*}"
+		;;
+	*)
+		echo "none"
+		;;
+	esac
+}
+
+leds_off() {
+	local d name trig bright
+	if [ ! -f "$STATE_FILE" ]; then
+		: > "$STATE_FILE"
+		for d in /sys/class/leds/white:*; do
+			[ -d "$d" ] || continue
+			name="${d##*/}"
+			trig="$(get_active_trigger "$d")"
+			bright="$(cat "$d/brightness" 2>/dev/null || echo 0)"
+			printf '%s|%s|%s\n' "$name" "$trig" "$bright" >> "$STATE_FILE"
+		done
+	fi
+
+	for d in /sys/class/leds/white:*; do
+		[ -d "$d" ] || continue
+		echo none > "$d/trigger" 2>/dev/null
+		echo 0 > "$d/brightness" 2>/dev/null
+	done
+
+	logger -t r9000-led-ctl "LED night mode enabled (all LEDs off)."
+}
+
+leds_on() {
+	local name trig bright d
+	if [ -f "$STATE_FILE" ]; then
+		while IFS='|' read -r name trig bright; do
+			d="/sys/class/leds/$name"
+			[ -d "$d" ] || continue
+			[ -n "$trig" ] && echo "$trig" > "$d/trigger" 2>/dev/null
+			if [ "$trig" = "none" ] && [ -n "$bright" ]; then
+				echo "$bright" > "$d/brightness" 2>/dev/null
+			fi
+		done < "$STATE_FILE"
+		rm -f "$STATE_FILE"
+	fi
+
+	# Ensure UCI-configured LED triggers (netdev, switch0, usbport, phy1tpt) are restored
+	[ -x /etc/init.d/led ] && /etc/init.d/led restart >/dev/null 2>&1
+	[ -w /sys/class/leds/white:system/brightness ] && echo 255 > /sys/class/leds/white:system/brightness 2>/dev/null
+
+	logger -t r9000-led-ctl "LED night mode disabled (LEDs restored)."
+}
+
+case "$1" in
+off)
+	leds_off
+	;;
+on)
+	leds_on
+	;;
+toggle)
+	if [ -f "$STATE_FILE" ]; then
+		leds_on
+	else
+		leds_off
+	fi
+	;;
+status)
+	if [ -f "$STATE_FILE" ]; then
+		echo "off"
+	else
+		echo "on"
+	fi
+	;;
+*)
+	echo "Usage: $0 {on|off|toggle|status}" >&2
+	exit 1
+	;;
+esac
+
+exit 0
