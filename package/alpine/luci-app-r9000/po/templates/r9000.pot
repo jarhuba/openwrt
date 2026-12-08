@@ -1,0 +1,456 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-r9000 1.0.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "1×1 — Antenna 1 only (0x1, disables ANT 2–4)"
+msgstr ""
+
+msgid "2×2 — Antennas 1–2 (0x3, disables ANT 3–4)"
+msgstr ""
+
+msgid "3×3 — Antennas 1–3 (0x7, disables ANT 4)"
+msgstr ""
+
+msgid "4×4 — All antennas (Default, 0xf)"
+msgstr ""
+
+msgid "Abnormally low noise floor (%d dBm) detected. On Netgear R9000 this typically indicates a failed active-antenna LNA or RF power rail (e.g. R122/R123). Try stepping down antenna chains below (3×3 → 2×2 → 1×1) to isolate a single bad antenna, or disable this radio if all 4 chains are attenuated."
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Active receive antenna chains (usually matched to TX chainmask)."
+msgstr ""
+
+msgid "Active transmit antenna chains (contiguous QCA9984 mask)."
+msgstr ""
+
+msgid "Antenna %d (Chain %d): %s"
+msgstr ""
+
+msgid "Auto"
+msgstr ""
+
+msgid "CPU"
+msgstr ""
+
+msgid "CPU TEMP"
+msgstr ""
+
+msgid "CPU temperature"
+msgstr ""
+
+msgid "Channel / width"
+msgstr ""
+
+msgid "Channel busy"
+msgstr ""
+
+msgid "Channel width"
+msgstr ""
+
+msgid "Cleanly disable this wireless radio (recommended if its entire RF power rail has failed)."
+msgstr ""
+
+msgid "Click the fan to open Fan Tuning, or click an antenna / Wi-Fi card to open Wi-Fi Repair."
+msgstr ""
+
+msgid "Click to enable %d×%d (Antennas 1–%d)"
+msgstr ""
+
+msgid "Click to open Wi-Fi Repair"
+msgstr ""
+
+msgid "Clients / Avg RSSI"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Connected device"
+msgstr ""
+
+msgid "Controller"
+msgstr ""
+
+msgid "Cool"
+msgstr ""
+
+msgid "Current fan speed"
+msgstr ""
+
+msgid "Current operating point"
+msgstr ""
+
+msgid "Debug logging"
+msgstr ""
+
+msgid "Default (R9000)"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "Diagnose common Netgear R9000 active-antenna / RF failures and step down TX/RX antenna chains. Click any antenna on the diagram or adjust settings below, then click Save & Apply."
+msgstr ""
+
+msgid "Disable radio"
+msgstr ""
+
+msgid "Disabled"
+msgstr ""
+
+msgid "Down"
+msgstr ""
+
+msgid "Down / Inactive"
+msgstr ""
+
+msgid "Driver TX / RX mask"
+msgstr ""
+
+msgid "Elevated TX retries/failures detected. Stepping down to 3×3 or 2×2 antennas, lowering TX power, or narrowing channel width (HT20 / VHT40) may stabilize a degraded RF chain."
+msgstr ""
+
+msgid "Empty"
+msgstr ""
+
+msgid "Enabled"
+msgstr ""
+
+msgid "Enables or disables the fan control daemon."
+msgstr ""
+
+msgid "Ethernet & 10G SFP+ Ports"
+msgstr ""
+
+msgid "FAN SPEED"
+msgstr ""
+
+msgid "FRONT LED PANEL"
+msgstr ""
+
+msgid "Fan Curve & Live Operating Point"
+msgstr ""
+
+msgid "Fan Tuning"
+msgstr ""
+
+msgid "Fan Tuning Settings"
+msgstr ""
+
+msgid "Fan daemon OFF"
+msgstr ""
+
+msgid "Fan daemon ON"
+msgstr ""
+
+msgid "Fan speed"
+msgstr ""
+
+msgid "Fan: %s (target: %s) — Click to open Fan Tuning"
+msgstr ""
+
+msgid "Front Panel LEDs"
+msgstr ""
+
+msgid "Full duplex"
+msgstr ""
+
+msgid "Half duplex"
+msgstr ""
+
+msgid "Hardware Overview"
+msgstr ""
+
+msgid "Hardware mapping"
+msgstr ""
+
+msgid "Healthy"
+msgstr ""
+
+msgid "High TX Errors"
+msgstr ""
+
+msgid "Inactive"
+msgstr ""
+
+msgid "Interval in seconds between temperature checks and fan speed adjustments."
+msgstr ""
+
+msgid "LED"
+msgstr ""
+
+msgid "LED ON"
+msgstr ""
+
+msgid "Leave empty for regulatory automatic maximum, or set a lower value (e.g. 15–20 dBm) to test PA thermal stability."
+msgstr ""
+
+msgid "Link status"
+msgstr ""
+
+msgid "Live 1s refresh"
+msgstr ""
+
+msgid "Manual TX power limit (dBm)"
+msgstr ""
+
+msgid "Maximum fan speed (RPM)"
+msgstr ""
+
+msgid "Maximum temperature (°C)"
+msgstr ""
+
+msgid "Maximum temperature must be greater than medium temperature."
+msgstr ""
+
+msgid "Medium fan speed (RPM)"
+msgstr ""
+
+msgid "Medium temperature (°C)"
+msgstr ""
+
+msgid "Medium temperature must be greater than minimum temperature."
+msgstr ""
+
+msgid "Minimum fan speed (RPM)"
+msgstr ""
+
+msgid "Minimum temperature (°C)"
+msgstr ""
+
+msgid "Narrowing channel width (e.g. HT20 or VHT40) improves link margin on degraded RF hardware."
+msgstr ""
+
+msgid "No USB devices connected"
+msgstr ""
+
+msgid "No device"
+msgstr ""
+
+msgid "No device connected"
+msgstr ""
+
+msgid "No wireless radios found."
+msgstr ""
+
+msgid "Noise floor"
+msgstr ""
+
+msgid "Not detected"
+msgstr ""
+
+msgid "Note on ath10k (QCA9984) driver constraints: mainline ath10k only accepts contiguous antenna masks starting from Antenna 1 (4×4 = 0xf, 3×3 = 0x7, 2×2 = 0x3, 1×1 = 0x1). Non-contiguous masks are rejected by the driver to prevent QCA9984 firmware crashes."
+msgstr ""
+
+msgid "OFF"
+msgstr ""
+
+msgid "ON"
+msgstr ""
+
+msgid "Per-Radio Antenna & Stability Settings"
+msgstr ""
+
+msgid "Per-chain RSSI"
+msgstr ""
+
+msgid "Polling interval (s)"
+msgstr ""
+
+msgid "Port"
+msgstr ""
+
+msgid "Quick presets"
+msgstr ""
+
+msgid "Quiet"
+msgstr ""
+
+msgid "R9000 Configuration"
+msgstr ""
+
+msgid "REAR PANEL — ETHERNET & 10G SFP+"
+msgstr ""
+
+msgid "RF / LNA Fault Suspected"
+msgstr ""
+
+msgid "RX antenna chainmask"
+msgstr ""
+
+msgid "Radio temperature"
+msgstr ""
+
+msgid "Service status"
+msgstr ""
+
+msgid "Speed"
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "TX antenna chainmask"
+msgstr ""
+
+msgid "TX power"
+msgstr ""
+
+msgid "Target"
+msgstr ""
+
+msgid "Target fan speed"
+msgstr ""
+
+msgid "Target fan speed at medium temperature."
+msgstr ""
+
+msgid "Target fan speed at or above maximum temperature."
+msgstr ""
+
+msgid "Target fan speed at or below minimum temperature (0 stops the fan)."
+msgstr ""
+
+msgid "Temperature threshold for maximum fan speed."
+msgstr ""
+
+msgid "Temperature threshold for medium fan speed."
+msgstr ""
+
+msgid "Temperature threshold for minimum fan speed."
+msgstr ""
+
+msgid "Temperatures"
+msgstr ""
+
+msgid "The fan controller ships with safe factory-tuned defaults. Use presets or fine-tune the temperature-to-RPM curve below."
+msgstr ""
+
+msgid "Trigger"
+msgstr ""
+
+msgid "USB 3.0 Ports"
+msgstr ""
+
+msgid "USB 3.0 ports"
+msgstr ""
+
+msgid "USB Port"
+msgstr ""
+
+msgid "Unknown band"
+msgstr ""
+
+msgid "Unplugged"
+msgstr ""
+
+msgid "Up"
+msgstr ""
+
+msgid "VHT modes are only supported on the 5 GHz band. Use HT20 or HT40 for 2.4 GHz."
+msgstr ""
+
+msgid "Wi-Fi Repair"
+msgstr ""
+
+msgid "Wi-Fi Repair & Antenna Control"
+msgstr ""
+
+msgid "Wi-Fi sensors unavailable"
+msgstr ""
+
+msgid "Wired ports"
+msgstr ""
+
+msgid "Write verbose fan control diagnostics to the system log."
+msgstr ""
+
+msgid "active"
+msgstr ""
+
+msgid "connected"
+msgstr ""
+
+msgid "Also toggled by a short press of the physical WPS button."
+msgstr ""
+
+msgid "Capacity"
+msgstr ""
+
+msgid "Cooling margin in degrees Celsius before reducing fan speed (prevents rapid on/off cycling near threshold temperatures)."
+msgstr ""
+
+msgid "Device"
+msgstr ""
+
+msgid "Disk"
+msgstr ""
+
+msgid "FAILED"
+msgstr ""
+
+msgid "Filesystem"
+msgstr ""
+
+msgid "Free / Total"
+msgstr ""
+
+msgid "Model"
+msgstr ""
+
+msgid "Mount point"
+msgstr ""
+
+msgid "Mounted USB Storage"
+msgstr ""
+
+msgid "Night mode (LEDs off)"
+msgstr ""
+
+msgid "No USB block disks detected."
+msgstr ""
+
+msgid "No mounted USB storage partitions."
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "Power state"
+msgstr ""
+
+msgid "Refresh SMART (no spin-up)"
+msgstr ""
+
+msgid "Restore LEDs"
+msgstr ""
+
+msgid "SMART health"
+msgstr ""
+
+msgid "Standby"
+msgstr ""
+
+msgid "Standby (sleeping)"
+msgstr ""
+
+msgid "Temperature"
+msgstr ""
+
+msgid "Temperature hysteresis (°C)"
+msgstr ""
+
+msgid "USB Disks & SMART Health"
+msgstr ""
+
+msgid "Usage"
+msgstr ""
