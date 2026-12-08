@@ -56,6 +56,7 @@
   - `package/alpine/alpine-fan-control` (`v2.0.0-r2`): dynamic `g761` hwmon lookup, configurable hysteresis (`2°C` default), fixed `procd` init.
   - `package/alpine/luci-app-r9000` (`v1.0.0-r2`): 3-tab LuCI JS/ucode **R9000 Configuration** (live SVG Hardware Overview + LED Night Mode + USB mounts & standby-safe SMART health; Fan Tuning with curve & hysteresis; Wi-Fi Repair with contiguous `ath10k` chainmask selector & RF diagnostics) + Polish translation (`luci-i18n-r9000-pl`).
   - `target/linux/alpine/base-files/etc/uci-defaults/99-dump1090-fix-html-dir`: strips unsupported `--html-dir` for FlightAware `dump1090-fa 10.2`.
+  - **Mesh failover & roaming (`configs/r9000.diffconfig`):** `kmod-batman-adv` (B.A.T.M.A.N. V, BLA, DAT, MCAST), `batctl-full`, `luci-proto-batman-adv`, `usteer`, `luci-app-usteer` (default `wpad-openssl` full variant already includes `CONFIG_MESH=y`, WPA3-SAE, 802.11r/k/v).
 
 ---
 
