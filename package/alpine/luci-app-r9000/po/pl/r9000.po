@@ -1,0 +1,461 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-r9000 1.0.0\n"
+"PO-Revision-Date: 2026-12-08 00:00+0000\n"
+"Last-Translator: OpenWrt R9000 Contributors\n"
+"Language-Team: Polish\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "1×1 — Antenna 1 only (0x1, disables ANT 2–4)"
+msgstr "1×1 — Tylko Antena 1 (0x1, wyłącza ANT 2–4)"
+
+msgid "2×2 — Antennas 1–2 (0x3, disables ANT 3–4)"
+msgstr "2×2 — Anteny 1–2 (0x3, wyłącza ANT 3–4)"
+
+msgid "3×3 — Antennas 1–3 (0x7, disables ANT 4)"
+msgstr "3×3 — Anteny 1–3 (0x7, wyłącza ANT 4)"
+
+msgid "4×4 — All antennas (Default, 0xf)"
+msgstr "4×4 — Wszystkie anteny (Domyślnie, 0xf)"
+
+msgid "Abnormally low noise floor (%d dBm) detected. On Netgear R9000 this typically indicates a failed active-antenna LNA or RF power rail (e.g. R122/R123). Try stepping down antenna chains below (3×3 → 2×2 → 1×1) to isolate a single bad antenna, or disable this radio if all 4 chains are attenuated."
+msgstr "Wykryto nienormalnie niski poziom szumu (%d dBm). W Netgear R9000 oznacza to zazwyczaj uszkodzenie wzmacniacza LNA aktywnej anteny lub linii zasilania toru RF (np. R122/R123). Spróbuj zmniejszyć liczbę łańcuchów poniżej (3×3 → 2×2 → 1×1), aby odizolować pojedynczą uszkodzoną antenę, lub wyłącz to radio, jeśli tłumione są wszystkie 4 tory."
+
+msgid "Active"
+msgstr "Aktywna"
+
+msgid "Active receive antenna chains (usually matched to TX chainmask)."
+msgstr "Aktywne łańcuchy anten odbiorczych RX (zwykle identyczne z maską TX)."
+
+msgid "Active transmit antenna chains (contiguous QCA9984 mask)."
+msgstr "Aktywne łańcuchy anten nadawczych TX (ciągła maska QCA9984)."
+
+msgid "Antenna %d (Chain %d): %s"
+msgstr "Antena %d (Łańcuch %d): %s"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "CPU TEMP"
+msgstr "TEMP. CPU"
+
+msgid "CPU temperature"
+msgstr "Temperatura CPU"
+
+msgid "Channel / width"
+msgstr "Kanał / szerokość"
+
+msgid "Channel busy"
+msgstr "Zajętość kanału"
+
+msgid "Channel width"
+msgstr "Szerokość kanału"
+
+msgid "Cleanly disable this wireless radio (recommended if its entire RF power rail has failed)."
+msgstr "Wyłącza całkowicie to radio Wi-Fi (zalecane przy awarii całej linii zasilania RF)."
+
+msgid "Click the fan to open Fan Tuning, or click an antenna / Wi-Fi card to open Wi-Fi Repair."
+msgstr "Kliknij wentylator, aby przejść do strojenia wentylatora, lub antenę / kartę Wi-Fi, aby otworzyć naprawę Wi-Fi."
+
+msgid "Click to enable %d×%d (Antennas 1–%d)"
+msgstr "Kliknij, aby włączyć %d×%d (Anteny 1–%d)"
+
+msgid "Click to open Wi-Fi Repair"
+msgstr "Kliknij, aby otworzyć Naprawę Wi-Fi"
+
+msgid "Clients / Avg RSSI"
+msgstr "Klienci / Śr. RSSI"
+
+msgid "Connected"
+msgstr "Połączony"
+
+msgid "Connected device"
+msgstr "Podłączone urządzenie"
+
+msgid "Controller"
+msgstr "Kontroler"
+
+msgid "Cool"
+msgstr "Chłodny"
+
+msgid "Current fan speed"
+msgstr "Bieżąca prędkość wentylatora"
+
+msgid "Current operating point"
+msgstr "Aktualny punkt pracy"
+
+msgid "Debug logging"
+msgstr "Logowanie diagnostyczne"
+
+msgid "Default (R9000)"
+msgstr "Domyślny (R9000)"
+
+msgid "Details"
+msgstr "Szczegóły"
+
+msgid "Diagnose common Netgear R9000 active-antenna / RF failures and step down TX/RX antenna chains. Click any antenna on the diagram or adjust settings below, then click Save & Apply."
+msgstr "Diagnostyka typowych usterek aktywnych anten / toru RF w Netgear R9000 oraz redukcja łańcuchów TX/RX. Kliknij wybraną antenę na schemacie lub zmień parametry poniżej, a następnie kliknij Zapisz i zastosuj."
+
+msgid "Disable radio"
+msgstr "Wyłącz radio"
+
+msgid "Disabled"
+msgstr "Wyłączone"
+
+msgid "Down"
+msgstr "Brak"
+
+msgid "Down / Inactive"
+msgstr "Nieaktywne"
+
+msgid "Driver TX / RX mask"
+msgstr "Maska TX / RX sterownika"
+
+msgid "Elevated TX retries/failures detected. Stepping down to 3×3 or 2×2 antennas, lowering TX power, or narrowing channel width (HT20 / VHT40) may stabilize a degraded RF chain."
+msgstr "Wykryto podwyższoną liczbę retransmisji/błędów TX. Redukcja do 3×3 lub 2×2 anten, obniżenie mocy TX albo zawężenie kanału (HT20 / VHT40) może ustabilizować osłabiony tor RF."
+
+msgid "Empty"
+msgstr "Pusty"
+
+msgid "Enabled"
+msgstr "Włączone"
+
+msgid "Enables or disables the fan control daemon."
+msgstr "Włącza lub wyłącza demona sterowania wentylatorem."
+
+msgid "Ethernet & 10G SFP+ Ports"
+msgstr "Porty Ethernet i 10G SFP+"
+
+msgid "FAN SPEED"
+msgstr "OBROTY"
+
+msgid "FRONT LED PANEL"
+msgstr "PANEL DIOD LED"
+
+msgid "Fan Curve & Live Operating Point"
+msgstr "Krzywa wentylatora i bieżący punkt pracy"
+
+msgid "Fan Tuning"
+msgstr "Strojenie wentylatora"
+
+msgid "Fan Tuning Settings"
+msgstr "Parametry krzywej wentylatora"
+
+msgid "Fan daemon OFF"
+msgstr "Demon wentylatora WYŁ."
+
+msgid "Fan daemon ON"
+msgstr "Demon wentylatora WŁ."
+
+msgid "Fan speed"
+msgstr "Prędkość wentylatora"
+
+msgid "Fan: %s (target: %s) — Click to open Fan Tuning"
+msgstr "Wentylator: %s (cel: %s) — Kliknij, aby otworzyć strojenie"
+
+msgid "Front Panel LEDs"
+msgstr "Diody LED panelu przedniego"
+
+msgid "Full duplex"
+msgstr "Pełny dupleks"
+
+msgid "Half duplex"
+msgstr "Półdupleks"
+
+msgid "Hardware Overview"
+msgstr "Podgląd sprzętu"
+
+msgid "Hardware mapping"
+msgstr "Mapowanie sprzętowe"
+
+msgid "Healthy"
+msgstr "Sprawne"
+
+msgid "High TX Errors"
+msgstr "Wysokie błędy TX"
+
+msgid "Inactive"
+msgstr "Nieaktywna"
+
+msgid "Interval in seconds between temperature checks and fan speed adjustments."
+msgstr "Odstęp w sekundach między odczytami temperatury a regulacją obrotów wentylatora."
+
+msgid "LED"
+msgstr "Dioda LED"
+
+msgid "LED ON"
+msgstr "LED WŁ."
+
+msgid "Leave empty for regulatory automatic maximum, or set a lower value (e.g. 15–20 dBm) to test PA thermal stability."
+msgstr "Pozostaw puste dla automatycznego limitu regulacyjnego lub ustaw niższą wartość (np. 15–20 dBm), aby sprawdzić stabilność wzmacniacza PA."
+
+msgid "Link status"
+msgstr "Stan łącza"
+
+msgid "Live 1s refresh"
+msgstr "Odświeżanie co 1 s"
+
+msgid "Manual TX power limit (dBm)"
+msgstr "Ręczny limit mocy TX (dBm)"
+
+msgid "Maximum fan speed (RPM)"
+msgstr "Maksymalne obroty wentylatora (RPM)"
+
+msgid "Maximum temperature (°C)"
+msgstr "Temperatura maksymalna (°C)"
+
+msgid "Maximum temperature must be greater than medium temperature."
+msgstr "Temperatura maksymalna musi być wyższa niż temperatura średnia."
+
+msgid "Medium fan speed (RPM)"
+msgstr "Średnie obroty wentylatora (RPM)"
+
+msgid "Medium temperature (°C)"
+msgstr "Temperatura średnia (°C)"
+
+msgid "Medium temperature must be greater than minimum temperature."
+msgstr "Temperatura średnia musi być wyższa niż temperatura minimalna."
+
+msgid "Minimum fan speed (RPM)"
+msgstr "Minimalne obroty wentylatora (RPM)"
+
+msgid "Minimum temperature (°C)"
+msgstr "Temperatura minimalna (°C)"
+
+msgid "Narrowing channel width (e.g. HT20 or VHT40) improves link margin on degraded RF hardware."
+msgstr "Zawężenie szerokości kanału (np. HT20 lub VHT40) poprawia margines sygnału przy osłabionym torze RF."
+
+msgid "No USB devices connected"
+msgstr "Brak podłączonych urządzeń USB"
+
+msgid "No device"
+msgstr "Brak urządzenia"
+
+msgid "No device connected"
+msgstr "Brak podłączonego urządzenia"
+
+msgid "No wireless radios found."
+msgstr "Nie wykryto żadnych kart Wi-Fi."
+
+msgid "Noise floor"
+msgstr "Poziom szumu"
+
+msgid "Not detected"
+msgstr "Nie wykryto"
+
+msgid "Note on ath10k (QCA9984) driver constraints: mainline ath10k only accepts contiguous antenna masks starting from Antenna 1 (4×4 = 0xf, 3×3 = 0x7, 2×2 = 0x3, 1×1 = 0x1). Non-contiguous masks are rejected by the driver to prevent QCA9984 firmware crashes."
+msgstr "Uwaga dot. ograniczeń sterownika ath10k (QCA9984): mainline ath10k akceptuje wyłącznie ciągłe maski anten od Anteny 1 (4×4 = 0xf, 3×3 = 0x7, 2×2 = 0x3, 1×1 = 0x1). Maski nieciągłe są odrzucane przez sterownik, aby uniknąć zawieszania firmware QCA9984."
+
+msgid "OFF"
+msgstr "WYŁ."
+
+msgid "ON"
+msgstr "WŁ."
+
+msgid "Per-Radio Antenna & Stability Settings"
+msgstr "Ustawienia anten i stabilności dla każdego radia"
+
+msgid "Per-chain RSSI"
+msgstr "RSSI na łańcuchach"
+
+msgid "Polling interval (s)"
+msgstr "Interwał odczytu (s)"
+
+msgid "Port"
+msgstr "Port"
+
+msgid "Quick presets"
+msgstr "Szybkie profile"
+
+msgid "Quiet"
+msgstr "Cichy"
+
+msgid "R9000 Configuration"
+msgstr "Konfiguracja R9000"
+
+msgid "REAR PANEL — ETHERNET & 10G SFP+"
+msgstr "PANEL TYLNY — ETHERNET I 10G SFP+"
+
+msgid "RF / LNA Fault Suspected"
+msgstr "Podejrzenie usterki RF / LNA"
+
+msgid "RX antenna chainmask"
+msgstr "Maska anten odbiorczych (RX)"
+
+msgid "Radio temperature"
+msgstr "Temperatura radia"
+
+msgid "Service status"
+msgstr "Status usługi"
+
+msgid "Speed"
+msgstr "Prędkość"
+
+msgid "State"
+msgstr "Stan"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "TX antenna chainmask"
+msgstr "Maska anten nadawczych (TX)"
+
+msgid "TX power"
+msgstr "Moc TX"
+
+msgid "Target"
+msgstr "Cel"
+
+msgid "Target fan speed"
+msgstr "Docelowa prędkość wentylatora"
+
+msgid "Target fan speed at medium temperature."
+msgstr "Docelowa prędkość wentylatora przy temperaturze średniej."
+
+msgid "Target fan speed at or above maximum temperature."
+msgstr "Docelowa prędkość wentylatora przy temperaturze maksymalnej lub wyższej."
+
+msgid "Target fan speed at or below minimum temperature (0 stops the fan)."
+msgstr "Docelowa prędkość wentylatora przy temperaturze minimalnej lub niższej (0 zatrzymuje wentylator)."
+
+msgid "Temperature threshold for maximum fan speed."
+msgstr "Próg temperatury dla maksymalnych obrotów wentylatora."
+
+msgid "Temperature threshold for medium fan speed."
+msgstr "Próg temperatury dla średnich obrotów wentylatora."
+
+msgid "Temperature threshold for minimum fan speed."
+msgstr "Próg temperatury dla minimalnych obrotów wentylatora."
+
+msgid "Temperatures"
+msgstr "Temperatury"
+
+msgid "The fan controller ships with safe factory-tuned defaults. Use presets or fine-tune the temperature-to-RPM curve below."
+msgstr "Kontroler wentylatora ma bezpieczne ustawienia domyślne. Możesz użyć gotowych profili lub ręcznie dostroić krzywą temperatura–obroty poniżej."
+
+msgid "Trigger"
+msgstr "Wyzwalacz"
+
+msgid "USB 3.0 Ports"
+msgstr "Porty USB 3.0"
+
+msgid "USB 3.0 ports"
+msgstr "Porty USB 3.0"
+
+msgid "USB Port"
+msgstr "Port USB"
+
+msgid "Unknown band"
+msgstr "Nieznane pasmo"
+
+msgid "Unplugged"
+msgstr "Odłączony"
+
+msgid "Up"
+msgstr "Aktywny"
+
+msgid "VHT modes are only supported on the 5 GHz band. Use HT20 or HT40 for 2.4 GHz."
+msgstr "Tryby VHT są obsługiwane wyłącznie w paśmie 5 GHz. Dla 2.4 GHz wybierz HT20 lub HT40."
+
+msgid "Wi-Fi Repair"
+msgstr "Naprawa Wi-Fi"
+
+msgid "Wi-Fi Repair & Antenna Control"
+msgstr "Naprawa Wi-Fi i sterowanie antenami"
+
+msgid "Wi-Fi sensors unavailable"
+msgstr "Brak odczytu czujników Wi-Fi"
+
+msgid "Wired ports"
+msgstr "Porty przewodowe"
+
+msgid "Write verbose fan control diagnostics to the system log."
+msgstr "Zapisuje szczegółowe komunikaty diagnostyczne wentylatora w logu systemowym."
+
+msgid "active"
+msgstr "aktywne"
+
+msgid "connected"
+msgstr "podłączone"
+
+msgid "Also toggled by a short press of the physical WPS button."
+msgstr "Przełączane również krótkim naciśnięciem fizycznego przycisku WPS."
+
+msgid "Capacity"
+msgstr "Pojemność"
+
+msgid "Cooling margin in degrees Celsius before reducing fan speed (prevents rapid on/off cycling near threshold temperatures)."
+msgstr "Margines schłodzenia w stopniach Celsjusza przed obniżeniem obrotów wentylatora (zapobiega częstemu włączaniu/wyłączaniu przy progu)."
+
+msgid "Device"
+msgstr "Urządzenie"
+
+msgid "Disk"
+msgstr "Dysk"
+
+msgid "FAILED"
+msgstr "BŁĄD"
+
+msgid "Filesystem"
+msgstr "System plików"
+
+msgid "Free / Total"
+msgstr "Wolne / Razem"
+
+msgid "Model"
+msgstr "Model"
+
+msgid "Mount point"
+msgstr "Punkt montowania"
+
+msgid "Mounted USB Storage"
+msgstr "Zamontowana pamięć USB"
+
+msgid "Night mode (LEDs off)"
+msgstr "Tryb nocny (wygaś diody)"
+
+msgid "No USB block disks detected."
+msgstr "Nie wykryto dysków blokowych USB."
+
+msgid "No mounted USB storage partitions."
+msgstr "Brak zamontowanych partycji USB."
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Power state"
+msgstr "Stan zasilania"
+
+msgid "Refresh SMART (no spin-up)"
+msgstr "Odśwież SMART (bez wybudzania)"
+
+msgid "Restore LEDs"
+msgstr "Przywróć diody"
+
+msgid "SMART health"
+msgstr "Stan SMART"
+
+msgid "Standby"
+msgstr "Uśpiony"
+
+msgid "Standby (sleeping)"
+msgstr "Uśpiony (standby)"
+
+msgid "Temperature"
+msgstr "Temperatura"
+
+msgid "Temperature hysteresis (°C)"
+msgstr "Histereza temperatury (°C)"
+
+msgid "USB Disks & SMART Health"
+msgstr "Dyski USB i diagnostyka SMART"
+
+msgid "Usage"
+msgstr "Zajętość"
