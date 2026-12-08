@@ -35,8 +35,8 @@
 ## 3. Live Router Role & Critical Safety Rules (If Flashing Later)
 - **Role:** 5 GHz AP + 10G SFP+/GbE switch + USB multimedia NAS (`ksmbd`, `wsdd2`, `avahi`, `minidlna`, `hd-idle`, `filebrowser`) + RTL-SDR v3 ADS-B (`dump1090-fa 10.2`, `rtl-sdr`) + web console (`ttyd`) + diagnostics. Main router is a **Banana Pi R4** (`192.168.1.1`).
 - **Live IP:** `192.168.1.11/24` (static, DHCP/RA disabled on `lan`).
-- **CRITICAL NETWORK CONSTRAINT:** The uplink cable from the main router is physically plugged into the **WAN port (`eth2.2`)**, which is bridged into `br-lan` (`eth0`, `eth1.1`, `eth2.2`).
-  - **NEVER run `sysupgrade -n`** or reset `/etc/config/network` on the live router without explicit user preparation — defaults revert to `192.168.1.1` (IP conflict with Banana Pi R4) and remove `eth2.2` from `br-lan`, locking out remote access (router is in a garage).
+- **Physical uplink & bridge layout:** The uplink cable from the main router (`192.168.1.1`) was moved off the WAN port (`eth2.2`) to a **LAN port (`eth1.1`)**; `br-lan` should only bridge `eth0` (10G SFP+) and `eth1.1` (LAN) without `eth2.2`.
+  - **Safety rule when flashing/resetting:** Do **not** run `sysupgrade -n` while the uplink to Banana Pi R4 is connected unless prepared for local recovery — default OpenWrt config starts on `192.168.1.1` with DHCP enabled (IP conflict with Banana Pi R4 at `192.168.1.1`).
 
 ---
 
