@@ -55,10 +55,12 @@
     - `arch/arm/mach-alpine/pcie_of.c`: replaced removed `of_pci_parse_bus_range()` with direct `of_property_read_u32_array(np, "bus-range", ...)`.
     - `drivers/crypto/al/al_crypto_aead.c`: replaced removed `scatterwalk_copychunks()`/`scatterwalk_done()` with `scatterwalk_map_and_copy()`.
 - **Backported upstream Linux 7.3/7.4 & OpenWrt PR fixes:**
+  - `package/kernel/mac80211/patches/ath10k/993..994`: OpenWrt PR `#26253` (release PCI interrupt mode on probe failure + spread QCA9984 copy-engine MSI vectors over CPUs with clean 1-MSI fallback).
   - `package/kernel/mac80211/patches/ath10k/996..998`: upstream Linux 7.3/7.4 `ath10k` bugfixes (`f78210dd4b` RX failure HW recovery, `1c1a208e65` safe IDR TX cleanup, `51222df62c` WMI 10.4 bundled mgmt TX completion status).
   - `package/kernel/mac80211/patches/subsys/514..515`: OpenWrt PR `#25761` (`phyXtpt` LED counts delivered data only and stays solid below 12 KiB/s idle floor — improves `white:radio`).
   - `package/network/services/hostapd/patches/928-*`: OpenWrt PR `#26652` (defer 802.11r FT PTK installation until association — eliminates false `key addition failed` logs during `usteer` roaming).
   - `package/base-files/files/lib/upgrade/nand.sh`: OpenWrt PR `#26033` (propagate NAND `mtd`/`ubiupdatevol`/`flash_erase`/`nandwrite` failures during `sysupgrade`).
+  - `patches/feeds/packages/` (applied via `./scripts/apply-feed-patches.sh`): `openwrt/packages#31426` (`ttyd` early exit fix with `libwebsockets 5.1`) and `openwrt/packages#20206` (`dump1090` config/init switch realignment removing obsolete `--html-dir`).
   - Note: OpenWrt `main` already includes `ksmbd` multi-iovec response signing (`502-v7.3-smb-server-fix-signing-multi-iov-response.patch`) and `xhci` disconnect fixes (`856-02/03-v7.3`).
 - **In-tree packages & config:**
   - `package/alpine/alpine-fan-control` (`v2.0.0-r2`), `package/alpine/luci-app-r9000` (`v1.0.0-r2`), `99-dump1090-fix-html-dir`, `configs/r9000.diffconfig` (with `batman-adv`, `usteer`, NAS, minimal `CONFIG_FFMPEG_SELECT_COMPONENTS=y` for `minidlna`, RTL-SDR, Argon v3.2.0, Polish LuCI).
@@ -68,6 +70,7 @@
 ## 5. How to Build Cleanly (Other PC or Cloud CI)
 ```bash
 ./scripts/feeds update -a
+./scripts/apply-feed-patches.sh
 ./scripts/feeds install -a
 
 # Argon v3 is a single-package repo (cannot be a src-git feed because include/scan.mk expects subdirs)
