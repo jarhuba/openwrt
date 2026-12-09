@@ -1,0 +1,128 @@
+#!/bin/sh
+
+TEMP_AT_LAST_SPEED_CHANGE=""
+
+# Temperatures in millidegrees Celsius and target speeds in RPM
+TEMP_LOW="$1"
+SPEED_LOW="$2"
+TEMP_MID="$3"
+SPEED_MID="$4"
+TEMP_HIGH="$5"
+SPEED_HIGH="$6"
+SLEEP_INTERVAL="$7"
+DEBUG="$8"
+HYSTERESIS="${9:-2000}"
+
+find_fan_target() {
+	local d name
+	for d in /sys/class/hwmon/hwmon*; do
+		[ -f "$d/fan1_target" ] || continue
+		name="$(cat "$d/name" 2>/dev/null)"
+		if [ "$name" = "g761" ]; then
+			echo "$d/fan1_target"
+			return 0
+		fi
+	done
+	for d in /sys/class/hwmon/hwmon*; do
+		if [ -f "$d/fan1_target" ]; then
+			echo "$d/fan1_target"
+			return 0
+		fi
+	done
+	return 1
+}
+
+FILE_SPEED="$(find_fan_target)"
+FILE_TEMP='/sys/class/thermal/thermal_zone0/temp'
+{ [ -n "$FILE_SPEED" ] && [ -f "$FILE_SPEED" ] && [ -f "$FILE_TEMP" ]; } || {
+	logger -t alpine-fan-controller "invalid hwmon or thermal sysfs files"
+	exit 1
+}
+
+[ -n "$SLEEP_INTERVAL" ] && [ "$SLEEP_INTERVAL" -ge 1 ] 2>/dev/null || SLEEP_INTERVAL=5
+[ -n "$DEBUG" ] && [ "$DEBUG" -gt 0 ] 2>/dev/null || DEBUG=0
+[ -n "$HYSTERESIS" ] && [ "$HYSTERESIS" -ge 0 ] 2>/dev/null || HYSTERESIS=2000
+
+# Ensure temperature points are strictly increasing to avoid division by zero
+[ "$TEMP_MID" -gt "$TEMP_LOW" ] || TEMP_MID=$((TEMP_LOW + 1))
+[ "$TEMP_HIGH" -gt "$TEMP_MID" ] || TEMP_HIGH=$((TEMP_MID + 1))
+
+debug() {
+	[ "$DEBUG" -gt 0 ] && logger -t alpine-fan-controller "$*"
+}
+
+set_speed() {
+	NEW_SPEED="$1"
+	OLD_SPEED="$(cat "$FILE_SPEED" 2>/dev/null)"
+
+	debug "current speed: $OLD_SPEED, requested speed: $NEW_SPEED, temp: $TEMP"
+
+	if [ -z "$TEMP_AT_LAST_SPEED_CHANGE" ]; then
+		debug "initial fan speed set to $NEW_SPEED at temp $TEMP"
+		echo "$NEW_SPEED" > "$FILE_SPEED"
+		TEMP_AT_LAST_SPEED_CHANGE="$TEMP"
+		return 0
+	fi
+
+	if [ "$NEW_SPEED" -eq "$OLD_SPEED" ] 2>/dev/null; then
+		return 0
+	fi
+
+	if [ "$NEW_SPEED" -gt "$OLD_SPEED" ] 2>/dev/null; then
+		# Always ramp fan speed UP immediately for thermal safety
+		debug "ramping up to $NEW_SPEED RPM (temp: $TEMP)"
+		echo "$NEW_SPEED" > "$FILE_SPEED"
+		TEMP_AT_LAST_SPEED_CHANGE="$TEMP"
+	elif [ $((TEMP + HYSTERESIS)) -le "$TEMP_AT_LAST_SPEED_CHANGE" ]; then
+		# Step fan speed DOWN only once cooled by at least HYSTERESIS
+		debug "stepping down to $NEW_SPEED RPM (temp: $TEMP, last change: $TEMP_AT_LAST_SPEED_CHANGE)"
+		echo "$NEW_SPEED" > "$FILE_SPEED"
+		TEMP_AT_LAST_SPEED_CHANGE="$TEMP"
+	else
+		debug "holding $OLD_SPEED RPM (hysteresis ${HYSTERESIS}mC; step-down at <= $((TEMP_AT_LAST_SPEED_CHANGE - HYSTERESIS)))"
+	fi
+}
+
+interpolate_speed() {
+	TEMP="$(cat "$FILE_TEMP")"
+	debug "current temp: $TEMP"
+
+	if [ "$TEMP" -le "$TEMP_LOW" ]; then
+		SPEED="$SPEED_LOW"
+	elif [ "$TEMP" -ge "$TEMP_HIGH" ]; then
+		SPEED="$SPEED_HIGH"
+	elif [ "$TEMP" -eq "$TEMP_MID" ]; then
+		SPEED="$SPEED_MID"
+	elif [ "$TEMP" -lt "$TEMP_MID" ]; then
+		SPEED=$(( ( ( ( TEMP - TEMP_LOW ) * ( SPEED_MID - SPEED_LOW ) ) / ( TEMP_MID - TEMP_LOW ) ) + SPEED_LOW ))
+		debug "interpolated speed for temp $TEMP: $SPEED"
+	elif [ "$TEMP" -gt "$TEMP_MID" ]; then
+		SPEED=$(( ( ( ( TEMP - TEMP_MID ) * ( SPEED_HIGH - SPEED_MID ) ) / ( TEMP_HIGH - TEMP_MID ) ) + SPEED_MID ))
+		debug "interpolated speed for temp $TEMP: $SPEED"
+	else
+		debug "unable to parse temperature: $TEMP"
+		return 1
+	fi
+
+	set_speed "$SPEED"
+}
+
+reset_on_exit() {
+	logger -t alpine-fan-controller "exiting, setting safe fan speed (4000 RPM)"
+	echo 4000 > "$FILE_SPEED"
+	exit 0
+}
+
+FAN_TEST_LOCK='/var/run/r9000-fan-test.lock'
+
+trap "reset_on_exit" INT TERM
+
+while :; do
+	if [ -f "$FAN_TEST_LOCK" ]; then
+		TEMP_AT_LAST_SPEED_CHANGE=""
+		sleep "$SLEEP_INTERVAL"
+		continue
+	fi
+	interpolate_speed
+	sleep "$SLEEP_INTERVAL"
+done
