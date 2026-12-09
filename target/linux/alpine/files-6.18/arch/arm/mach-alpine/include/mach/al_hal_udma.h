@@ -1,5 +1,37 @@
-/* SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause */
-/* Copyright (C) 2013 Annapurna Labs Ltd. */
+/*******************************************************************************
+Copyright (C) 2013 Annapurna Labs Ltd.
+
+This file may be licensed under the terms of the Annapurna Labs Commercial
+License Agreement.
+
+Alternatively, this file can be distributed under the terms of the GNU General
+Public License V2 as published by the Free Software Foundation and can be
+found at http://www.gnu.org/licenses/gpl-2.0.html
+
+Alternatively, redistribution and use in source and binary forms, with or
+without modification, are permitted provided that the following conditions are
+met:
+
+    *     Redistributions of source code must retain the above copyright notice,
+	  this list of conditions and the following disclaimer.
+
+    *     Redistributions in binary form must reproduce the above copyright
+	  notice, this list of conditions and the following disclaimer in
+	  the documentation and/or other materials provided with the
+	  distribution.
+
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+*******************************************************************************/
 
 /**
  * @defgroup group_udma_api API
@@ -24,9 +56,18 @@
 #include <mach/al_hal_common.h>
 #include <mach/al_hal_udma_regs.h>
 
+/* *INDENT-OFF* */
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* *INDENT-ON* */
+
 #define DMA_MAX_Q 	4
 #define AL_UDMA_MIN_Q_SIZE 	4
 #define AL_UDMA_MAX_Q_SIZE 	(1 << 16) /* hw can do more, but we limit it */
+
+/* Default Max number of descriptors supported per action */
+#define AL_UDMA_DEFAULT_MAX_ACTN_DESCS	16
 
 #define DMA_RING_ID_MASK	0x3
 /* New registers ?? */
@@ -58,6 +99,7 @@ union al_udma_desc {
 /* TX desc length and control fields */
 
 #define AL_M2S_DESC_CONCAT		AL_BIT(31)	/* concatenate */
+#define AL_M2S_DESC_DMB			AL_BIT(30)
 						/** Data Memory Barrier */
 #define AL_M2S_DESC_NO_SNOOP_H		AL_BIT(29)
 #define AL_M2S_DESC_INT_EN		AL_BIT(28)	/** enable interrupt */
@@ -66,11 +108,16 @@ union al_udma_desc {
 #define AL_M2S_DESC_RING_ID_SHIFT	24
 #define AL_M2S_DESC_RING_ID_MASK 	(0x3 << AL_M2S_DESC_RING_ID_SHIFT)
 #define AL_M2S_DESC_META_DATA		AL_BIT(23)
+#define AL_M2S_DESC_DUMMY		AL_BIT(22) /* for Metdata only */
+#define AL_M2S_DESC_LEN_ADJ_SHIFT	20
+#define AL_M2S_DESC_LEN_ADJ_MASK	(0x7 << AL_M2S_DESC_LEN_ADJ_SHIFT)
 #define AL_M2S_DESC_LEN_SHIFT		0
 #define AL_M2S_DESC_LEN_MASK		(0xfffff << AL_M2S_DESC_LEN_SHIFT)
 
 #define AL_S2M_DESC_NO_SNOOP_H		AL_BIT(29)
+#define AL_S2M_DESC_INT_EN		AL_BIT(28)	/** enable interrupt */
 #define AL_S2M_DESC_RING_ID_SHIFT	24
+#define AL_S2M_DESC_RING_ID_MASK 	(0x3 << AL_S2M_DESC_RING_ID_SHIFT)
 #define AL_S2M_DESC_LEN_SHIFT		0
 #define AL_S2M_DESC_LEN_MASK		(0xffff << AL_S2M_DESC_LEN_SHIFT)
 
@@ -93,12 +140,26 @@ union al_udma_cdesc {
 /* TX/RX common completion desc ctrl_meta feilds */
 #define AL_UDMA_CDESC_ERROR		AL_BIT(31)
 #define AL_UDMA_CDESC_LAST		AL_BIT(27)
+#define AL_UDMA_CDESC_FIRST		AL_BIT(26)
 /* word 2 */
 #define AL_UDMA_CDESC_BUF2_USED		AL_BIT(31)
 /** Basic Buffer structure */
 struct al_buf {
 	al_phys_addr_t addr; /**< Buffer physical address */
 	uint32_t len; /**< Buffer lenght in bytes */
+};
+
+/** Block is a set of buffers that belong to same source or destination */
+struct al_block {
+	struct al_buf *bufs; /**< The buffers of the block */
+	uint32_t num; /**< Number of buffers of the block */
+
+	/**<
+	 * VMID to be assigned to the block descriptors
+	 * Requires VMID in descriptor to be enabled for the specific UDMA
+	 * queue.
+	 */
+	uint16_t vmid;
 };
 
 /** UDMA type */
@@ -200,6 +261,7 @@ struct __cache_aligned al_udma_q {
 				  */
 	uint32_t comp_ring_id;	/**< current completion Ring Id */
 
+
 	al_phys_addr_t desc_phy_base; /**< submission desc. physical base */
 	al_phys_addr_t cdesc_phy_base; /**< completion desc. physical base */
 
@@ -226,6 +288,7 @@ struct al_udma {
 	union udma_regs __iomem *udma_regs; /* pointer to the UDMA registers */
 	struct al_udma_q udma_q[DMA_MAX_Q];	/* Array of UDMA Qs pointers */
 };
+
 
 /*
  * Configurations
@@ -307,6 +370,7 @@ int al_udma_state_set(struct al_udma *udma, enum al_udma_state state);
  * @return the UDMA state as reported by the hardware.
  */
 enum al_udma_state al_udma_state_get(struct al_udma *udma);
+
 
 /**
  * enable/disable udma queue
@@ -433,6 +497,7 @@ static INLINE int al_udma_desc_action_add(struct al_udma_q *udma_q,
 	return 0;
 }
 
+#define cdesc_is_first(flags) ((flags) & AL_UDMA_CDESC_FIRST)
 #define cdesc_is_last(flags) ((flags) & AL_UDMA_CDESC_LAST)
 
 /**
@@ -533,6 +598,7 @@ uint32_t al_udma_cdesc_packet_get(
 	((volatile union al_udma_cdesc *) ((udma_q)->cdesc_base_ptr +	\
 				(idx) * (udma_q)->cdesc_size))
 
+
 /**
  * return number of all completed descriptors in the completion ring
  *
@@ -585,6 +651,12 @@ static INLINE int al_udma_cdesc_ack(struct al_udma_q *udma_q, uint32_t num)
 
 	return 0;
 }
+
+/* *INDENT-OFF* */
+#ifdef __cplusplus
+}
+#endif
+/* *INDENT-ON* */
 
 #endif /* __AL_HAL_UDMA_H__ */
 /** @} end of UDMA group */
