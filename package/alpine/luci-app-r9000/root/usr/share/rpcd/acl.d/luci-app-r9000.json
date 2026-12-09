@@ -10,7 +10,7 @@
 		},
 		"write": {
 			"ubus": {
-				"luci.r9000": [ "set_leds_mode" ]
+				"luci.r9000": [ "set_leds_mode", "test_fan" ]
 			},
 			"uci": [ "alpine-fan-control", "wireless" ]
 		}

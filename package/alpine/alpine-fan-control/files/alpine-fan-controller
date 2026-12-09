@@ -113,9 +113,16 @@ reset_on_exit() {
 	exit 0
 }
 
+FAN_TEST_LOCK='/var/run/r9000-fan-test.lock'
+
 trap "reset_on_exit" INT TERM
 
 while :; do
+	if [ -f "$FAN_TEST_LOCK" ]; then
+		TEMP_AT_LAST_SPEED_CHANGE=""
+		sleep "$SLEEP_INTERVAL"
+		continue
+	fi
 	interpolate_speed
 	sleep "$SLEEP_INTERVAL"
 done

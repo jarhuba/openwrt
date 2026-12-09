@@ -33,10 +33,10 @@ var PRESETS = {
 	}
 };
 
-function renderFanCurveSVG(curve, cpuTempMc, currentRpm) {
+function renderFanCurveSVG(curve, cpuTempMc, currentRpm, radios, testActive) {
 	var S = r9000.S;
-	var padL = 56, padR = 24, padT = 20, padB = 34;
-	var w = 680, h = 230;
+	var padL = 56, padR = 24, padT = 26, padB = 38;
+	var w = 680, h = 245;
 	var plotW = w - padL - padR;
 	var plotH = h - padT - padB;
 	var minT = 20, maxT = 85;
@@ -53,7 +53,7 @@ function renderFanCurveSVG(curve, cpuTempMc, currentRpm) {
 	}
 
 	var nodes = [];
-	var t, r;
+	var t, r, i;
 
 	// Grid lines
 	for (r = 0; r <= maxRpm; r += 1000) {
@@ -65,12 +65,36 @@ function renderFanCurveSVG(curve, cpuTempMc, currentRpm) {
 	for (t = 20; t <= 80; t += 10) {
 		var gx = mapX(t);
 		nodes.push(S('line', { x1: gx, y1: padT, x2: gx, y2: h - padB, stroke: 'rgba(148,163,184,0.12)', 'stroke-width': 1 }));
-		nodes.push(S('text', { x: gx, y: h - 14, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': 10 }, t + '\u00b0C'));
+		nodes.push(S('text', { x: gx, y: h - 16, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': 10 }, t + '\u00b0C'));
 	}
 
 	// Axes
 	nodes.push(S('line', { x1: padL, y1: padT, x2: padL, y2: h - padB, stroke: '#475569', 'stroke-width': 1.5 }));
 	nodes.push(S('line', { x1: padL, y1: h - padB, x2: w - padR, y2: h - padB, stroke: '#475569', 'stroke-width': 1.5 }));
+
+	// Radio temperature markers along X axis (5 GHz & 2.4 GHz ath10k_hwmon)
+	if (radios && radios.length) {
+		for (i = 0; i < radios.length; i++) {
+			var rad = radios[i];
+			if ((rad.band !== '5g' && rad.band !== '2g') || rad.temp_mc == null)
+				continue;
+			var rt = rad.temp_mc / 1000;
+			var rx = mapX(rt);
+			var col = (rad.band === '5g') ? '#a78bfa' : '#f472b6';
+			var lbl = (rad.band === '5g') ? '5G' : '2.4G';
+			nodes.push(S('g', {}, [
+				S('title', {}, (rad.band === '5g' ? '5 GHz' : '2.4 GHz') + ': ' + rt.toFixed(1) + ' \u00b0C'),
+				S('line', {
+					x1: rx, y1: padT, x2: rx, y2: h - padB,
+					stroke: col, 'stroke-width': 1.2, 'stroke-dasharray': '3,4', opacity: '0.65'
+				}),
+				S('text', {
+					x: rx, y: h - 3, 'text-anchor': 'middle',
+					fill: col, 'font-size': 8.5, 'font-weight': '700'
+				}, lbl + ' ' + Math.round(rt) + '\u00b0')
+			]));
+		}
+	}
 
 	var p0x = mapX(minT), p0y = mapY(curve.min_speed);
 	var p1x = mapX(curve.min_temp), p1y = mapY(curve.min_speed);
@@ -89,6 +113,31 @@ function renderFanCurveSVG(curve, cpuTempMc, currentRpm) {
 	var areaPoints = linePoints + ' ' + p4x + ',' + mapY(0) + ' ' + p0x + ',' + mapY(0);
 
 	nodes.push(S('polygon', { points: areaPoints, fill: 'rgba(56,189,248,0.14)' }));
+
+	// Cool-down hysteresis curve (shifted left by hysteresis degrees)
+	var hyst = curve.hysteresis || 0;
+	if (hyst > 0) {
+		var hPoints = [
+			mapX(minT) + ',' + p0y,
+			mapX(curve.min_temp - hyst) + ',' + p1y,
+			mapX(curve.mid_temp - hyst) + ',' + p2y,
+			mapX(curve.max_temp - hyst) + ',' + p3y,
+			mapX(maxT) + ',' + p4y
+		].join(' ');
+
+		nodes.push(S('polyline', {
+			points: hPoints,
+			fill: 'none',
+			stroke: '#f59e0b',
+			'stroke-width': 1.8,
+			'stroke-dasharray': '5,4',
+			'stroke-linejoin': 'round',
+			opacity: '0.88'
+		}, [
+			S('title', {}, _('Cool-down curve (-%d \u00b0C hysteresis)').format(hyst))
+		]));
+	}
+
 	nodes.push(S('polyline', {
 		points: linePoints,
 		fill: 'none',
@@ -103,7 +152,7 @@ function renderFanCurveSVG(curve, cpuTempMc, currentRpm) {
 		{ x: p3x, y: p3y, label: curve.max_temp + '\u00b0C / ' + curve.max_speed }
 	];
 
-	for (var i = 0; i < pts.length; i++) {
+	for (i = 0; i < pts.length; i++) {
 		nodes.push(S('circle', { cx: pts[i].x, cy: pts[i].y, r: 5, fill: '#0ea5e9', stroke: '#e0f2fe', 'stroke-width': 1.8 }));
 		nodes.push(S('text', {
 			x: pts[i].x,
@@ -115,13 +164,21 @@ function renderFanCurveSVG(curve, cpuTempMc, currentRpm) {
 		}, pts[i].label));
 	}
 
+	// Compact legend inside top-left
+	nodes.push(S('line', { x1: padL + 10, y1: 12, x2: padL + 28, y2: 12, stroke: '#38bdf8', 'stroke-width': 2.4 }));
+	nodes.push(S('text', { x: padL + 34, y: 15, fill: '#cbd5e1', 'font-size': 9.5 }, _('Ramp-up')));
+	if (hyst > 0) {
+		nodes.push(S('line', { x1: padL + 110, y1: 12, x2: padL + 128, y2: 12, stroke: '#f59e0b', 'stroke-width': 1.8, 'stroke-dasharray': '5,4' }));
+		nodes.push(S('text', { x: padL + 134, y: 15, fill: '#fde68a', 'font-size': 9.5 }, _('Cool-down (-%d \u00b0C)').format(hyst)));
+	}
+
 	// Live operating point
 	if (cpuTempMc != null && currentRpm != null) {
 		var curT = cpuTempMc / 1000;
 		var cx = mapX(curT);
 		var cy = mapY(currentRpm);
-		nodes.push(S('circle', { cx: cx, cy: cy, r: 9, fill: 'rgba(52,211,153,0.28)' }));
-		nodes.push(S('circle', { cx: cx, cy: cy, r: 5, fill: '#34d399', stroke: '#ffffff', 'stroke-width': 1.6 }, [
+		nodes.push(S('circle', { cx: cx, cy: cy, r: testActive ? 12 : 9, fill: testActive ? 'rgba(251,191,36,0.34)' : 'rgba(52,211,153,0.28)' }));
+		nodes.push(S('circle', { cx: cx, cy: cy, r: 5, fill: testActive ? '#fbbf24' : '#34d399', stroke: '#ffffff', 'stroke-width': 1.6 }, [
 			S('title', {}, _('Current operating point') + ': ' + curT.toFixed(1) + ' \u00b0C / ' + currentRpm + ' RPM')
 		]));
 	}
@@ -140,6 +197,12 @@ function renderFanCards(status, fanRunning) {
 		if (radios[i].band === '2g') r2 = radios[i];
 	}
 
+	var statusBadge = fan.test_active
+		? E('span', { 'class': 'r9000-badge r9000-badge-warn' }, _('Testing (3000 RPM)'))
+		: E('span', {
+			'class': 'r9000-badge ' + (fanRunning ? 'r9000-badge-ok' : 'r9000-badge-err')
+		}, fanRunning ? _('Active') : _('Inactive'));
+
 	return E('div', { 'class': 'r9000-grid' }, [
 		E('div', { 'class': 'r9000-metric-card' }, [
 			E('div', { 'class': 'r9000-metric-label' }, _('Current fan speed')),
@@ -148,9 +211,7 @@ function renderFanCards(status, fanRunning) {
 		]),
 		E('div', { 'class': 'r9000-metric-card' }, [
 			E('div', { 'class': 'r9000-metric-label' }, _('Service status')),
-			E('div', { 'class': 'r9000-metric-value' }, E('span', {
-				'class': 'r9000-badge ' + (fanRunning ? 'r9000-badge-ok' : 'r9000-badge-err')
-			}, fanRunning ? _('Active') : _('Inactive'))),
+			E('div', { 'class': 'r9000-metric-value' }, statusBadge),
 			E('div', { 'class': 'r9000-metric-sub' }, _('Controller') + ': ' + (fan.driver || 'g761') + (fan.hwmon ? ' (' + fan.hwmon + ')' : ''))
 		]),
 		E('div', { 'class': 'r9000-metric-card' }, [
@@ -159,6 +220,15 @@ function renderFanCards(status, fanRunning) {
 			E('div', { 'class': 'r9000-metric-sub' }, '5 GHz: ' + (r5 ? r9000.formatTemp(r5.temp_mc) : '-') + ' \u00b7 2.4 GHz: ' + (r2 ? r9000.formatTemp(r2.temp_mc) : '-'))
 		])
 	]);
+}
+
+function triggerWidgetChange(uiEl) {
+	if (!uiEl || !uiEl.node)
+		return;
+	var target = uiEl.node.querySelector('input, select') || uiEl.node;
+	try {
+		target.dispatchEvent(new Event('change', { bubbles: true }));
+	} catch (e) {}
 }
 
 return view.extend({
@@ -177,6 +247,9 @@ return view.extend({
 		var latestData = initial;
 		var cardsHost = E('div', { 'id': 'r9000-fan-cards' });
 		var curveHost = E('div', { 'class': 'r9000-curve-wrap', 'id': 'r9000-fan-curve' });
+		var testBtnHost = E('span', { 'id': 'r9000-fan-test-host' });
+		var testBusy = false;
+		var fastTimer = null;
 
 		function getFirstSid() {
 			var secs = uci.sections('alpine-fan-control', 'alpine-fan-control');
@@ -203,15 +276,63 @@ return view.extend({
 				mid_temp: getNum('mid_temp', 50),
 				mid_speed: getNum('mid_speed', 2500),
 				max_temp: getNum('max_temp', 65),
-				max_speed: getNum('max_speed', 4000)
+				max_speed: getNum('max_speed', 4000),
+				hysteresis: getNum('hysteresis', 2)
 			};
+		}
+
+		function renderTestButton(active) {
+			var busy = testBusy || active;
+			dom.content(testBtnHost, E('button', {
+				'type': 'button',
+				'class': 'btn cbi-button r9000-test-btn' + (busy ? ' r9000-test-btn-active' : ''),
+				'disabled': busy ? 'disabled' : null,
+				'title': _('Briefly spin the fan at 3000 RPM for 5 seconds to verify fan operation, then return to automatic control.'),
+				'click': runFanTest
+			}, busy ? _('Testing fan (3000 RPM)...') : _('Test fan (5s \u00b7 3000 RPM)')));
 		}
 
 		function refreshVisuals() {
 			var status = latestData.status || {};
 			var fan = status.fan || {};
 			dom.content(cardsHost, renderFanCards(status, latestData.fanRunning));
-			dom.content(curveHost, renderFanCurveSVG(readCurveValues(), status.cpu_temp_mc, fan.rpm));
+			dom.content(curveHost, renderFanCurveSVG(readCurveValues(), status.cpu_temp_mc, fan.rpm, status.radios, !!fan.test_active));
+			renderTestButton(!!fan.test_active);
+		}
+
+		function runFanTest() {
+			if (testBusy)
+				return;
+			testBusy = true;
+			renderTestButton(true);
+
+			r9000.testFan(3000, 5).then(function() {
+				var ticks = 0;
+				if (fastTimer)
+					window.clearInterval(fastTimer);
+				fastTimer = window.setInterval(function() {
+					ticks++;
+					if (!document.getElementById('r9000-fan-cards') || ticks > 9) {
+						window.clearInterval(fastTimer);
+						fastTimer = null;
+						testBusy = false;
+						if (document.getElementById('r9000-fan-cards'))
+							refreshVisuals();
+						return;
+					}
+					r9000.fetchAll().then(function(data) {
+						if (!document.getElementById('r9000-fan-cards'))
+							return;
+						latestData = data;
+						if (ticks >= 6 && !(data.status && data.status.fan && data.status.fan.test_active))
+							testBusy = false;
+						refreshVisuals();
+					});
+				}, 1000);
+			}).catch(function() {
+				testBusy = false;
+				renderTestButton(false);
+			});
 		}
 
 		function applyPreset(key) {
@@ -223,8 +344,10 @@ return view.extend({
 			var fields = [ 'min_temp', 'min_speed', 'mid_temp', 'mid_speed', 'max_temp', 'max_speed', 'hysteresis', 'interval' ];
 			for (var i = 0; i < fields.length; i++) {
 				var el = fanSection.getUIElement(sid, fields[i]);
-				if (el)
+				if (el) {
 					el.setValue(p[fields[i]]);
+					triggerWidgetChange(el);
+				}
 			}
 			refreshVisuals();
 		}
@@ -270,7 +393,9 @@ return view.extend({
 							'type': 'button',
 							'class': 'btn cbi-button',
 							'click': function() { applyPreset('cool'); }
-						}, _('Cool'))
+						}, _('Cool')),
+						E('span', { 'style': 'flex:1 1 auto' }),
+						testBtnHost
 					])
 				])
 			]);
@@ -351,6 +476,7 @@ return view.extend({
 		o.datatype = 'range(0,15)';
 		o.default = '2';
 		o.rmempty = false;
+		o.onchange = refreshVisuals;
 
 		o = fanSection.option(form.Value, 'interval', _('Polling interval (s)'),
 			_('Interval in seconds between temperature checks and fan speed adjustments.'));

@@ -84,18 +84,30 @@ function renderPortsTable(status) {
 			E('th', { 'class': 'th' }, _('Hardware mapping')),
 			E('th', { 'class': 'th' }, _('Link status')),
 			E('th', { 'class': 'th' }, _('Speed')),
-			E('th', { 'class': 'th' }, _('Details'))
+			E('th', { 'class': 'th' }, _('Traffic & CRC errors'))
 		])
 	];
 
 	for (var i = 0; i < defs.length; i++) {
 		var d = defs[i];
 		var p = ports[d.key] || { link: false, speed: 0, duplex: false };
-		var details = '-';
-		if (d.key === 'sfp' && p.rx_bytes != null) {
-			details = 'RX: ' + r9000.formatBytes(p.rx_bytes) + ' / TX: ' + r9000.formatBytes(p.tx_bytes);
-		} else if (p.link) {
-			details = p.duplex ? _('Full duplex') : _('Half duplex');
+		var errs = (p.rx_errors || 0) + (p.tx_errors || 0);
+		var detailNodes = [];
+
+		if (p.link) {
+			detailNodes.push(document.createTextNode(p.duplex ? _('Full duplex') : _('Half duplex')));
+			if (p.rx_bytes != null && p.tx_bytes != null) {
+				detailNodes.push(document.createTextNode(' \u00b7 RX ' + r9000.formatBytes(p.rx_bytes) + ' / TX ' + r9000.formatBytes(p.tx_bytes) + ' '));
+			} else {
+				detailNodes.push(document.createTextNode(' '));
+			}
+			detailNodes.push(E('span', {
+				'class': 'r9000-badge ' + (errs > 0 ? 'r9000-badge-warn' : 'r9000-badge-ok')
+			}, errs > 0 ? _('%d CRC err').format(errs) : _('0 err')));
+		} else if (d.key === 'sfp' && p.rx_bytes != null) {
+			detailNodes.push(document.createTextNode('RX ' + r9000.formatBytes(p.rx_bytes) + ' / TX ' + r9000.formatBytes(p.tx_bytes)));
+		} else {
+			detailNodes.push(document.createTextNode('-'));
 		}
 
 		rows.push(E('tr', { 'class': 'tr' }, [
@@ -105,11 +117,71 @@ function renderPortsTable(status) {
 				'class': 'r9000-badge ' + (p.link ? 'r9000-badge-ok' : 'r9000-badge-muted')
 			}, p.link ? _('Connected') : _('Unplugged'))),
 			E('td', { 'class': 'td' }, p.link ? r9000.formatSpeed(p.speed) : '-'),
-			E('td', { 'class': 'td' }, details)
+			E('td', { 'class': 'td' }, detailNodes)
 		]));
 	}
 
-	return E('table', { 'class': 'table' }, rows);
+	var out = [ E('table', { 'class': 'table' }, rows) ];
+
+	var domInfo = ports.sfp && ports.sfp.dom;
+	if (domInfo) {
+		var label = [ domInfo.vendor, domInfo.part_number ].filter(Boolean).join(' ') || _('SFP+ Transceiver');
+		out.push(E('div', { 'class': 'r9000-alert r9000-alert-info', 'style': 'margin-top:0.65rem' }, [
+			E('strong', {}, _('10G SFP+ Optical Diagnostics (DDM/DOM)') + ': '),
+			document.createTextNode(label +
+				(domInfo.temp_c != null ? (' \u00b7 ' + domInfo.temp_c.toFixed(1) + ' \u00b0C') : '') +
+				(domInfo.tx_power_dbm != null ? (' \u00b7 TX: ' + domInfo.tx_power_dbm.toFixed(2) + ' dBm') : '') +
+				(domInfo.rx_power_dbm != null ? (' \u00b7 RX: ' + domInfo.rx_power_dbm.toFixed(2) + ' dBm') : '') +
+				(domInfo.voltage_v != null ? (' \u00b7 ' + domInfo.voltage_v.toFixed(2) + ' V') : ''))
+		]));
+	}
+
+	return E('div', {}, out);
+}
+
+function renderServicesGrid(status) {
+	var svcs = status.services || {};
+	var host = window.location.hostname || '192.168.1.11';
+	var defs = [
+		{ key: 'ksmbd',    title: 'SMB NAS (ksmbd)',     sub: '\\\\' + host + '\\Media', href: null },
+		{ key: 'minidlna', title: 'DLNA (miniDLNA)',     sub: 'http://' + host + ':8200', href: 'http://' + host + ':8200' },
+		{ key: 'ttyd',     title: _('Web Terminal (ttyd)'), sub: 'http://' + host + ':7681', href: 'http://' + host + ':7681' },
+		{ key: 'dump1090', title: 'ADS-B Radar (dump1090)', sub: 'http://' + host + ':8080', href: 'http://' + host + ':8080' },
+		{ key: 'hd-idle',  title: _('Disk Spindown (hd-idle)'), sub: _('Auto standby'), href: null },
+		{ key: 'usteer',   title: _('Wi-Fi Roaming (usteer)'),  sub: '802.11k/v', href: null }
+	];
+
+	var cards = [];
+	for (var i = 0; i < defs.length; i++) {
+		var d = defs[i];
+		var s = svcs[d.key];
+		if (!s || !s.installed)
+			continue;
+
+		var subText = d.sub;
+		if (d.key === 'dump1090' && s.running && s.aircraft != null) {
+			subText = _('%d aircraft tracked').format(s.aircraft) + ' \u00b7 :8080';
+		}
+
+		var subEl = (d.href && s.running)
+			? E('a', { 'class': 'r9000-svc-link', 'href': d.href, 'target': '_blank', 'rel': 'noopener' }, subText + ' \u2197')
+			: E('span', { 'class': 'r9000-metric-sub' }, subText);
+
+		cards.push(E('div', { 'class': 'r9000-svc-card' }, [
+			E('div', { 'class': 'r9000-svc-head' }, [
+				E('strong', {}, d.title),
+				E('span', {
+					'class': 'r9000-badge ' + (s.running ? 'r9000-badge-ok' : 'r9000-badge-muted')
+				}, s.running ? _('Running') : _('Stopped'))
+			]),
+			subEl
+		]));
+	}
+
+	if (!cards.length)
+		return E('em', {}, _('No optional services detected.'));
+
+	return E('div', { 'class': 'r9000-services-grid' }, cards);
 }
 
 function usbPortLabel(slot) {
@@ -295,6 +367,7 @@ return view.extend({
 		var svgHost = E('div', { 'class': 'r9000-svg-box', 'id': 'r9000-svg-host' });
 		var metricsHost = E('div', { 'id': 'r9000-metrics-host' });
 		var portsHost = E('div', { 'id': 'r9000-ports-host' });
+		var servicesHost = E('div', { 'id': 'r9000-services-host' });
 		var extrasHost = E('div', { 'id': 'r9000-extras-host' });
 		var smartHost = E('div', { 'id': 'r9000-smart-host' });
 		var ledBtnHost = E('span', { 'id': 'r9000-led-btn-host' });
@@ -333,6 +406,7 @@ return view.extend({
 			dom.content(svgHost, r9000.renderRouterSVG(status, fanRunning));
 			dom.content(metricsHost, renderMetrics(status, fanRunning));
 			dom.content(portsHost, renderPortsTable(status));
+			dom.content(servicesHost, renderServicesGrid(status));
 			dom.content(extrasHost, renderUsbAndLeds(status));
 			renderLedButton(!!status.leds_night_mode);
 		}
@@ -396,6 +470,10 @@ return view.extend({
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', {}, _('Ethernet & 10G SFP+ Ports')),
 				portsHost
+			]),
+			E('div', { 'class': 'cbi-section' }, [
+				E('h3', {}, _('R9000 Services & Quick Links')),
+				servicesHost
 			]),
 			extrasHost,
 			E('div', { 'class': 'cbi-section' }, [

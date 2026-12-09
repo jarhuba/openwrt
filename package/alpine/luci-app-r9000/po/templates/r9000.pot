@@ -454,3 +454,105 @@ msgstr ""
 
 msgid "Usage"
 msgstr ""
+
+msgid "%d CRC err"
+msgstr ""
+
+msgid "%d aircraft tracked"
+msgstr ""
+
+msgid "0 err"
+msgstr ""
+
+msgid "10G SFP+ Optical Diagnostics (DDM/DOM)"
+msgstr ""
+
+msgid "Abnormally low noise floor (%d dBm) and high RX MPDU error rate (%s%%) detected."
+msgstr ""
+
+msgid "Abnormally low noise floor (%d dBm) detected."
+msgstr ""
+
+msgid "Auto standby"
+msgstr ""
+
+msgid "Briefly spin the fan at 3000 RPM for 5 seconds to verify fan operation, then return to automatic control."
+msgstr ""
+
+msgid "Channel %s is performing a mandatory 60-second DFS radar availability check (CAC). Clients will be able to connect automatically once the countdown finishes."
+msgstr ""
+
+msgid "Cool-down (-%d °C)"
+msgstr ""
+
+msgid "Cool-down curve (-%d °C hysteresis)"
+msgstr ""
+
+msgid "DFS CAC"
+msgstr ""
+
+msgid "DFS CAC (%ds)"
+msgstr ""
+
+msgid "Disk Spindown (hd-idle)"
+msgstr ""
+
+msgid "Fan test active"
+msgstr ""
+
+msgid "Hide unused 60 GHz radio (Wil6210)"
+msgstr ""
+
+msgid "High RX MPDU error rate (%s%%) detected in ath10k firmware counters."
+msgstr ""
+
+msgid "No optional services detected."
+msgstr ""
+
+msgid "Note on ath10k (QCA9984): mainline ath10k only accepts contiguous antenna masks from Antenna 1 (4×4 = 0xf, 3×3 = 0x7, 2×2 = 0x3, 1×1 = 0x1). For long-term stability on QCA9984, 4×4 or disabling a faulty band is recommended; stepped-down masks are best used for diagnostics. In 1×1 mode TX-STBC and beamformer options are adjusted automatically so hostapd starts cleanly."
+msgstr ""
+
+msgid "On Netgear R9000 this typically indicates a failed active-antenna LNA or RF power rail (e.g. R122/R123). Try stepping down antenna chains below (3×3 → 2×2 → 1×1) to isolate a single bad antenna, or disable this radio if all 4 chains are attenuated."
+msgstr ""
+
+msgid "R9000 Services & Quick Links"
+msgstr ""
+
+msgid "RX MPDU errors"
+msgstr ""
+
+msgid "Ramp-up"
+msgstr ""
+
+msgid "Running"
+msgstr ""
+
+msgid "SFP+ Transceiver"
+msgstr ""
+
+msgid "Show unused 60 GHz radio (Wil6210)"
+msgstr ""
+
+msgid "Stopped"
+msgstr ""
+
+msgid "Test fan (5s · 3000 RPM)"
+msgstr ""
+
+msgid "Testing (3000 RPM)"
+msgstr ""
+
+msgid "Testing fan (3000 RPM)..."
+msgstr ""
+
+msgid "Traffic & CRC errors"
+msgstr ""
+
+msgid "Unused (60 GHz)"
+msgstr ""
+
+msgid "Web Terminal (ttyd)"
+msgstr ""
+
+msgid "Wi-Fi Roaming (usteer)"
+msgstr ""

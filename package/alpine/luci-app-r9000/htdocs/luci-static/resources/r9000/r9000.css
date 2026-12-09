@@ -404,3 +404,65 @@
 .r9000-bar-err {
 	background: #ef4444;
 }
+
+.r9000-badge-info {
+	background: rgba(14, 165, 233, 0.18);
+	color: #38bdf8;
+	border: 1px solid rgba(56, 189, 248, 0.38);
+}
+
+.r9000-diag-ok {
+	color: #10b981;
+}
+
+.r9000-diag-warn {
+	color: #f59e0b;
+}
+
+.r9000-diag-err {
+	color: #ef4444;
+}
+
+.r9000-toggle-60g {
+	display: flex;
+	justify-content: flex-end;
+}
+
+.r9000-test-btn-active {
+	border-color: #f59e0b !important;
+	color: #f59e0b !important;
+}
+
+.r9000-services-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+	gap: 0.7rem;
+}
+
+.r9000-svc-card {
+	border: 1px solid rgba(128, 128, 128, 0.24);
+	background: rgba(128, 128, 128, 0.05);
+	border-radius: 10px;
+	padding: 0.7rem 0.9rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+}
+
+.r9000-svc-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.r9000-svc-link {
+	font-size: 0.82rem;
+	font-weight: 600;
+	color: #38bdf8;
+	text-decoration: none;
+}
+
+.r9000-svc-link:hover {
+	text-decoration: underline;
+}

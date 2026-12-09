@@ -459,3 +459,105 @@ msgstr "Dyski USB i diagnostyka SMART"
 
 msgid "Usage"
 msgstr "Zajętość"
+
+msgid "%d CRC err"
+msgstr "%d błędów CRC"
+
+msgid "%d aircraft tracked"
+msgstr "Śledzone samoloty: %d"
+
+msgid "0 err"
+msgstr "0 błędów"
+
+msgid "10G SFP+ Optical Diagnostics (DDM/DOM)"
+msgstr "Diagnostyka optyczna 10G SFP+ (DDM/DOM)"
+
+msgid "Abnormally low noise floor (%d dBm) and high RX MPDU error rate (%s%%) detected."
+msgstr "Wykryto nienormalnie niski poziom szumu (%d dBm) oraz wysoki odsetek błędów RX MPDU (%s%%)."
+
+msgid "Abnormally low noise floor (%d dBm) detected."
+msgstr "Wykryto nienormalnie niski poziom szumu (%d dBm)."
+
+msgid "Auto standby"
+msgstr "Automatyczne usypianie"
+
+msgid "Briefly spin the fan at 3000 RPM for 5 seconds to verify fan operation, then return to automatic control."
+msgstr "Uruchamia wentylator na 3000 RPM przez 5 sekund w celu sprawdzenia jego pracy, a następnie wraca do trybu automatycznego."
+
+msgid "Channel %s is performing a mandatory 60-second DFS radar availability check (CAC). Clients will be able to connect automatically once the countdown finishes."
+msgstr "Kanał %s wykonuje obowiązkowe 60-sekundowe skanowanie radarowe DFS (CAC). Klienci będą mogli połączyć się automatycznie po zakończeniu odliczania."
+
+msgid "Cool-down (-%d °C)"
+msgstr "Schładzanie (-%d °C)"
+
+msgid "Cool-down curve (-%d °C hysteresis)"
+msgstr "Krzywa schładzania (histereza -%d °C)"
+
+msgid "DFS CAC"
+msgstr "DFS CAC"
+
+msgid "DFS CAC (%ds)"
+msgstr "DFS CAC (%ds)"
+
+msgid "Disk Spindown (hd-idle)"
+msgstr "Usypianie dysku (hd-idle)"
+
+msgid "Fan test active"
+msgstr "Trwa test wentylatora"
+
+msgid "Hide unused 60 GHz radio (Wil6210)"
+msgstr "Ukryj nieużywane radio 60 GHz (Wil6210)"
+
+msgid "High RX MPDU error rate (%s%%) detected in ath10k firmware counters."
+msgstr "Wykryto wysoki odsetek błędów RX MPDU (%s%%) w licznikach firmware ath10k."
+
+msgid "No optional services detected."
+msgstr "Nie wykryto dodatkowych usług."
+
+msgid "Note on ath10k (QCA9984): mainline ath10k only accepts contiguous antenna masks from Antenna 1 (4×4 = 0xf, 3×3 = 0x7, 2×2 = 0x3, 1×1 = 0x1). For long-term stability on QCA9984, 4×4 or disabling a faulty band is recommended; stepped-down masks are best used for diagnostics. In 1×1 mode TX-STBC and beamformer options are adjusted automatically so hostapd starts cleanly."
+msgstr "Uwaga dot. ath10k (QCA9984): mainline ath10k akceptuje wyłącznie ciągłe maski anten od Anteny 1 (4×4 = 0xf, 3×3 = 0x7, 2×2 = 0x3, 1×1 = 0x1). Dla pełnej stabilności QCA9984 zalecane jest 4×4 lub wyłączenie uszkodzonego pasma; mniejsze maski służą głównie do diagnostyki. W trybie 1×1 opcje TX-STBC i beamformer są dostosowywane automatycznie, aby hostapd wystartował bez błędu."
+
+msgid "On Netgear R9000 this typically indicates a failed active-antenna LNA or RF power rail (e.g. R122/R123). Try stepping down antenna chains below (3×3 → 2×2 → 1×1) to isolate a single bad antenna, or disable this radio if all 4 chains are attenuated."
+msgstr "W Netgear R9000 oznacza to zazwyczaj uszkodzenie wzmacniacza LNA aktywnej anteny lub linii zasilania toru RF (np. R122/R123). Spróbuj zmniejszyć liczbę łańcuchów poniżej (3×3 → 2×2 → 1×1), aby odizolować pojedynczą uszkodzoną antenę, lub wyłącz to radio, jeśli tłumione są wszystkie 4 tory."
+
+msgid "R9000 Services & Quick Links"
+msgstr "Usługi R9000 i szybkie linki"
+
+msgid "RX MPDU errors"
+msgstr "Błędy RX MPDU"
+
+msgid "Ramp-up"
+msgstr "Rozkręcanie"
+
+msgid "Running"
+msgstr "Działa"
+
+msgid "SFP+ Transceiver"
+msgstr "Moduł SFP+"
+
+msgid "Show unused 60 GHz radio (Wil6210)"
+msgstr "Pokaż nieużywane radio 60 GHz (Wil6210)"
+
+msgid "Stopped"
+msgstr "Zatrzymana"
+
+msgid "Test fan (5s · 3000 RPM)"
+msgstr "Test wentylatora (5 s · 3000 RPM)"
+
+msgid "Testing (3000 RPM)"
+msgstr "Test (3000 RPM)"
+
+msgid "Testing fan (3000 RPM)..."
+msgstr "Test wentylatora (3000 RPM)..."
+
+msgid "Traffic & CRC errors"
+msgstr "Ruch i błędy CRC"
+
+msgid "Unused (60 GHz)"
+msgstr "Nieużywane (60 GHz)"
+
+msgid "Web Terminal (ttyd)"
+msgstr "Terminal w przeglądarce (ttyd)"
+
+msgid "Wi-Fi Roaming (usteer)"
+msgstr "Roaming Wi-Fi (usteer)"
