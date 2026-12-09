@@ -1,0 +1,129 @@
+# Netgear Nighthawk X10 R9000 (OpenWrt main / alpine-al31400 / Linux 6.18)
+# Role: 5GHz AP + 10G SFP+/GbE switch + USB multimedia NAS + RTL-SDR ADS-B + diagnostics
+# Note: Before `make defconfig`, clone Argon v3 into package/openwrt-packages/luci-theme-argon:
+#   git clone -b v3.2.0 https://github.com/jerrykuku/luci-theme-argon.git package/openwrt-packages/luci-theme-argon
+
+CONFIG_TARGET_alpine=y
+CONFIG_TARGET_alpine_al31400=y
+CONFIG_TARGET_alpine_al31400_DEVICE_netgear_r9000=y
+
+# Default GCC toolchain implies KERNEL_WERROR; disable so vendor Alpine HAL builds cleanly
+# CONFIG_KERNEL_WERROR is not set
+
+# Enable ath10k hwmon thermal sensors (2.4 GHz / 5 GHz temps in `sensors` and LuCI Statistics)
+CONFIG_ATH10K_THERMAL=y
+
+# LuCI Web UI (OpenSSL + Argon v3 theme + Polish language for all LuCI apps)
+CONFIG_LUCI_LANG_pl=y
+CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-ssl-openssl=y
+CONFIG_PACKAGE_luci-mod-dashboard=y
+CONFIG_PACKAGE_luci-theme-argon=y
+CONFIG_PACKAGE_luci-app-ledtrig-switch=y
+
+# R9000 hardware control center (live overview, fan tuning, Wi-Fi repair) & monitoring
+CONFIG_PACKAGE_luci-app-r9000=y
+CONFIG_PACKAGE_lm-sensors=y
+CONFIG_PACKAGE_luci-app-statistics=y
+CONFIG_PACKAGE_collectd-mod-disk=y
+CONFIG_PACKAGE_collectd-mod-iwinfo=y
+CONFIG_PACKAGE_collectd-mod-ping=y
+CONFIG_PACKAGE_collectd-mod-sensors=y
+CONFIG_PACKAGE_collectd-mod-thermal=y
+
+# USB multimedia NAS (SMB/ksmbd, DLNA, discovery, disk tools & filesystems)
+CONFIG_PACKAGE_block-mount=y
+CONFIG_PACKAGE_e2fsprogs=y
+CONFIG_PACKAGE_kmod-usb-storage-uas=y
+CONFIG_PACKAGE_kmod-fs-ext4=y
+CONFIG_PACKAGE_kmod-fs-vfat=y
+CONFIG_PACKAGE_kmod-fs-msdos=y
+CONFIG_PACKAGE_kmod-fs-exfat=y
+CONFIG_PACKAGE_kmod-fs-ntfs3=y
+CONFIG_PACKAGE_luci-app-ksmbd=y
+CONFIG_PACKAGE_wsdd2=y
+CONFIG_PACKAGE_avahi-dbus-daemon=y
+# Headless router: select only DLNA/minidlna libffmpeg components (--disable-everything)
+# Also works around upstream packages ffmpeg 140-vf-deinterlace-v4l2m2m.patch missing libdrm dep
+# CONFIG_FFMPEG_GPL is not set
+# CONFIG_FFMPEG_PROGRAMS is not set
+# CONFIG_FFMPEG_LIBDRM is not set
+# CONFIG_FFMPEG_V4L2_M2M is not set
+# CONFIG_FFMPEG_V4L2_REQUEST is not set
+CONFIG_FFMPEG_TLS_NONE=y
+# CONFIG_FFMPEG_LIBOPUS is not set
+# CONFIG_FFMPEG_LAME is not set
+CONFIG_FFMPEG_SELECT_COMPONENTS=y
+CONFIG_FFMPEG_DECODER_aac=y
+CONFIG_FFMPEG_DECODER_ac3=y
+CONFIG_FFMPEG_DECODER_alac=y
+CONFIG_FFMPEG_DECODER_flac=y
+CONFIG_FFMPEG_DECODER_jpegls=y
+CONFIG_FFMPEG_DECODER_mp2=y
+CONFIG_FFMPEG_DECODER_mp3=y
+CONFIG_FFMPEG_DECODER_mpeg1video=y
+CONFIG_FFMPEG_DECODER_mpeg2video=y
+CONFIG_FFMPEG_DECODER_mpeg4=y
+CONFIG_FFMPEG_DECODER_mpegvideo=y
+CONFIG_FFMPEG_DECODER_opus=y
+CONFIG_FFMPEG_DECODER_png=y
+CONFIG_FFMPEG_DECODER_vorbis=y
+CONFIG_FFMPEG_DECODER_wmav1=y
+CONFIG_FFMPEG_DECODER_wmav2=y
+CONFIG_FFMPEG_DEMUXER_aac=y
+CONFIG_FFMPEG_DEMUXER_ac3=y
+CONFIG_FFMPEG_DEMUXER_avi=y
+CONFIG_FFMPEG_DEMUXER_flac=y
+CONFIG_FFMPEG_DEMUXER_matroska=y
+CONFIG_FFMPEG_DEMUXER_mov=y
+CONFIG_FFMPEG_DEMUXER_mp3=y
+CONFIG_FFMPEG_DEMUXER_mpegps=y
+CONFIG_FFMPEG_DEMUXER_mpegts=y
+CONFIG_FFMPEG_DEMUXER_mpegvideo=y
+CONFIG_FFMPEG_DEMUXER_ogg=y
+CONFIG_FFMPEG_DEMUXER_wav=y
+CONFIG_FFMPEG_PARSER_aac=y
+CONFIG_FFMPEG_PARSER_ac3=y
+CONFIG_FFMPEG_PARSER_flac=y
+CONFIG_FFMPEG_PARSER_mpegaudio=y
+CONFIG_FFMPEG_PARSER_mpegvideo=y
+CONFIG_FFMPEG_PARSER_mpeg4video=y
+CONFIG_FFMPEG_PARSER_opus=y
+CONFIG_FFMPEG_PROTOCOL_file=y
+CONFIG_PACKAGE_luci-app-minidlna=y
+CONFIG_PACKAGE_luci-app-hd-idle=y
+CONFIG_PACKAGE_smartmontools=y
+CONFIG_PACKAGE_luci-app-filebrowser=y
+
+# RTL-SDR v3 ADS-B aircraft tracking (dump1090 web map + rtl_tcp)
+CONFIG_PACKAGE_rtl-sdr=y
+CONFIG_PACKAGE_dump1090=y
+CONFIG_PACKAGE_luci-app-dump1090=y
+
+# Mesh failover (B.A.T.M.A.N. V over wired + 802.11s/WDS) & Wi-Fi roaming
+# Note: default wpad-openssl (full) already includes CONFIG_MESH=y, SAE, 802.11r/k/v
+CONFIG_PACKAGE_kmod-batman-adv=y
+CONFIG_PACKAGE_batctl-full=y
+CONFIG_PACKAGE_luci-proto-batman-adv=y
+CONFIG_PACKAGE_usteer=y
+CONFIG_PACKAGE_luci-app-usteer=y
+
+# Web console, Wake-on-LAN, networking & hardware diagnostics
+CONFIG_PACKAGE_luci-app-ttyd=y
+CONFIG_PACKAGE_luci-app-wol=y
+CONFIG_PACKAGE_kmod-sfp=y
+CONFIG_PACKAGE_i2c-tools=y
+CONFIG_PACKAGE_irqbalance=y
+CONFIG_PACKAGE_ethtool-full=y
+CONFIG_PACKAGE_iperf3-ssl=y
+CONFIG_PACKAGE_tcpdump-mini=y
+CONFIG_PACKAGE_htop=y
+CONFIG_PACKAGE_btop=y
+CONFIG_PACKAGE_mc=y
+CONFIG_PACKAGE_curl=y
+CONFIG_PACKAGE_socat=y
+CONFIG_PACKAGE_usbutils=y
+CONFIG_PACKAGE_pciutils=y
+CONFIG_PACKAGE_lsblk=y
+CONFIG_PACKAGE_dmesg=y
+CONFIG_PACKAGE_openssl-util=y

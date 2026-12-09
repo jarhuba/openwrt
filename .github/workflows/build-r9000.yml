@@ -1,0 +1,296 @@
+name: Build Netgear R9000 Firmware
+
+on:
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Publish GitHub Release with built firmware images'
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Release tag (used when create_release is enabled; auto-generated if empty)'
+        type: string
+        required: false
+        default: ''
+      use_dl_cache:
+        description: 'Use GitHub Actions cache for dl/ source tarballs'
+        type: boolean
+        default: true
+      use_ccache:
+        description: 'Use ccache to speed up rebuilds'
+        type: boolean
+        default: true
+  push:
+    tags:
+      - 'r9000-*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-r9000-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ARGON_REPO: https://github.com/jerrykuku/luci-theme-argon.git
+  ARGON_TAG: v3.2.0
+  DIFFCONFIG: configs/r9000.diffconfig
+  TARGET_BIN_DIR: bin/targets/alpine/al31400
+
+jobs:
+  build-r9000:
+    name: Build R9000 (alpine/al31400)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Free disk space on runner
+        run: |
+          set -euo pipefail
+          df -h
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/lib/android \
+            /usr/local/share/boost \
+            /usr/local/share/chromium \
+            /usr/local/share/powershell
+          sudo docker image prune --all --force || true
+          df -h
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install OpenWrt build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+            build-essential ccache clang flex bison g++ gawk \
+            gcc-multilib g++-multilib gettext git libelf-dev \
+            libncurses-dev libssl-dev python3-dev python3-setuptools \
+            rsync swig time unzip wget xsltproc zlib1g-dev file
+
+      - name: Restore dl/ source tarball cache
+        id: dl-cache
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.use_dl_cache }}
+        uses: actions/cache/restore@v6
+        with:
+          path: dl
+          key: openwrt-r9000-al31400-dl-${{ hashFiles('feeds.conf.default', 'configs/r9000.diffconfig', 'target/linux/generic/kernel-6.18') }}
+          restore-keys: |
+            openwrt-r9000-al31400-dl-
+            openwrt-r9000-main-dl-
+            openwrt-r9000-25.12-dl-
+            openwrt-r9000-dl-
+
+      - name: Restore ccache
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.use_ccache }}
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: openwrt-r9000-al31400-ccache-${{ hashFiles('feeds.conf.default', 'configs/r9000.diffconfig', 'target/linux/generic/kernel-6.18') }}-${{ github.run_id }}
+          restore-keys: |
+            openwrt-r9000-al31400-ccache-${{ hashFiles('feeds.conf.default', 'configs/r9000.diffconfig', 'target/linux/generic/kernel-6.18') }}-
+            openwrt-r9000-al31400-ccache-
+            openwrt-r9000-main-ccache-
+
+      - name: Update and install OpenWrt feeds + Argon theme
+        run: |
+          set -euo pipefail
+          ./scripts/feeds update -a
+          ./scripts/apply-feed-patches.sh
+          ./scripts/feeds install -a
+          rm -rf package/openwrt-packages/luci-theme-argon
+          mkdir -p package/openwrt-packages
+          git clone --depth 1 -b "${ARGON_TAG}" "${ARGON_REPO}" package/openwrt-packages/luci-theme-argon
+
+      - name: Configure R9000 build
+        env:
+          USE_CCACHE: ${{ github.event_name != 'workflow_dispatch' || inputs.use_ccache }}
+        run: |
+          set -euo pipefail
+          cp "${DIFFCONFIG}" .config
+          if [ "${USE_CCACHE}" = "true" ]; then
+            {
+              echo "CONFIG_DEVEL=y"
+              echo "CONFIG_CCACHE=y"
+            } >> .config
+          fi
+          make defconfig
+          make prereq
+          echo "=== Verified key config options ==="
+          grep -E "^CONFIG_(TARGET_alpine_al31400_DEVICE_netgear_r9000|ATH10K_THERMAL|LUCI_LANG_pl|PACKAGE_luci-theme-argon|PACKAGE_luci-app-r9000|PACKAGE_luci-i18n-r9000-pl|CCACHE)=" .config
+
+      - name: Download OpenWrt sources
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+
+          # Pre-fetch large linux-firmware tarball directly from cdn.kernel.org
+          # to avoid throttling on sources.openwrt.org.
+          FW_VER="$(awk -F':=' '/^PKG_VERSION:=/{print $2; exit}' package/firmware/linux-firmware/Makefile)"
+          FW_HASH="$(awk -F':=' '/^PKG_HASH:=/{print $2; exit}' package/firmware/linux-firmware/Makefile)"
+          FW_FILE="dl/linux-firmware-${FW_VER}.tar.xz"
+          if [ -n "${FW_VER}" ] && [ -n "${FW_HASH}" ]; then
+            if [ ! -f "${FW_FILE}" ] || ! echo "${FW_HASH}  ${FW_FILE}" | sha256sum -c - >/dev/null 2>&1; then
+              echo "Pre-fetching linux-firmware-${FW_VER}.tar.xz from cdn.kernel.org..."
+              rm -f "${FW_FILE}"
+              curl -fSL --retry 3 --retry-delay 5 \
+                "https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-${FW_VER}.tar.xz" \
+                -o "${FW_FILE}"
+              echo "${FW_HASH}  ${FW_FILE}" | sha256sum -c -
+            else
+              echo "Using cached ${FW_FILE} (SHA-256 verified)."
+            fi
+          fi
+
+          make -j"$(nproc)" download \
+            || make -j"$(nproc)" DOWNLOAD_MIRROR="https://sources.openwrt.org" download \
+            || make -j1 V=s download
+
+          find dl -size -1024c -exec ls -l {} \;
+
+      - name: Save dl/ source tarball cache
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.use_dl_cache) && steps.dl-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: dl
+          key: ${{ steps.dl-cache.outputs.cache-primary-key }}
+
+      - name: Build OpenWrt firmware for Netgear R9000
+        env:
+          CCACHE_MAXSIZE: 2G
+          CCACHE_COMPRESS: '1'
+        run: |
+          set -euo pipefail
+          make -j"$(nproc)" || make -j1 V=s
+          if [ -x staging_dir/host/bin/ccache ]; then
+            echo "=== ccache statistics ==="
+            CCACHE_DIR="${PWD}/.ccache" staging_dir/host/bin/ccache -s || true
+          fi
+          df -h
+
+      - name: Package firmware outputs and SHA-256 checksums
+        id: package
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          rm -rf release-assets
+          mkdir -p release-assets
+
+          SYSUPGRADE_FILES=( "${TARGET_BIN_DIR}"/*netgear_r9000-squashfs-sysupgrade.bin )
+          FACTORY_FILES=( "${TARGET_BIN_DIR}"/*netgear_r9000-squashfs-factory.img )
+
+          if [ "${#SYSUPGRADE_FILES[@]}" -eq 0 ] || [ "${#FACTORY_FILES[@]}" -eq 0 ]; then
+            echo "::error::Expected Netgear R9000 firmware images were not found in ${TARGET_BIN_DIR}"
+            ls -la "${TARGET_BIN_DIR}" || true
+            exit 1
+          fi
+
+          cp -v "${SYSUPGRADE_FILES[@]}" "${FACTORY_FILES[@]}" release-assets/
+
+          for f in \
+            "${TARGET_BIN_DIR}"/*netgear_r9000-squashfs-dtb \
+            "${TARGET_BIN_DIR}"/*.manifest \
+            "${TARGET_BIN_DIR}/config.buildinfo" \
+            "${TARGET_BIN_DIR}/feeds.buildinfo" \
+            "${TARGET_BIN_DIR}/version.buildinfo" \
+            "${TARGET_BIN_DIR}/profiles.json"; do
+            [ -f "${f}" ] && cp -v "${f}" release-assets/
+          done
+          cp -v "${DIFFCONFIG}" release-assets/r9000.diffconfig
+
+          (
+            cd release-assets
+            LC_ALL=C sha256sum -- * > ../SHA256SUMS
+            mv ../SHA256SUMS ./SHA256SUMS
+          )
+
+          OPENWRT_VERSION="$(sed -n 's/^VERSION_NUMBER:=.*,\([^)]*\))$/\1/p' include/version.mk | head -n1)"
+          OPENWRT_VERSION="${OPENWRT_VERSION:-SNAPSHOT}"
+          OPENWRT_REV="$(cat version 2>/dev/null || ./scripts/getver.sh)"
+          KERNEL_PATCHVER="$(awk -F':=' '/^KERNEL_PATCHVER:=/{print $2; exit}' target/linux/alpine/Makefile)"
+          KERNEL_VER_FILE="target/linux/generic/kernel-${KERNEL_PATCHVER}"
+          [ -f "${KERNEL_VER_FILE}" ] || KERNEL_VER_FILE="include/kernel-${KERNEL_PATCHVER}"
+          KERNEL_SUBVER="$(awk -F'=' '/^LINUX_VERSION-/{gsub(/ /,"",$2); print $2; exit}' "${KERNEL_VER_FILE}")"
+          LINUX_VERSION="${KERNEL_PATCHVER}${KERNEL_SUBVER}"
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          BUILD_DATE="$(date -u +%Y%m%d)"
+
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            RELEASE_TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_RELEASE_TAG}" ]; then
+            if [[ ! "${INPUT_RELEASE_TAG}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+              echo "::error::Invalid release_tag: ${INPUT_RELEASE_TAG}"
+              exit 1
+            fi
+            RELEASE_TAG="${INPUT_RELEASE_TAG}"
+          else
+            RELEASE_TAG="r9000-${OPENWRT_VERSION}-${BUILD_DATE}-${SHORT_SHA}"
+          fi
+
+          ARTIFACT_NAME="openwrt-${OPENWRT_VERSION}-netgear-r9000-${BUILD_DATE}-${SHORT_SHA}"
+
+          {
+            echo "## Netgear Nighthawk X10 R9000 — OpenWrt ${OPENWRT_VERSION}"
+            echo ""
+            echo "- **OpenWrt:** \`${OPENWRT_VERSION}\` (\`${OPENWRT_REV}\`)"
+            echo "- **Linux kernel:** \`${LINUX_VERSION}\`"
+            echo "- **Git commit:** \`${GITHUB_SHA}\` (\`${GITHUB_REF_NAME}\`)"
+            echo "- **LuCI Argon theme:** \`${ARGON_TAG}\`"
+            echo "- **Config:** \`${DIFFCONFIG}\`"
+            echo ""
+            echo "### Artifacts & SHA-256 Checksums"
+            echo ""
+            echo "| File | Size | SHA-256 |"
+            echo "| --- | ---: | --- |"
+            while read -r hash fname; do
+              fsize="$(numfmt --to=iec-i --suffix=B "$(stat -c%s "release-assets/${fname}")")"
+              echo "| \`${fname}\` | ${fsize} | \`${hash}\` |"
+            done < release-assets/SHA256SUMS
+            echo ""
+            echo "> **Upgrade note:** Preserve configuration when upgrading a live router (do **not** use \`sysupgrade -n\` if WAN is bridged into \`br-lan\` on a static LAN IP)."
+          } > release-notes.md
+
+          cat release-notes.md >> "${GITHUB_STEP_SUMMARY}"
+          cat release-assets/SHA256SUMS
+
+          {
+            echo "artifact_name=${ARTIFACT_NAME}"
+            echo "release_tag=${RELEASE_TAG}"
+            echo "openwrt_version=${OPENWRT_VERSION}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.package.outputs.artifact_name }}
+          path: release-assets
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: Publish GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/r9000-') || (github.event_name == 'workflow_dispatch' && inputs.create_release) }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.package.outputs.release_tag }}
+          OPENWRT_VERSION: ${{ steps.package.outputs.openwrt_version }}
+        run: |
+          set -euo pipefail
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" release-assets/* --clobber
+            gh release edit "${RELEASE_TAG}" \
+              --title "Netgear R9000 OpenWrt ${OPENWRT_VERSION} (${RELEASE_TAG})" \
+              --notes-file release-notes.md
+          else
+            gh release create "${RELEASE_TAG}" release-assets/* \
+              --target "${GITHUB_SHA}" \
+              --title "Netgear R9000 OpenWrt ${OPENWRT_VERSION} (${RELEASE_TAG})" \
+              --notes-file release-notes.md
+          fi
