@@ -424,8 +424,8 @@ define KernelPackage/crypto-hw-alpine
   KCONFIG:= \
 	CONFIG_CRYPTO_HW=y \
 	CONFIG_CRYPTO_DEV_AL_CRYPTO \
-	CONFIG_CRYPTO_DEV_AL_CRYPTO_STATS \
-	CONFIG_CRYPTO_DEV_AL_AHASH_CRC
+	CONFIG_CRYPTO_DEV_AL_CRYPTO_STATS=y \
+	CONFIG_CRYPTO_DEV_AL_AHASH_CRC=y
   FILES:=$(LINUX_DIR)/drivers/crypto/al/al_crypto.ko
   AUTOLOAD:=$(call AutoLoad,09,al_crypto)
   $(call AddDepends/crypto)
