@@ -23,6 +23,13 @@ var callSetLedsMode = rpc.declare({
 	expect: {}
 });
 
+var callTestFan = rpc.declare({
+	object: 'luci.r9000',
+	method: 'test_fan',
+	params: [ 'rpm', 'duration' ],
+	expect: {}
+});
+
 var callServiceList = rpc.declare({
 	object: 'service',
 	method: 'list',
@@ -411,13 +418,16 @@ function renderRouterSVG(status, fanRunning) {
 	for (i = 0; i < radioCards.length; i++) {
 		var rc = radioCards[i];
 		var rObj = rc.r;
+		var rCac = rObj && !rObj.disabled && rObj.dfs_cac_active;
 		var rUp = rObj && !rObj.disabled && rObj.up;
-		var rFault = rUp && rObj.noise != null && rObj.noise < -106;
-		var rStroke = !rObj || rObj.disabled ? '#475569' : (rFault ? '#ef4444' : (rUp ? '#38bdf8' : '#f59e0b'));
+		var rMpduTotal = (rObj && rObj.rx_mpdu_ok != null && rObj.rx_mpdu_err != null) ? (rObj.rx_mpdu_ok + rObj.rx_mpdu_err) : 0;
+		var rFault = rUp && ((rObj.noise != null && rObj.noise < -106) || (rMpduTotal >= 100 && rObj.rx_mpdu_err_pct >= 15));
+		var rStroke = !rObj || rObj.disabled ? '#475569' : (rCac ? '#38bdf8' : (rFault ? '#ef4444' : (rUp ? '#38bdf8' : '#f59e0b')));
 		var rFill = !rObj || rObj.disabled ? '#1e293b' : (rFault ? '#450a0a' : '#0c233c');
 		var rMask = rObj ? maskLabel(rObj.tx_ant || rObj.txantenna_cfg) : '-';
 		var rSub = !rObj ? _('Not detected')
 			: rObj.disabled ? _('Disabled')
+			: rCac ? ('DFS CAC ' + (rObj.dfs_cac_left || 0) + 's')
 			: (rObj.channel ? 'ch ' + rObj.channel + ' \u00b7 ' + rMask : rMask);
 		var rTemp = (rObj && rObj.temp_mc != null) ? formatTemp(rObj.temp_mc) : '';
 
@@ -430,7 +440,7 @@ function renderRouterSVG(status, fanRunning) {
 			}),
 			S('circle', {
 				cx: 746, cy: rc.y + 15, r: 3.8,
-				fill: rFault ? '#ef4444' : (rUp ? '#38bdf8' : '#64748b')
+				fill: rCac ? '#38bdf8' : (rFault ? '#ef4444' : (rUp ? '#38bdf8' : '#64748b'))
 			}),
 			S('text', {
 				x: 756, y: rc.y + 18,
@@ -438,7 +448,7 @@ function renderRouterSVG(status, fanRunning) {
 			}, rc.title + (rTemp ? '  ' + rTemp : '')),
 			S('text', {
 				x: 744, y: rc.y + 36,
-				fill: rFault ? '#fca5a5' : '#94a3b8',
+				fill: rCac ? '#7dd3fc' : (rFault ? '#fca5a5' : '#94a3b8'),
 				'font-size': 8.8
 			}, rSub)
 		]);
@@ -491,8 +501,8 @@ function renderRouterSVG(status, fanRunning) {
 
 		S('text', { x: 585, y: 230, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': 9.5, 'font-weight': '700' }, _('FAN SPEED')),
 		S('text', { x: 585, y: 252, 'text-anchor': 'middle', fill: '#38bdf8', 'font-size': 16, 'font-weight': '700' }, formatRpm(fan.rpm)),
-		S('text', { x: 585, y: 268, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': 9 },
-			_('Target') + ': ' + formatRpm(fan.target_rpm))
+		S('text', { x: 585, y: 268, 'text-anchor': 'middle', fill: fan.test_active ? '#fbbf24' : '#94a3b8', 'font-size': 9, 'font-weight': fan.test_active ? '700' : '400' },
+			fan.test_active ? _('Fan test active') : (_('Target') + ': ' + formatRpm(fan.target_rpm)))
 	]));
 
 	// Front Top LED Bar — 8 real GPIO LEDs updated live every 1s
@@ -564,12 +574,17 @@ function setLedsMode(mode) {
 	return L.resolveDefault(callSetLedsMode(mode || 'toggle'), {});
 }
 
+function testFan(rpm, duration) {
+	return L.resolveDefault(callTestFan(rpm || 3000, duration || 5), { ok: false });
+}
+
 return baseclass.extend({
 	S: S,
 	loadCSS: loadCSS,
 	fetchAll: fetchAll,
 	fetchStorage: fetchStorage,
 	setLedsMode: setLedsMode,
+	testFan: testFan,
 	getFanDaemonRunning: getFanDaemonRunning,
 	formatTemp: formatTemp,
 	formatRpm: formatRpm,

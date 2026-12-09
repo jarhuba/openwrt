@@ -5,8 +5,11 @@
 
 import { access, basename, glob, lsdir, open, popen, readfile, readlink, realpath } from 'fs';
 import { cursor } from 'uci';
+import { connect as ubus_connect } from 'ubus';
 import { statvfs } from 'luci.core';
 import * as nl80211 from 'nl80211';
+
+const FAN_TEST_LOCK = '/var/run/r9000-fan-test.lock';
 
 function read_trim(path) {
 	let s = readfile(path);
@@ -60,6 +63,85 @@ function parse_swconfig(dev) {
 
 	fd.close();
 	return ports;
+}
+
+function parse_swconfig_mib(dev, port_num) {
+	let mib = {
+		rx_bytes: null,
+		tx_bytes: null,
+		rx_errors: 0,
+		tx_errors: 0
+	};
+	let fd = popen(`swconfig dev ${dev} port ${port_num} get mib 2>/dev/null`);
+	if (!fd)
+		return mib;
+
+	for (let line = fd.read('line'); length(line); line = fd.read('line')) {
+		let m = match(line, /^([A-Za-z0-9_]+)\s*:\s*([0-9]+)/);
+		if (!m)
+			continue;
+
+		let k = m[1];
+		let v = +m[2];
+
+		if (k == 'RxGoodByte')
+			mib.rx_bytes = v;
+		else if (k == 'TxByte')
+			mib.tx_bytes = v;
+		else if (match(k, /^Rx(BadByte|FcsErr|AlignErr|Fragment|Runt|Drop|OverFlow)/))
+			mib.rx_errors += v;
+		else if (match(k, /^Tx(LateCol|ExcDefer|AbortCol|UnderRun|Drop)/))
+			mib.tx_errors += v;
+	}
+
+	fd.close();
+	return mib;
+}
+
+function get_sfp_dom() {
+	if (!access('/usr/sbin/ethtool', 'x'))
+		return null;
+
+	let fd = popen('ethtool -m eth0 2>/dev/null');
+	if (!fd)
+		return null;
+
+	let out = fd.read('all') || '';
+	fd.close();
+
+	if (!length(out) || !match(out, /Vendor name|Module temperature|Laser output power/i))
+		return null;
+
+	let dom = {
+		vendor: null,
+		part_number: null,
+		serial: null,
+		connector: null,
+		temp_c: null,
+		voltage_v: null,
+		tx_power_dbm: null,
+		rx_power_dbm: null
+	};
+
+	let m;
+	m = match(out, /Vendor name\s*:\s*([^\n]+)/i);
+	if (m) dom.vendor = trim(m[1]);
+	m = match(out, /Vendor PN\s*:\s*([^\n]+)/i);
+	if (m) dom.part_number = trim(m[1]);
+	m = match(out, /Vendor SN\s*:\s*([^\n]+)/i);
+	if (m) dom.serial = trim(m[1]);
+	m = match(out, /Connector\s*:\s*([^\n]+)/i);
+	if (m) dom.connector = trim(m[1]);
+	m = match(out, /Module temperature\s*:\s*(-?[0-9.]+)\s*degrees C/i);
+	if (m) dom.temp_c = +m[1];
+	m = match(out, /Module voltage\s*:\s*([0-9.]+)\s*V/i);
+	if (m) dom.voltage_v = +m[1];
+	m = match(out, /Laser output power\s*:[^\n]*\/\s*(-?[0-9.]+)\s*dBm/i);
+	if (m) dom.tx_power_dbm = +m[1];
+	m = match(out, /Receiver signal average optical power\s*:[^\n]*\/\s*(-?[0-9.]+)\s*dBm/i);
+	if (m) dom.rx_power_dbm = +m[1];
+
+	return dom;
 }
 
 function get_leds() {
@@ -138,41 +220,70 @@ function get_ethernet_ports() {
 	let sw0 = parse_swconfig('switch0');
 	let sw1 = parse_swconfig('switch1');
 
-	function pick(sw, num) {
+	function pick(sw, dev, num) {
 		let p = sw[`${num}`];
-		return p ? {
-			link: !!p.link,
-			speed: p.speed || 0,
-			duplex: !!p.duplex
-		} : {
-			link: false,
-			speed: 0,
-			duplex: false
+		let is_up = p ? !!p.link : false;
+		let mib = is_up ? parse_swconfig_mib(dev, num) : {
+			rx_bytes: null,
+			tx_bytes: null,
+			rx_errors: 0,
+			tx_errors: 0
+		};
+
+		return {
+			link: is_up,
+			speed: p ? (p.speed || 0) : 0,
+			duplex: p ? !!p.duplex : false,
+			rx_bytes: mib.rx_bytes,
+			tx_bytes: mib.tx_bytes,
+			rx_errors: mib.rx_errors,
+			tx_errors: mib.tx_errors
 		};
 	}
 
+	let sfp_up = (read_int('/sys/class/net/eth0/carrier') == 1);
 	let sfp_speed = read_int('/sys/class/net/eth0/speed');
 	if (sfp_speed == null || sfp_speed < 0)
 		sfp_speed = 0;
 
 	return {
-		wan:  pick(sw0, 3),
-		lan1: pick(sw0, 2),
-		lan2: pick(sw0, 1),
-		lan3: pick(sw1, 4),
-		lan4: pick(sw1, 3),
-		lan5: pick(sw1, 2),
-		lan6: pick(sw1, 1),
+		wan:  pick(sw0, 'switch0', 3),
+		lan1: pick(sw0, 'switch0', 2),
+		lan2: pick(sw0, 'switch0', 1),
+		lan3: pick(sw1, 'switch1', 4),
+		lan4: pick(sw1, 'switch1', 3),
+		lan5: pick(sw1, 'switch1', 2),
+		lan6: pick(sw1, 'switch1', 1),
 		sfp: {
 			ifname: 'eth0',
-			link: (read_int('/sys/class/net/eth0/carrier') == 1),
+			link: sfp_up,
 			operstate: read_trim('/sys/class/net/eth0/operstate') || 'down',
 			speed: sfp_speed,
 			duplex: (read_trim('/sys/class/net/eth0/duplex') == 'full'),
 			rx_bytes: read_int('/sys/class/net/eth0/statistics/rx_bytes') || 0,
-			tx_bytes: read_int('/sys/class/net/eth0/statistics/tx_bytes') || 0
+			tx_bytes: read_int('/sys/class/net/eth0/statistics/tx_bytes') || 0,
+			rx_errors: read_int('/sys/class/net/eth0/statistics/rx_errors') || 0,
+			tx_errors: read_int('/sys/class/net/eth0/statistics/tx_errors') || 0,
+			dom: sfp_up ? get_sfp_dom() : null
 		}
 	};
+}
+
+function find_fan_hwmon_dir() {
+	let fallback = null;
+	for (let h in (lsdir('/sys/class/hwmon') || [])) {
+		if (!match(h, /^hwmon[0-9]+$/))
+			continue;
+		let dir = `/sys/class/hwmon/${h}`;
+		if (!access(`${dir}/fan1_target`))
+			continue;
+		let name = read_trim(`${dir}/name`) || '';
+		if (name == 'g761')
+			return dir;
+		if (!fallback)
+			fallback = dir;
+	}
+	return fallback;
 }
 
 function get_thermal_and_fan() {
@@ -181,7 +292,8 @@ function get_thermal_and_fan() {
 		driver: null,
 		rpm: null,
 		target_rpm: null,
-		pwm: null
+		pwm: null,
+		test_active: access(FAN_TEST_LOCK) ? true : false
 	};
 	let sensors = [];
 	let cpu_temp_mc = read_int('/sys/class/thermal/thermal_zone0/temp');
@@ -224,6 +336,29 @@ function get_thermal_and_fan() {
 	};
 }
 
+function get_ath10k_fw_stats(phy) {
+	let path = `/sys/kernel/debug/ieee80211/${phy}/ath10k/fw_stats`;
+	let txt = readfile(path);
+	if (!txt)
+		return null;
+
+	let ok_m = match(txt, /MPDUs delivered to stack\s+([0-9]+)/);
+	let err_m = match(txt, /MPDU errors \(FCS, MIC, ENC\)\s+([0-9]+)/);
+	if (!ok_m && !err_m)
+		return null;
+
+	let ok = ok_m ? +ok_m[1] : 0;
+	let err = err_m ? +err_m[1] : 0;
+	let total = ok + err;
+	let err_pct = (total > 0) ? (int((err * 1000) / total) / 10.0) : 0;
+
+	return {
+		rx_mpdu_ok: ok,
+		rx_mpdu_err: err,
+		rx_mpdu_err_pct: err_pct
+	};
+}
+
 function phy_path(name) {
 	let devpath = realpath(`/sys/class/ieee80211/${name}/device`);
 	if (!devpath)
@@ -262,7 +397,7 @@ function chan_width_name(cw) {
 	}
 }
 
-function get_wifi_status(sensors) {
+function get_wifi_status(sensors, ubus) {
 	let phys_by_idx = {};
 	let phys_by_name = {};
 	let phys_by_path = {};
@@ -300,6 +435,7 @@ function get_wifi_status(sensors) {
 					tx_ant: null,
 					rx_ant: null,
 					temp_mc: temp_by_phy[pname] ?? null,
+					fw_stats: get_ath10k_fw_stats(pname),
 					interfaces: []
 				};
 				phys_by_idx[key] = entry;
@@ -336,6 +472,9 @@ function get_wifi_status(sensors) {
 			let noise = null;
 			let busy_pct = null;
 			let freq = wif.wiphy_freq || 0;
+			let dfs_cac_active = false;
+			let dfs_cac_left = 0;
+			let hostapd_status = null;
 
 			try {
 				let sur = nl80211.request(
@@ -351,12 +490,30 @@ function get_wifi_status(sensors) {
 					if ((freq && si.frequency == freq) || si.in_use) {
 						if (si.noise != null)
 							noise = si.noise;
-						if (si.time && si.time > 0 && si.time_busy != null)
-							busy_pct = int((si.time_busy * 100) / si.time);
+						let busy_ms = si.busy ?? si.time_busy;
+						if (si.time && si.time > 0 && busy_ms != null)
+							busy_pct = int((busy_ms * 100) / si.time);
 						break;
 					}
 				}
 			} catch (e) {}
+
+			if (ubus) {
+				try {
+					let hs = ubus.call(`hostapd.${wif.ifname}`, 'get_status');
+					if (hs) {
+						hostapd_status = hs.status || null;
+						if (hs.dfs && hs.dfs.cac_active) {
+							dfs_cac_active = true;
+							dfs_cac_left = hs.dfs.cac_seconds_left || 0;
+						}
+						if (busy_pct == null && hs.airtime && hs.airtime.utilization != null)
+							busy_pct = hs.airtime.utilization;
+						if (!freq && hs.freq)
+							freq = hs.freq;
+					}
+				} catch (e) {}
+			}
 
 			let clients = 0;
 			let signal_sum = 0;
@@ -402,6 +559,9 @@ function get_wifi_status(sensors) {
 				txpower_dbm: (wif.wiphy_tx_power_level != null) ? (wif.wiphy_tx_power_level / 100) : null,
 				noise,
 				busy_pct,
+				dfs_cac_active,
+				dfs_cac_left,
+				hostapd_status,
 				clients,
 				avg_signal: signal_cnt ? int(signal_sum / signal_cnt) : null,
 				tx_packets,
@@ -414,8 +574,14 @@ function get_wifi_status(sensors) {
 
 	let uci = cursor();
 	let radios = [];
+	let enabled_ifaces_by_dev = {};
 
 	uci.load('wireless');
+	uci.foreach('wireless', 'wifi-iface', (vif) => {
+		if (vif.device && vif.disabled != '1')
+			enabled_ifaces_by_dev[vif.device] = (enabled_ifaces_by_dev[vif.device] || 0) + 1;
+	});
+
 	uci.foreach('wireless', 'wifi-device', (s) => {
 		let name = s['.name'];
 		let band = s.band || '';
@@ -437,6 +603,9 @@ function get_wifi_status(sensors) {
 		let busy_pct = null;
 		let avg_signal = null;
 		let chain_signal = null;
+		let dfs_cac_active = false;
+		let dfs_cac_left = 0;
+		let hostapd_status = null;
 
 		if (pentry) {
 			for (let iface in pentry.interfaces) {
@@ -452,13 +621,23 @@ function get_wifi_status(sensors) {
 					avg_signal = iface.avg_signal;
 				if (!chain_signal && iface.chain_signal)
 					chain_signal = iface.chain_signal;
+				if (iface.dfs_cac_active) {
+					dfs_cac_active = true;
+					dfs_cac_left = iface.dfs_cac_left || 0;
+				}
+				if (!hostapd_status && iface.hostapd_status)
+					hostapd_status = iface.hostapd_status;
 			}
 		}
+
+		let fws = pentry ? pentry.fw_stats : null;
+		let is_up = (primary_if != null && primary_if.freq > 0 && !dfs_cac_active && hostapd_status != 'DFS');
 
 		push(radios, {
 			uci_name: name,
 			band,
 			disabled: (s.disabled == '1'),
+			has_enabled_iface: (enabled_ifaces_by_dev[name] || 0) > 0,
 			channel_cfg: s.channel || 'auto',
 			htmode: s.htmode || '',
 			txpower_cfg: s.txpower || '',
@@ -470,13 +649,19 @@ function get_wifi_status(sensors) {
 			tx_ant: pentry ? pentry.tx_ant : null,
 			rx_ant: pentry ? pentry.rx_ant : null,
 			temp_mc: pentry ? pentry.temp_mc : null,
-			up: (primary_if != null && primary_if.freq > 0),
+			up: is_up,
+			dfs_cac_active,
+			dfs_cac_left,
+			hostapd_status,
 			channel: primary_if ? primary_if.channel : 0,
 			freq: primary_if ? primary_if.freq : 0,
 			width: primary_if ? primary_if.width : '',
 			txpower_dbm: primary_if ? primary_if.txpower_dbm : null,
 			noise,
 			busy_pct,
+			rx_mpdu_ok: fws ? fws.rx_mpdu_ok : null,
+			rx_mpdu_err: fws ? fws.rx_mpdu_err : null,
+			rx_mpdu_err_pct: fws ? fws.rx_mpdu_err_pct : null,
 			clients: total_clients,
 			avg_signal,
 			tx_packets: total_tx_pkts,
@@ -487,6 +672,52 @@ function get_wifi_status(sensors) {
 	});
 
 	return radios;
+}
+
+function get_services_status(ubus) {
+	let svcs = {};
+	let all_svcs = {};
+
+	if (ubus) {
+		try {
+			all_svcs = ubus.call('service', 'list') || {};
+		} catch (e) {}
+	}
+
+	function is_running(name) {
+		let s = all_svcs[name];
+		let insts = s?.instances;
+		if (!insts || type(insts) != 'object')
+			return false;
+		for (let k in insts) {
+			if (insts[k]?.running)
+				return true;
+		}
+		return false;
+	}
+
+	let names = [ 'ksmbd', 'minidlna', 'ttyd', 'dump1090', 'hd-idle', 'usteer', 'wsdd2' ];
+	for (let n in names) {
+		let installed = access(`/etc/init.d/${n}`, 'x') ? true : false;
+		svcs[n] = {
+			installed,
+			running: installed ? is_running(n) : false
+		};
+	}
+
+	let aircraft_count = null;
+	let aj = readfile('/var/run/dump1090/aircraft.json');
+	if (aj) {
+		try {
+			let parsed = json(aj);
+			if (parsed && type(parsed.aircraft) == 'array')
+				aircraft_count = length(parsed.aircraft);
+		} catch (e) {}
+	}
+	if (svcs.dump1090)
+		svcs.dump1090.aircraft = aircraft_count;
+
+	return svcs;
 }
 
 function usb_slot_for_block(devname) {
@@ -615,19 +846,24 @@ function get_storage_smart() {
 const methods = {
 	get_status: {
 		call: function() {
+			let ubus = ubus_connect();
 			let thermal = get_thermal_and_fan();
-			return {
+			let res = {
 				board: read_trim('/tmp/sysinfo/model') || 'Netgear Nighthawk X10 R9000',
 				leds: get_leds(),
 				leds_night_mode: access('/var/run/r9000-leds.state') ? true : false,
 				ports: get_ethernet_ports(),
 				usb: get_usb_ports(),
 				mounts: get_usb_mounts(),
+				services: get_services_status(ubus),
 				cpu_temp_mc: thermal.cpu_temp_mc,
 				fan: thermal.fan,
 				sensors: thermal.sensors,
-				radios: get_wifi_status(thermal.sensors)
+				radios: get_wifi_status(thermal.sensors, ubus)
 			};
+			if (ubus)
+				ubus.disconnect();
+			return res;
 		}
 	},
 
@@ -649,6 +885,45 @@ const methods = {
 
 			return {
 				leds_night_mode: access('/var/run/r9000-leds.state') ? true : false
+			};
+		}
+	},
+
+	test_fan: {
+		args: { rpm: 3000, duration: 5 },
+		call: function(req) {
+			let dir = find_fan_hwmon_dir();
+			if (!dir)
+				return { ok: false, error: 'Fan controller hwmon not found' };
+
+			if (access(FAN_TEST_LOCK))
+				return { ok: true, already_running: true };
+
+			let rpm = +(req.args?.rpm ?? 3000);
+			let duration = +(req.args?.duration ?? 5);
+			if (rpm < 1500) rpm = 1500;
+			if (rpm > 4500) rpm = 4500;
+			if (duration < 3) duration = 3;
+			if (duration > 15) duration = 15;
+
+			let target_file = `${dir}/fan1_target`;
+			let prev = read_int(target_file);
+			if (prev == null || prev < 0 || prev > 6000)
+				prev = 0;
+
+			let script = `(
+				trap 'echo ${prev} > ${target_file} 2>/dev/null; rm -f ${FAN_TEST_LOCK}' EXIT INT TERM
+				echo ${rpm} > ${FAN_TEST_LOCK}
+				echo ${rpm} > ${target_file}
+				sleep ${duration}
+			) </dev/null >/dev/null 2>&1 &`;
+
+			system([ '/bin/sh', '-c', script ]);
+
+			return {
+				ok: true,
+				rpm,
+				duration
 			};
 		}
 	}
