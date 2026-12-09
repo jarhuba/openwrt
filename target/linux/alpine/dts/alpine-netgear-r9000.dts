@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+#include "alpine-netgear-r9000-common.dtsi"
+
+/ {
+	model = "Netgear Nighthawk X10 R9000";
+	compatible = "netgear,r9000", "annapurna-labs,alpine";
+};

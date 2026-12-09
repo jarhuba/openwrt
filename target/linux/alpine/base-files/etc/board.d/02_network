@@ -15,6 +15,14 @@ alpine_setup_interfaces()
 	checkpoint,l-72)
 		ucidef_set_interface_lan "eth1"
 		;;
+	netgear,r9000|\
+	netgear,xr700)
+		ucidef_add_switch "switch0" \
+			"0t@eth1" "1:lan" "2:lan" "4:lan" "6:lan" "3:wan" "5t@eth2"
+		ucidef_add_switch "switch1" \
+			"6t@eth1" "0:lan" "1:lan" "2:lan" "3:lan" "4:lan" "5:lan"
+		ucidef_set_interfaces_lan_wan "eth1.1 eth0" "eth2.2"
+		;;
 	*)
 		echo "Unsupported hardware. Network interfaces not initialized"
 		;;
@@ -38,6 +46,16 @@ alpine_setup_macs()
 	checkpoint,l-72)
 		lan_mac=$(mtd_get_mac_ascii u-boot-env dmz_mac_addr)
 		[ -n "$lan_mac" ] && ucidef_set_interface_macaddr "lan" "$lan_mac"
+		;;
+	netgear,r9000|\
+	netgear,xr700)
+		lan_mac=$(mtd_get_mac_binary "ART" 0x00)
+		wan_mac=$(mtd_get_mac_binary "ART" 0x0c)
+		[ -n "$lan_mac" ] && ucidef_set_label_macaddr "$lan_mac"
+		if [ -n "$wan_mac" ]; then
+			ucidef_set_network_device_mac "eth2" "$wan_mac"
+			ucidef_set_interface_macaddr "wan" "$wan_mac"
+		fi
 		;;
 	esac
 }

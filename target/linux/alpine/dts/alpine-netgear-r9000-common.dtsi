@@ -1,0 +1,375 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+/dts-v1/;
+
+/memreserve/ 0x0000000000000000 0x0000000000100000;
+
+#include "alpine-al31400.dtsi"
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+
+/ {
+	aliases {
+		led-boot = &led_system;
+		led-failsafe = &led_system;
+		led-running = &led_system;
+		led-upgrade = &led_system;
+		serial0 = &uart0;
+	};
+
+	chosen {
+		bootargs = "console=ttyS0,115200 pci=pcie_bus_perf ubi.mtd=ubi earlycon";
+		stdout-path = "serial0:115200n8";
+	};
+
+	memory@0 {
+		device_type = "memory";
+		reg = <0x0 0x0 0x0 0x40000000>;
+	};
+
+	fanclk: fan-clock {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <12600>;
+	};
+
+	keys {
+		compatible = "gpio-keys";
+
+		reset {
+			label = "Reset button";
+			gpios = <&gpio3 7 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+		};
+
+		rfkill {
+			label = "Toggle radio button";
+			gpios = <&gpio0 5 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RFKILL>;
+		};
+
+		button_wps {
+			label = "WPS button";
+			gpios = <&gpio4 0 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_WPS_BUTTON>;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		led_system: system {
+			label = "white:system";
+			gpios = <&gpio2 6 GPIO_ACTIVE_HIGH>;
+			default-state = "on";
+		};
+
+		wan {
+			label = "white:wan";
+			gpios = <&gpio2 7 GPIO_ACTIVE_HIGH>;
+		};
+
+		guest {
+			label = "white:guest";
+			gpios = <&gpio4 3 GPIO_ACTIVE_LOW>;
+		};
+
+		usb1 {
+			label = "white:usb1";
+			gpios = <&gpio4 4 GPIO_ACTIVE_HIGH>;
+		};
+
+		usb2 {
+			label = "white:usb2";
+			gpios = <&gpio4 5 GPIO_ACTIVE_HIGH>;
+		};
+
+		sfp {
+			label = "white:sfp";
+			gpios = <&gpio3 6 GPIO_ACTIVE_HIGH>;
+		};
+
+		radio {
+			label = "white:radio";
+			gpios = <&gpio3 5 GPIO_ACTIVE_HIGH>;
+		};
+
+		wps {
+			label = "white:wps";
+			gpios = <&gpio4 7 GPIO_ACTIVE_HIGH>;
+		};
+	};
+
+	/*
+	 * Slave QCA8337N switch on bit-banged MDIO (GPIO0 pin 0 MDC, pin 1 MDIO)
+	 *   - P0: connected to master's P6 (TRUNK0)
+	 *   - P1: LAN6
+	 *   - P2: LAN5
+	 *   - P3: LAN4
+	 *   - P4: LAN3
+	 *   - P5: connected to master's P4 (TRUNK0)
+	 *   - P6: unused
+	 */
+	mdio1: mdio-al-gpio {
+		compatible = "annapurna-labs,mdio-al-gpio";
+		mdc-gpios = <&gpio0 0 GPIO_ACTIVE_HIGH>;
+		mdio-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		ethernet-phy@0 {
+			device_type = "ethernet-phy";
+			reg = <0>;
+			qca,mib-poll-interval = <500>;
+
+			qca,ar8327-initvals = <
+				0x00004 0x80080     /* PORT0_PAD_CTRL */
+				0x000e0 0xc74164de  /* PAD_SGMII_CTRL */
+				0x000e4 0xaa545     /* PAD_MAC_PWR_SEL */
+				0x00010 0x2613a0    /* POS */
+				0x0007c 0x7e        /* PORT0_STATUS */
+				0x00090 0x7e        /* PORT5_STATUS */
+				/* Trunk 0: P0 + P5 */
+				0x00700 0xa1        /* GOL_TRUNK_CTRL0 */
+				0x00704 0xd8        /* GOL_TRUNK_CTRL1 */
+				0x00808 0x7f004e    /* QM_CTRL_REG */
+			>;
+		};
+	};
+
+	thermal-zones {
+		cpu-thermal {
+			trips {
+				cpu-crit {
+					temperature = <95000>;
+					hysteresis = <2000>;
+					type = "critical";
+				};
+
+				cpu-alert {
+					temperature = <85000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+	};
+};
+
+&eth0 {
+	status = "okay";
+	/delete-node/ mdio;
+};
+
+&eth1 {
+	status = "okay";
+};
+
+/*
+ * Master QCA8337N switch on eth1 MDIO
+ *   - P0: CPU ETH1 (LAN)
+ *   - P1: LAN2
+ *   - P2: LAN1
+ *   - P3: WAN
+ *   - P4: connected to slave's P5 (TRUNK1)
+ *   - P5: CPU ETH2 (WAN)
+ *   - P6: connected to slave's P0 (TRUNK1)
+ */
+&eth1_mdio {
+	ethernet-phy@0 {
+		device_type = "ethernet-phy";
+		reg = <0>;
+		qca,mib-poll-interval = <500>;
+
+		qca,ar8327-initvals = <
+			0x00004 0x7680000   /* PORT0_PAD_CTRL */
+			0x00008 0x7600000   /* PORT5_PAD_CTRL */
+			0x0000c 0x80        /* PORT6_PAD_CTRL */
+			0x000e0 0xc74164de  /* PAD_SGMII_CTRL */
+			0x000e4 0xea545     /* PAD_MAC_PWR_SEL */
+			0x00010 0x2613a0    /* POS */
+			0x0007c 0x4e        /* PORT0_STATUS */
+			0x0008c 0x7e        /* PORT4_STATUS */
+			0x00090 0x4e        /* PORT5_STATUS */
+			0x00094 0x7e        /* PORT6_STATUS */
+			/* Trunk 1: P4 + P6 */
+			0x00700 0xd000      /* GOL_TRUNK_CTRL0 */
+			0x00704 0xec0000    /* GOL_TRUNK_CTRL1 */
+			0x00808 0x7f004e    /* QM_CTRL_REG */
+		>;
+	};
+};
+
+/* PCI 0000:00:03.0 -> eth2 (WAN) */
+&eth3 {
+	status = "okay";
+	/delete-node/ mdio;
+};
+
+&i2c0 {
+	status = "okay";
+
+	gpio_expander: gpio@20 {
+		compatible = "nxp,pca9554";
+		reg = <0x20>;
+		gpio-controller;
+		#gpio-cells = <2>;
+	};
+
+	fan_controller: g761@3e {
+		compatible = "gmt,g761";
+		reg = <0x3e>;
+		clocks = <&fanclk>;
+		fan_gear_mode = <0>;
+		fan_startv = <3>;
+		pwm_polarity = <0>;
+	};
+};
+
+&nand {
+	status = "okay";
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		partition@0 {
+			label = "u-boot";
+			reg = <0x00000000 0x001e0000>;
+			read-only;
+		};
+
+		partition@1e0000 {
+			label = "u-boot-env";
+			reg = <0x001e0000 0x00120000>;
+		};
+
+		partition@300000 {
+			label = "ART";
+			reg = <0x00300000 0x00140000>;
+			read-only;
+
+			nvmem-layout {
+				compatible = "fixed-layout";
+				#address-cells = <1>;
+				#size-cells = <1>;
+
+				macaddr_art_0: macaddr@0 {
+					reg = <0x0 0x6>;
+				};
+
+				macaddr_art_6: macaddr@6 {
+					reg = <0x6 0x6>;
+				};
+
+				macaddr_art_c: macaddr@c {
+					compatible = "mac-base";
+					reg = <0xc 0x6>;
+					#nvmem-cell-cells = <1>;
+				};
+
+				precal_art_1000: precal@1000 {
+					reg = <0x1000 0x2f20>;
+				};
+
+				precal_art_5000: precal@5000 {
+					reg = <0x5000 0x2f20>;
+				};
+			};
+		};
+
+		partition@440000 {
+			label = "ART.bak";
+			reg = <0x00440000 0x00140000>;
+			read-only;
+		};
+
+		partition@580000 {
+			label = "kernel";
+			reg = <0x00580000 0x02000000>;
+		};
+
+		partition@2580000 {
+			label = "ubi";
+			reg = <0x02580000 0x1ca80000>;
+		};
+
+		partition@1f000000 {
+			label = "recovery";
+			reg = <0x1f000000 0x01000000>;
+		};
+	};
+};
+
+&pcie_external0 {
+	status = "okay";
+
+	/*
+	 * PCIe topology (ASM1182e switch -> dual QCA9984):
+	 * -[0001:00]---00.0-[01-04]----00.0-[02-04]--+-03.0-[03]----00.0 (5 GHz)
+	 *                                            \-07.0-[04]----00.0 (2.4 GHz)
+	 */
+	pcie@0,0 {
+		device_type = "pci";
+		reg = <0 0 0 0 0>;
+		#address-cells = <3>;
+		#size-cells = <2>;
+		ranges;
+
+		pcie@0,0 {
+			device_type = "pci";
+			reg = <0 0 0 0 0>;
+			#address-cells = <3>;
+			#size-cells = <2>;
+			ranges;
+
+			pcie@3,0 {
+				device_type = "pci";
+				reg = <0x1800 0 0 0 0>;
+				#address-cells = <3>;
+				#size-cells = <2>;
+				ranges;
+
+				wifi5g: wifi@0,0 {
+					compatible = "pci168c,0046";
+					reg = <0 0 0 0 0>;
+
+					nvmem-cells = <&macaddr_art_c 1>, <&precal_art_1000>;
+					nvmem-cell-names = "mac-address", "pre-calibration";
+				};
+			};
+
+			pcie@7,0 {
+				device_type = "pci";
+				reg = <0x3800 0 0 0 0>;
+				#address-cells = <3>;
+				#size-cells = <2>;
+				ranges;
+
+				wifi2g: wifi@0,0 {
+					compatible = "pci168c,0046";
+					reg = <0 0 0 0 0>;
+
+					nvmem-cells = <&macaddr_art_c 2>, <&precal_art_5000>;
+					nvmem-cell-names = "mac-address", "pre-calibration";
+				};
+			};
+		};
+	};
+};
+
+/* ASM1042A USB 3.0 controller */
+&pcie_external1 {
+	status = "okay";
+};
+
+/* Wil6210 60 GHz Wi-Fi */
+&pcie_external2 {
+	status = "okay";
+};
+
+&uart0 {
+	status = "okay";
+};

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Toggle LED night mode on short press of the physical WPS button on R9000/XR700
+
+[ "$ACTION" = "released" ] && [ "$BUTTON" = "wps" ] || exit 0
+[ "${SEEN:-0}" -lt 3 ] || exit 0
+
+if [ -x /usr/bin/r9000-led-ctl ]; then
+	/usr/bin/r9000-led-ctl toggle
+fi
+
+exit 0
