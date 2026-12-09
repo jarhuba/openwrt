@@ -116,7 +116,7 @@ function classifyRadioHealth(r) {
 	}
 
 	var mpduTotal = (r.rx_mpdu_ok != null && r.rx_mpdu_err != null) ? (r.rx_mpdu_ok + r.rx_mpdu_err) : 0;
-	var highRxMpdu = (mpduTotal >= 100 && r.rx_mpdu_err_pct != null && r.rx_mpdu_err_pct >= 15);
+	var highRxMpdu = (mpduTotal >= 500 && r.rx_mpdu_err_pct != null && r.rx_mpdu_err_pct >= 25);
 	var lowNoise = (r.noise != null && r.noise < -106);
 
 	if (lowNoise || highRxMpdu) {
@@ -264,9 +264,9 @@ return view.extend({
 						var tot = r.rx_mpdu_ok + r.rx_mpdu_err;
 						mpduText = (r.rx_mpdu_err_pct != null ? r.rx_mpdu_err_pct.toFixed(1) + '%' : '0.0%') +
 							' (' + r.rx_mpdu_err + ' / ' + tot + ')';
-						if (tot >= 100 && r.rx_mpdu_err_pct >= 15)
+						if (tot >= 500 && r.rx_mpdu_err_pct >= 25)
 							mpduCls = 'r9000-diag-err';
-						else if (tot >= 100 && r.rx_mpdu_err_pct >= 5)
+						else if (tot >= 100 && r.rx_mpdu_err_pct >= 10)
 							mpduCls = 'r9000-diag-warn';
 						else if (tot > 0)
 							mpduCls = 'r9000-diag-ok';
