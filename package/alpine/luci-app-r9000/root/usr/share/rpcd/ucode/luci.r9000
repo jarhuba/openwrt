@@ -342,12 +342,13 @@ function get_ath10k_fw_stats(phy) {
 	if (!txt)
 		return null;
 
+	let htt_m = match(txt, /MPDUs delivered to HTT\s+([0-9]+)/);
 	let ok_m = match(txt, /MPDUs delivered to stack\s+([0-9]+)/);
 	let err_m = match(txt, /MPDU errors \(FCS, MIC, ENC\)\s+([0-9]+)/);
-	if (!ok_m && !err_m)
+	if (!htt_m && !ok_m && !err_m)
 		return null;
 
-	let ok = ok_m ? +ok_m[1] : 0;
+	let ok = (htt_m ? +htt_m[1] : 0) + (ok_m ? +ok_m[1] : 0);
 	let err = err_m ? +err_m[1] : 0;
 	let total = ok + err;
 	let err_pct = (total > 0) ? (int((err * 1000) / total) / 10.0) : 0;
