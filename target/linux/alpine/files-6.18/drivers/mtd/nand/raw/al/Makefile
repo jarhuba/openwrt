@@ -1,4 +1,4 @@
-ccflags-y := -I$(srctree)/arch/arm/mach-alpine/include
+ccflags-y := -I$(srctree)/arch/arm/mach-alpine/include -Wno-error
 
 obj-$(CONFIG_MTD_NAND_AL) += al-nand.o
 al-nand-objs += al_nand.o

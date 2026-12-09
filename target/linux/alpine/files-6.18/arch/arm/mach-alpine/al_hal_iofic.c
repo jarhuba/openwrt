@@ -132,6 +132,20 @@ uint32_t al_iofic_read_cause(void __iomem *regs_base, int group)
 }
 
 /*
+ * clear bits in the interrupt cause register for a given group
+ */
+void al_iofic_clear_cause(void __iomem *regs_base, int group, uint32_t mask)
+{
+	struct al_iofic_regs __iomem *regs = (struct al_iofic_regs __iomem *)(regs_base);
+
+	al_assert(regs_base);
+	al_assert(group < AL_IOFIC_MAX_GROUPS);
+
+	/* inverse mask, writing 1 has no effect */
+	al_reg_write32(&regs->ctrl[group].int_cause_grp, ~mask);
+}
+
+/*
  * unmask specific interrupts from aborting the udma a given group
  */
 void al_iofic_abort_mask(void __iomem *regs_base, int group, uint32_t mask)

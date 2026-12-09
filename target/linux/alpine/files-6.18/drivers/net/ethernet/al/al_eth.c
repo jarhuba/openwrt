@@ -3866,7 +3866,8 @@ static int al_eth_probe(struct pci_dev *pdev, const struct pci_device_id *ent) {
     pr_info("%s", version);
 
   /* Disabling INTx is required for MSI-X to work on this device */
-  if (pdev->device == PCI_DEVICE_ID_AMAZON_ANNAPURNA_LABS_ETH)
+  if (pdev->device == PCI_DEVICE_ID_AMAZON_ANNAPURNA_LABS_ETH ||
+      pdev->device == PCI_DEVICE_ID_AMAZON_ANNAPURNA_LABS_ETH_ADVANCED)
     pdev->dev_flags |= PCI_DEV_FLAGS_MSI_INTX_DISABLE_BUG;
 
   rc = pcim_enable_device(pdev);
