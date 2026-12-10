@@ -38,14 +38,13 @@ define Device/DniImage
 	BLOCKSIZE := 128k
 	PAGESIZE := 2048
 	NAND_SIZE := 512m
-	IMAGES += factory.img dtb
+	IMAGES += factory.img
 	IMAGE/factory.img := append-string -e '\xff\xff\xff\xff' | append-kernel | \
 		pad-offset $$$$(BLOCKSIZE) 64 | append-uImage-fakehdr filesystem | \
 		pad-to $$$$(KERNEL_SIZE) | append-ubi | netgear-dni
 	IMAGE/sysupgrade.bin := append-string -e '\xff\xff\xff\xff' | append-kernel | \
 		pad-offset $$$$(BLOCKSIZE) 64 | append-uImage-fakehdr filesystem | \
 		sysupgrade-tar kernel=$$$$@ | append-metadata
-	IMAGE/dtb := install-dtb
 	DEVICE_PACKAGES := \
 		alpine-fan-control \
 		ath10k-firmware-qca9984 \
@@ -67,7 +66,7 @@ define Device/netgear_r9000
 	DEVICE_MODEL := Nighthawk X10 R9000
 	DEVICE_DTS := alpine-netgear-r9000
 	NETGEAR_BOARD_ID := R9000
-	SUPPORTED_DEVICES += r9000 netgear,r9000
+	SUPPORTED_DEVICES += r9000
 endef
 TARGET_DEVICES += netgear_r9000
 
@@ -76,6 +75,6 @@ define Device/netgear_xr700
 	DEVICE_MODEL := Nighthawk Pro Gaming XR700
 	DEVICE_DTS := alpine-netgear-xr700
 	NETGEAR_BOARD_ID := XR700
-	SUPPORTED_DEVICES += xr700 r9000 netgear,xr700
+	SUPPORTED_DEVICES += xr700 r9000
 endef
 TARGET_DEVICES += netgear_xr700
