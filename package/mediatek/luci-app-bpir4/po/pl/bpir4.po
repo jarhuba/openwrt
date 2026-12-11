@@ -1,0 +1,376 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: pl\n"
+
+msgid "BPI-R4 Info"
+msgstr "BPI-R4 Info"
+
+msgid "Hardware Overview"
+msgstr "Przegląd sprzętu"
+
+msgid "Fan Tuning"
+msgstr "Regulacja wentylatora"
+
+msgid "Active"
+msgstr "Aktywne"
+
+msgid "Off"
+msgstr "Wył."
+
+msgid "Down"
+msgstr "Brak połączenia"
+
+msgid "Disabled"
+msgstr "Wyłączone"
+
+msgid "Connected"
+msgstr "Podłączony"
+
+msgid "Unplugged"
+msgstr "Odłączony"
+
+msgid "Running"
+msgstr "Działa"
+
+msgid "Stopped"
+msgstr "Zatrzymana"
+
+msgid "Open"
+msgstr "Otwórz"
+
+msgid "Empty"
+msgstr "Pusty"
+
+msgid "Ready"
+msgstr "Gotowy"
+
+msgid "Cool"
+msgstr "Chłodno"
+
+msgid "Optimal"
+msgstr "Optymalnie"
+
+msgid "Warm"
+msgstr "Ciepło"
+
+msgid "Hot"
+msgstr "Gorąco"
+
+msgid "Radio off"
+msgstr "Radio wył."
+
+msgid "Unavailable"
+msgstr "Niedostępne"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "RAM"
+msgstr "RAM"
+
+msgid "Load"
+msgstr "Obciążenie"
+
+msgid "free"
+msgstr "wolne"
+
+msgid "active"
+msgstr "aktywne"
+
+msgid "Clients"
+msgstr "Klienci"
+
+msgid "Full"
+msgstr "Pełny dupleks"
+
+msgid "Half"
+msgstr "Półdupleks"
+
+msgid "Port"
+msgstr "Port"
+
+msgid "Hardware mapping"
+msgstr "Mapowanie sprzętowe"
+
+msgid "Link status"
+msgstr "Stan łącza"
+
+msgid "Speed"
+msgstr "Prędkość"
+
+msgid "SFP+ DDM / Module"
+msgstr "Moduł SFP+ / DDM"
+
+msgid "Traffic & errors"
+msgstr "Ruch i błędy"
+
+msgid "Module detected"
+msgstr "Wykryto moduł"
+
+msgid "Module present (no link)"
+msgstr "Moduł włożony (brak łącza)"
+
+msgid "Empty cage"
+msgstr "Puste gniazdo"
+
+msgid "Device / Driver"
+msgstr "Urządzenie / Sterownik"
+
+msgid "SSID"
+msgstr "SSID"
+
+msgid "Channel / Width"
+msgstr "Kanał / Szerokość"
+
+msgid "TX power"
+msgstr "Moc TX"
+
+msgid "Temperature"
+msgstr "Temperatura"
+
+msgid "Noise floor"
+msgstr "Poziom szumu"
+
+msgid "Clients / Avg RSSI"
+msgstr "Klienci / Śr. RSSI"
+
+msgid "Open Wireless settings"
+msgstr "Ustawienia Wi-Fi"
+
+msgid "Sensor"
+msgstr "Czujnik"
+
+msgid "Source"
+msgstr "Źródło"
+
+msgid "Status"
+msgstr "Stan"
+
+msgid "Device"
+msgstr "Urządzenie"
+
+msgid "Type / FS"
+msgstr "Typ / System plików"
+
+msgid "Size"
+msgstr "Rozmiar"
+
+msgid "Mountpoint / Model"
+msgstr "Punkt montowania / Model"
+
+msgid "Serial / RS485 / UART ports"
+msgstr "Porty szeregowe / RS485 / UART"
+
+msgid "No USB-Serial / RS485 adapters connected"
+msgstr "Brak podłączonych konwerterów USB-Serial / RS485"
+
+msgid "No USB device"
+msgstr "Brak urządzenia USB"
+
+msgid "Slot ready (drivers pre-installed)"
+msgstr "Slot gotowy (sterowniki wgrane)"
+
+msgid "No Wi-Fi radios detected."
+msgstr "Nie wykryto radia Wi-Fi."
+
+msgid "No optional services detected."
+msgstr "Nie wykryto dodatkowych usług."
+
+msgid "Loading storage & serial telemetry..."
+msgstr "Ładowanie danych pamięci i portów szeregowych..."
+
+msgid "SoC & PWM Fan"
+msgstr "SoC i wentylator PWM"
+
+msgid "Wi-Fi 7 BE14 (MT7996)"
+msgstr "Wi-Fi 7 BE14 (MT7996)"
+
+msgid "10G SFP+ & GbE Ports"
+msgstr "Porty 10G SFP+ i GbE"
+
+msgid "Memory, Boot & Storage"
+msgstr "Pamięć, rozruch i dysk"
+
+msgid "Wired & 10G SFP+ Ports"
+msgstr "Porty przewodowe i 10G SFP+"
+
+msgid "Wi-Fi 7 BE14 Radios & MLO"
+msgstr "Radia Wi-Fi 7 BE14 i MLO"
+
+msgid "Thermal Sensors"
+msgstr "Czujniki temperatury"
+
+msgid "Storage, NVMe SMART & RS485 / Serial Ports"
+msgstr "Pamięć masowa, NVMe SMART i porty RS485 / UART"
+
+msgid "Hardware & SVG Button Actions"
+msgstr "Akcje przycisków fizycznych i na grafice"
+
+msgid "Services Quick-Links"
+msgstr "Szybkie skróty do usług"
+
+msgid "LED Night Mode: ON"
+msgstr "Tryb nocny LED: WŁ."
+
+msgid "LED Night Mode: OFF"
+msgstr "Tryb nocny LED: WYŁ."
+
+msgid "Live 4s"
+msgstr "Na żywo 4s"
+
+msgid "WPS / Reset button (short press <3s)"
+msgstr "Przycisk WPS / Reset (krótkie wciśnięcie <3s)"
+
+msgid "Quick Action"
+msgstr "Szybka akcja"
+
+msgid "Save button actions"
+msgstr "Zapisz akcje przycisków"
+
+msgid "Button actions saved."
+msgstr "Zapisano akcje przycisków."
+
+msgid "Disabled (no action)"
+msgstr "Wyłączony (brak akcji)"
+
+msgid "Toggle LED night mode"
+msgstr "Przełącz tryb nocny LED"
+
+msgid "Toggle all Wi-Fi radios"
+msgstr "Włącz/wyłącz całe Wi-Fi"
+
+msgid "Toggle 6 GHz Wi-Fi"
+msgstr "Włącz/wyłącz Wi-Fi 6 GHz"
+
+msgid "Toggle 5 GHz Wi-Fi"
+msgstr "Włącz/wyłącz Wi-Fi 5 GHz"
+
+msgid "Toggle 2.4 GHz Wi-Fi"
+msgstr "Włącz/wyłącz Wi-Fi 2.4 GHz"
+
+msgid "Run 5s 100% fan boost test"
+msgstr "Test wentylatora 100% (5 s)"
+
+msgid "Reload Wi-Fi radios"
+msgstr "Przeładuj radia Wi-Fi"
+
+msgid "Reboot router"
+msgstr "Restart routera"
+
+msgid "Started 5-second 100% PWM fan boost test."
+msgstr "Uruchomiono 5-sekundowy test wentylatora PWM (100%)."
+
+msgid "Running 5-second 100% PWM fan test..."
+msgstr "Trwa 5-sekundowy test wentylatora PWM (100%)..."
+
+msgid "Executed button action: %s"
+msgstr "Wykonano akcję przycisku: %s"
+
+msgid "PWM Fan"
+msgstr "Wentylator PWM"
+
+msgid "Click for 5s 100% test"
+msgstr "Kliknij, aby przetestować przez 5 s (100%)"
+
+msgid "WPS / User button"
+msgstr "Przycisk WPS / użytkownika"
+
+msgid "Banana Pi BPI-R4 PWM Fan Tuning"
+msgstr "Banana Pi BPI-R4 — regulacja wentylatora PWM"
+
+msgid "Configure smooth PWM duty cycle interpolation and cool-down hysteresis for the BPI-R4 case fan. Disable custom control to hand fan speed back to the Linux kernel thermal governor."
+msgstr "Skonfiguruj płynną krzywą wypełnienia PWM i histerezę schładzania dla wentylatora w obudowie BPI-R4. Wyłączenie własnej krzywej przywraca domyślne sterowanie jądra Linux."
+
+msgid "Fan Controller Settings"
+msgstr "Ustawienia kontrolera wentylatora"
+
+msgid "Enable custom PWM curve"
+msgstr "Włącz własną krzywą PWM"
+
+msgid "Temperature sensor source"
+msgstr "Źródło pomiaru temperatury"
+
+msgid "Hottest of CPU, Wi-Fi 7 BE14, and NVMe (Recommended)"
+msgstr "Najcieplejszy z CPU, Wi-Fi 7 BE14 i NVMe (Zalecane)"
+
+msgid "CPU SoC thermal zone only"
+msgstr "Tylko czujnik CPU SoC"
+
+msgid "Low temperature (°C)"
+msgstr "Temperatura niska (°C)"
+
+msgid "Low PWM duty (0–255)"
+msgstr "Wypełnienie niskie PWM (0–255)"
+
+msgid "Mid temperature (°C)"
+msgstr "Temperatura średnia (°C)"
+
+msgid "Mid PWM duty (0–255)"
+msgstr "Wypełnienie średnie PWM (0–255)"
+
+msgid "High temperature (°C)"
+msgstr "Temperatura wysoka (°C)"
+
+msgid "High PWM duty (0–255)"
+msgstr "Wypełnienie wysokie PWM (0–255)"
+
+msgid "Cool-down hysteresis (°C)"
+msgstr "Histereza schładzania (°C)"
+
+msgid "Polling interval (seconds)"
+msgstr "Interwał pomiaru (sekundy)"
+
+msgid "Enable syslog debug messages"
+msgstr "Logowanie diagnostyczne w syslog"
+
+msgid "Current PWM duty"
+msgstr "Bieżące wypełnienie PWM"
+
+msgid "Thermal Controller"
+msgstr "Kontroler termiczny"
+
+msgid "Peak / CPU Temperature"
+msgstr "Szczytowa / CPU temperatura"
+
+msgid "Custom PWM Active"
+msgstr "Własna krzywa PWM"
+
+msgid "Kernel Governor"
+msgstr "Sterowanie jądra"
+
+msgid "Testing (100% PWM)"
+msgstr "Testowanie (100% PWM)"
+
+msgid "Kernel policy"
+msgstr "Polityka jądra"
+
+msgid "Driver sensor"
+msgstr "Czujnik sterujący"
+
+msgid "Ramp-up"
+msgstr "Rozpędzanie"
+
+msgid "Cool-down (-%d °C)"
+msgstr "Schładzanie (-%d °C)"
+
+msgid "Current operating point"
+msgstr "Bieżący punkt pracy"
+
+msgid "Presets"
+msgstr "Profile"
+
+msgid "Preset applied — click Save & Apply to activate: %s"
+msgstr "Zastosowano profil — kliknij Zapisz i zastosuj, aby aktywować: %s"
+
+msgid "Test Fan (5s @ 100%)"
+msgstr "Test wentylatora (5 s @ 100%)"
+
+msgid "Ch %d"
+msgstr "Kan. %d"
+
+msgid "%d err"
+msgstr "%d bł."
+
+msgid "0 err"
+msgstr "0 bł."

@@ -1,0 +1,19 @@
+{
+	"luci-app-bpir4": {
+		"description": "Grant access to Banana Pi BPI-R4 hardware status, 10G SFP+ DDM, storage/SMART/serial, LED night mode, button actions, and PWM fan tuning",
+		"read": {
+			"ubus": {
+				"luci.bpir4": [ "get_status", "get_storage" ],
+				"service": [ "list" ]
+			},
+			"uci": [ "bpir4-fan-control", "wireless", "bpir4" ]
+		},
+		"write": {
+			"ubus": {
+				"luci.bpir4": [ "set_leds_mode", "test_fan", "trigger_button", "set_buttons_config" ],
+				"system": [ "reboot" ]
+			},
+			"uci": [ "bpir4-fan-control", "wireless", "bpir4" ]
+		}
+	}
+}
