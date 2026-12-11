@@ -148,7 +148,7 @@ return view.extend({
 				container.innerHTML = '';
 				container.appendChild(self.renderBody(next));
 			});
-		}, 5);
+		}, 15);
 		return E('div', { 'class': 'cbi-map' }, [
 			E('h2', {}, 'Linksys WRT54GL — Panel Sprzętowy'),
 			container

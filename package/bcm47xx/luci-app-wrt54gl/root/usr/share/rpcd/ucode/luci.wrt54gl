@@ -1,6 +1,6 @@
 'use strict';
 
-import { lsdir, popen, readfile, statvfs, writefile } from 'fs';
+import { lsdir, popen, readfile, writefile } from 'fs';
 import * as nl80211 from 'nl80211';
 
 function rtrim(p) {
@@ -16,7 +16,7 @@ function rint(p) {
 function get_mem() {
 	let mi = readfile('/proc/meminfo') || '';
 	let g = (k) => {
-		let m = match(mi, regexp(k + ':\\s+([0-9]+)'));
+		let m = match(mi, regexp(k + ':[ \t]+([0-9]+)'));
 		return m ? +m[1] : 0;
 	};
 	let total = g('MemTotal'), free = g('MemFree'), avail = g('MemAvailable'),
@@ -25,7 +25,7 @@ function get_mem() {
 	let zram = null;
 	let mm = rtrim('/sys/block/zram0/mm_stat');
 	if (mm) {
-		let p = split(mm, /\s+/);
+		let p = split(mm, /[ \t]+/);
 		zram = {
 			disksize: rint('/sys/block/zram0/disksize') || 0,
 			orig: +(p[0] || 0),
@@ -37,12 +37,17 @@ function get_mem() {
 }
 
 function get_overlay() {
-	let st = statvfs('/overlay');
-	if (!st || !st.blocks) return null;
-	let bs = st.frsize || st.bsize || 1024;
+	let fd = popen('df -k /overlay 2>/dev/null');
+	if (!fd) return null;
+	let out = fd.read('all') || '';
+	fd.close();
+	let lines = split(trim(out), '\n');
+	if (length(lines) < 2) return null;
+	let cols = split(trim(lines[length(lines) - 1]), /[ \t]+/);
+	if (length(cols) < 4) return null;
 	return {
-		total_kb: int((st.blocks * bs) / 1024),
-		free_kb: int((st.bavail * bs) / 1024)
+		total_kb: +(cols[1] || 0),
+		free_kb: +(cols[3] || 0)
 	};
 }
 
@@ -67,13 +72,14 @@ function get_switch_ports() {
 	let out = fd.read('all') || '';
 	fd.close();
 	for (let line in split(out, '\n')) {
-		let m = match(line, /link:\s*port:([0-4])\s+link:(up|down)(?:\s+speed:([0-9]+)baseT\s+(full|half)-duplex)?/);
+		let m = match(line, /link:[ \t]*port:([0-4])[ \t]+link:(up|down)/);
 		if (m) {
+			let sm = match(line, /speed:([0-9]+)baseT[ \t]+(full|half)-duplex/);
 			push(ports, {
 				port: +m[1],
 				up: (m[2] == 'up'),
-				speed: m[3] ? +m[3] : 0,
-				duplex: m[4] || ''
+				speed: sm ? +sm[1] : 0,
+				duplex: sm ? sm[2] : ''
 			});
 		}
 	}
@@ -115,8 +121,8 @@ const methods = {
 			return {
 				model: rtrim('/tmp/sysinfo/model') || 'Linksys WRT54GL',
 				kernel: rtrim('/proc/sys/kernel/osrelease') || '',
-				uptime: up ? +(split(up, /\s+/)[0] || 0) : 0,
-				load: la ? slice(split(la, /\s+/), 0, 3) : [],
+				uptime: up ? +(split(up, /[ \t]+/)[0] || 0) : 0,
+				load: la ? slice(split(la, /[ \t]+/), 0, 3) : [],
 				mem: get_mem(),
 				overlay: get_overlay(),
 				leds: get_leds(),

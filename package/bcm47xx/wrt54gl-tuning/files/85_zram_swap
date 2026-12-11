@@ -1,0 +1,17 @@
+preinit_zram_swap() {
+	[ -e /sys/block/zram0/disksize ] || return 0
+	[ "$(cat /sys/block/zram0/disksize 2>/dev/null)" = "0" ] || return 0
+
+	echo lzo-rle > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+	echo 8388608 > /sys/block/zram0/disksize 2>/dev/null || return 0
+	mkswap /dev/zram0 >/dev/null 2>&1 || return 0
+	swapon -p 100 /dev/zram0 2>/dev/null || return 0
+
+	echo 200 > /proc/sys/vm/swappiness 2>/dev/null || true
+	echo 0 > /proc/sys/vm/page-cluster 2>/dev/null || true
+	echo 384 > /proc/sys/vm/min_free_kbytes 2>/dev/null || true
+	echo 10 > /proc/sys/vm/watermark_scale_factor 2>/dev/null || true
+	echo 100 > /proc/sys/vm/vfs_cache_pressure 2>/dev/null || true
+}
+
+boot_hook_add preinit_main preinit_zram_swap

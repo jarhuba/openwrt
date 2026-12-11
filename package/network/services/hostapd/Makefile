@@ -141,8 +141,6 @@ ifeq ($(SSL_VARIANT),mbedtls)
   ifeq ($(LOCAL_VARIANT),basic)
     ifeq ($(CONFIG_TARGET_bcm47xx_legacy),)
       DRIVER_MAKEOPTS += CONFIG_OWE=y
-    else
-      DRIVER_MAKEOPTS += CONFIG_WNM_AP=y
     endif
   endif
   ifeq ($(LOCAL_VARIANT),mesh)
@@ -593,6 +591,7 @@ define Build/Configure
 	)
 	$(if $(and $(CONFIG_TARGET_bcm47xx_legacy),$(filter basic-mbedtls,$(BUILD_VARIANT))), \
 		sed -i \
+			-e 's/^#CONFIG_WNM=y/CONFIG_WNM=y/' \
 			-e 's/^CONFIG_DRIVER_WIRED=y/#CONFIG_DRIVER_WIRED=y/' \
 			-e 's/^CONFIG_RSN_PREAUTH=y/#CONFIG_RSN_PREAUTH=y/' \
 			-e 's/^CONFIG_OCV=y/#CONFIG_OCV=y/' \

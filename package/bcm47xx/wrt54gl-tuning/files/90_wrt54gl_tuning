@@ -3,12 +3,38 @@
 # Enable ZRAM swap service
 [ -x /etc/init.d/zram-swap ] && /etc/init.d/zram-swap enable 2>/dev/null || true
 
+# Disable RPS/XPS packet steering (single-core 200 MHz BCM5352E: pure no-op
+# that spawns ucode on every boot and interface event)
+[ -x /etc/init.d/packet_steering ] && /etc/init.d/packet_steering disable 2>/dev/null || true
+
+# Trim Dropbear per-session receive window from 256 KiB to 24 KiB for 16 MiB RAM
+if uci -q get dropbear.@dropbear[0] >/dev/null; then
+	uci -q batch <<'EOF'
+set dropbear.@dropbear[0].RecvWindowSize='24576'
+set dropbear.@dropbear[0].mdns='0'
+commit dropbear
+EOF
+fi
+
 # System identity & low-RAM logging
 uci -q batch <<'EOF'
 set system.@system[0].hostname='Wrt54GL'
 set system.@system[0].zonename='Europe/Warsaw'
 set system.@system[0].timezone='CET-1CEST,M3.5.0,M10.5.0/3'
 set system.@system[0].log_size='16'
+set system.led_wlan='led'
+set system.led_wlan.name='WLAN'
+set system.led_wlan.sysfs='bcm47xx:green:wlan'
+set system.led_wlan.trigger='netdev'
+set system.led_wlan.dev='phy0-ap0'
+add_list system.led_wlan.mode='link'
+add_list system.led_wlan.mode='tx'
+add_list system.led_wlan.mode='rx'
+set system.led_dmz='led'
+set system.led_dmz.name='DMZ'
+set system.led_dmz.sysfs='bcm47xx:green:dmz'
+set system.led_dmz.trigger='none'
+set system.led_dmz.default='0'
 commit system
 EOF
 

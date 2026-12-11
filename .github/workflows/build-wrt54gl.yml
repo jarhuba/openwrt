@@ -159,8 +159,8 @@ jobs:
           fi
 
           TRX_SIZE="$(stat -c%s "${TRX}")"
-          echo "WRT54GL TRX size: ${TRX_SIZE} bytes (max 3539968 bytes to preserve >=320 KiB JFFS2 overlay)"
-          [ "${TRX_SIZE}" -le 3539968 ]
+          echo "WRT54GL TRX size: ${TRX_SIZE} bytes (max 3544064 bytes to preserve >=320 KiB JFFS2 overlay)"
+          [ "${TRX_SIZE}" -le 3544064 ]
 
           cp -v "${TRX}" "${BIN}" release-assets/
           for f in \

@@ -13,24 +13,25 @@
 - **LEDs:** `bcm47xx:green:power`, `bcm47xx:green:dmz`, `bcm47xx:green:wlan`, `bcm47xx:white:wps`, `bcm47xx:orange:wps`
 - **Buttons:** `wps` (GPIO 4, front Cisco/SES button), `reset` (GPIO 6)
 
-## Key Source-Level Optimizations & Fixes
-1. **BMIPS3300 / SSB stability backports (OpenWrt PR #24126):**
+## Key Source-Level Optimizations & Fixes (All Verified Live on WRT54GL v1.1)
+1. **BMIPS3300 / SSB / Bridge stability backports:**
    - `161-bcm47xx-complete-kmap-coherent.patch`, `300-bcm47xx-flush-cache-dup-mm.patch`, `310-bcm47xx-no-highpage.patch` (VIPT cache-alias workarounds)
-   - `163-bcm47xx-bmips3300-post-dma-flush.patch` & `164-bcm47xx-bmips3300-rac-flush.patch` (L1 + RAC DMA flushes)
+   - `163-bcm47xx-bmips3300-post-dma-flush.patch` & `164-bcm47xx-bmips3300-rac-flush.patch` (L1 + RAC DMA flushes with BCM5352E `PRId 0x9008` CBR guard in `prom.c` & `< 0xff000000UL` guard in `dma.c`)
    - `165-b44-rx-skb-tailroom-and-ring-diet.patch` (`b44` RX SKB L1 tailroom + copybreak + RX ring trimmed 200→64)
+   - `166-bridge-allow-disable-vlan-filtering-without-config.patch` (allows `netifd`'s `IFLA_BR_VLAN_FILTERING=0` when `CONFIG_BRIDGE_VLAN_FILTERING=n`, saving ~35 KiB RAM)
    - `package/kernel/mac80211/patches/brcm/816-b43-rx-skb-tailroom-ssb.patch` (`b43` RX SKB L1 tailroom)
-   - `831-old_gpio_wdt.patch` (`gpio-wdt` probe guard)
-   - `285-ssb-embedded-allow-without-pci.patch` (allows building PCI-less BCM5352E SSB kernel)
-2. **Kernel 6.6 Diet (`target/linux/bcm47xx/legacy/config-default`):**
-   - `-Os` (`CONFIG_CC_OPTIMIZE_FOR_SIZE=y`), `CONFIG_SLUB_TINY=y`, `CONFIG_BASE_SMALL=1`, `CONFIG_BUG=n`, `LOG_BUF_SHIFT=12`, `SQUASHFS_DECOMP_SINGLE=y`
-   - Removed absent hardware & unneeded subsystems (PCI, BCMA, NAND, SFLASH, USB, ADM6996, EXTIF, GIGE, HIGHMEM, BPF, DEBUG_FS, KALLSYMS, IPV6, NETFILTER, NET_SCHED, SECCOMP, etc.)
-   - Built-in 8 MiB `ZRAM` (`lzo-rle`) swap via `wrt54gl-tuning` (`/etc/init.d/zram-swap`)
+   - `831-old_gpio_wdt.patch` (`gpio-wdt` probe guard) & `285-ssb-embedded-allow-without-pci.patch` (PCI-less BCM5352E SSB kernel)
+   - Legacy `lzma-loader` relocated to `0x80700000`/`0x80800000` (prevents decompressing over high SDRAM on 16 MiB units)
+2. **Kernel 6.6 & 16 MiB RAM / ZRAM / SquashFS Diet (`target/linux/bcm47xx/legacy/config-default`, `wrt54gl-tuning`):**
+   - `-Os`, `CONFIG_SLUB_TINY=y`, `CONFIG_BASE_SMALL=1`, `CONFIG_BUG=y`, `LOG_BUF_SHIFT=12`, `CONFIG_INET_TABLE_PERTURB_ORDER=8` (saves 255 KiB pinned RAM), `CONFIG_SQUASHFS_COMPILE_DECOMP_SINGLE=y`, `CONFIG_SQUASHFS_FRAGMENT_CACHE_SIZE=1`, `CONFIG_TARGET_SQUASHFS_BLOCK_SIZE=128` (eliminates 256 KiB XZ page-cache thrashing and saves ~640 KiB RAM)
+   - Removed absent hardware & unneeded subsystems (PCI, BCMA, NAND, SFLASH, Intel CFI, USB, ADM6996, EXTIF, GIGE, HIGHMEM, INITRD, GPIO_CDEV, ETHTOOL_NETLINK, IP_MROUTE, IP_ADVANCED_ROUTER, DEBUG_FS, KALLSYMS, IPV6, NETFILTER, NET_SCHED, SECCOMP, etc.)
+   - Built-in 8 MiB `ZRAM` (`lzo-rle`) activated in **preinit** (`/lib/preinit/85_zram_swap`, fallback `S05zram-swap`) with `/etc/sysctl.d/99-wrt54gl.conf` (`vm.min_free_kbytes=384`, `vm.watermark_scale_factor=10`, `vm.swappiness=200`, `vm.page-cluster=0`, `vm.vfs_cache_pressure=100`) — overrides OpenWrt's 1024 KiB `min_free_kbytes` and prefers fast ZRAM swap over evicting SquashFS XZ code
+   - `90_wrt54gl_tuning`: disables single-core no-op `packet_steering`, trims Dropbear `RecvWindowSize` (256→24 KiB), bridges all 5 BCM5325E switch ports (`0 1 2 3 4 5t`), configures `WLAN` (`netdev` on `phy0-ap0`) and `DMZ` LEDs
 3. **Wi-Fi & Crypto Diet:**
-   - `kmod-b43`: SSB-only, G-PHY-only, squashed strictly to core rev 9 (4 microcode files, ~24 KiB)
-   - `kmod-mac80211`: dropped `MINSTREL_HT`/`MINSTREL_VHT` on 802.11b/g-only `bcm47xx/legacy`
-   - `hostapd-basic-mbedtls`: statically links `libmbedcrypto.a` with `-ffunction-sections -fdata-sections -Wl,--gc-sections` + LTO — delivers **WPA2-PSK + WPA3-SAE + 802.11r + 802.11v + 802.11w** with **zero `libmbedtls.so` in flash**
+   - `kmod-b43`: SSB-only, G-PHY-only, squashed strictly to core rev 9 (4 microcode files, ~24 KiB, firmware 666.2)
+   - `hostapd-basic-mbedtls`: statically links `libmbedcrypto.a` with `-ffunction-sections -fdata-sections -Wl,--gc-sections` + LTO + `CONFIG_WNM=y` — delivers **WPA2-PSK + WPA3-SAE + 802.11r + 802.11v + 802.11w** with **zero `libmbedtls.so` in flash**
 4. **Flash Packing & LuCI:**
-   - Dedicated `linksys_wrt54gl` profile using 4-byte `fs_mark_64k` (eliminates 256 KiB dead padding) with strict `IMAGE_SIZE := 3457k` guard ensuring `>= 320 KiB` (5+ eraseblocks) writable JFFS2 `/overlay`
+   - Dedicated `linksys_wrt54gl` profile using 4-byte `fs_mark_64k` (eliminates 256 KiB dead padding) with strict `IMAGE_SIZE := 3461k` guard ensuring `>= 320 KiB` (5 full eraseblocks) writable JFFS2 `/overlay`, plus `CONFIG_CLEAN_IPKG=y`
    - `uhttpd` compiled with `-DTLS_SUPPORT=OFF` (HTTP-only LAN UI), modern client-side JS LuCI + `luci-app-wrt54gl` (blue/black dual-antenna SVG, favicon, RAM/ZRAM/JFFS2/switch/Wi-Fi/LED controls)
 
 ## Build Commands

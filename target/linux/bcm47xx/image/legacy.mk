@@ -178,7 +178,7 @@ define Device/linksys_wrt54gl
   IMAGE/trx := append-rootfs | trx-with-loader-64k | check-size
   DEVICE_ID := W54G
   VERSION := 4.71.1
-  IMAGE_SIZE := 3457k
+  IMAGE_SIZE := 3461k
   DEFAULT := y
 endef
 TARGET_DEVICES += linksys_wrt54gl

@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=wrt54gl-tuning
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=1
+PKG_RELEASE:=5
 PKG_LICENSE:=GPL-2.0-only
 
 include $(INCLUDE_DIR)/package.mk
@@ -24,9 +24,11 @@ define Build/Compile
 endef
 
 define Package/wrt54gl-tuning/install
-	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/uci-defaults
+	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/uci-defaults $(1)/etc/sysctl.d $(1)/lib/preinit
 	$(INSTALL_BIN) ./files/zram-swap.init $(1)/etc/init.d/zram-swap
 	$(INSTALL_BIN) ./files/90_wrt54gl_tuning $(1)/etc/uci-defaults/90_wrt54gl_tuning
+	$(INSTALL_DATA) ./files/99-wrt54gl.conf $(1)/etc/sysctl.d/99-wrt54gl.conf
+	$(INSTALL_DATA) ./files/85_zram_swap $(1)/lib/preinit/85_zram_swap
 endef
 
 $(eval $(call BuildPackage,wrt54gl-tuning))
