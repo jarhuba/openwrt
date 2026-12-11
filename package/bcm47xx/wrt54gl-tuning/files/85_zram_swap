@@ -7,7 +7,7 @@ preinit_zram_swap() {
 	mkswap /dev/zram0 >/dev/null 2>&1 || return 0
 	swapon -p 100 /dev/zram0 2>/dev/null || return 0
 
-	echo 200 > /proc/sys/vm/swappiness 2>/dev/null || true
+	echo 100 > /proc/sys/vm/swappiness 2>/dev/null || true
 	echo 0 > /proc/sys/vm/page-cluster 2>/dev/null || true
 	echo 384 > /proc/sys/vm/min_free_kbytes 2>/dev/null || true
 	echo 10 > /proc/sys/vm/watermark_scale_factor 2>/dev/null || true

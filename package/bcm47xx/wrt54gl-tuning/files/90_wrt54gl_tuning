@@ -38,16 +38,28 @@ set system.led_dmz.default='0'
 commit system
 EOF
 
-# IPv4-only HTTP uHTTPd tuned for 16 MiB RAM
+# IPv4-only HTTP uHTTPd + resident ucode LuCI handler tuned for 16 MiB RAM
 if uci -q get uhttpd.main >/dev/null; then
 	uci -q batch <<'EOF'
 delete uhttpd.main.listen_http
 add_list uhttpd.main.listen_http='0.0.0.0:80'
 delete uhttpd.main.listen_https
+delete uhttpd.main.lua_prefix
+delete uhttpd.main.ucode_prefix
+add_list uhttpd.main.ucode_prefix='/cgi-bin/luci=/usr/share/ucode/luci/uhttpd.uc'
 set uhttpd.main.redirect_https='0'
 set uhttpd.main.max_requests='2'
 set uhttpd.main.max_connections='16'
+set uhttpd.main.http_keepalive='20'
 commit uhttpd
+EOF
+fi
+
+# Relax LuCI UI polling from 5s to 15s to cut background RPC load on 200 MHz CPU
+if uci -q get luci.main >/dev/null; then
+	uci -q batch <<'EOF'
+set luci.main.pollinterval='15'
+commit luci
 EOF
 fi
 

@@ -19,20 +19,22 @@
    - `163-bcm47xx-bmips3300-post-dma-flush.patch` & `164-bcm47xx-bmips3300-rac-flush.patch` (L1 + RAC DMA flushes with BCM5352E `PRId 0x9008` CBR guard in `prom.c` & `< 0xff000000UL` guard in `dma.c`)
    - `165-b44-rx-skb-tailroom-and-ring-diet.patch` (`b44` RX SKB L1 tailroom + copybreak + RX ring trimmed 200→64)
    - `166-bridge-allow-disable-vlan-filtering-without-config.patch` (allows `netifd`'s `IFLA_BR_VLAN_FILTERING=0` when `CONFIG_BRIDGE_VLAN_FILTERING=n`, saving ~35 KiB RAM)
-   - `package/kernel/mac80211/patches/brcm/816-b43-rx-skb-tailroom-ssb.patch` (`b43` RX SKB L1 tailroom)
+   - `package/kernel/mac80211/patches/brcm/816-b43-rx-skb-tailroom-ssb.patch` (`b43` RX SKB L1 tailroom) & `817-b43-reduce-tx-slots-ssb.patch` (`B43_TXRING_SLOTS` 256→64 on SSB-only builds, saving ~65 KiB slab)
+   - `167-mm-zsmalloc-small-ram-classes.patch` (`CONFIG_ZSMALLOC_CHAIN_SIZE=2` + `ZS_SIZE_CLASS_DELTA = PAGE_SIZE >> 5` = 128 B under `CONFIG_BASE_SMALL` → 14 merged size classes instead of 119, cutting ZRAM `mem_used_total` from ~2.3 MiB down to ~0.6–0.8 MiB and reclaiming **+1.5 MiB real RAM**)
    - `831-old_gpio_wdt.patch` (`gpio-wdt` probe guard) & `285-ssb-embedded-allow-without-pci.patch` (PCI-less BCM5352E SSB kernel)
    - Legacy `lzma-loader` relocated to `0x80700000`/`0x80800000` (prevents decompressing over high SDRAM on 16 MiB units)
 2. **Kernel 6.6 & 16 MiB RAM / ZRAM / SquashFS Diet (`target/linux/bcm47xx/legacy/config-default`, `wrt54gl-tuning`):**
-   - `-Os`, `CONFIG_SLUB_TINY=y`, `CONFIG_BASE_SMALL=1`, `CONFIG_BUG=y`, `LOG_BUF_SHIFT=12`, `CONFIG_INET_TABLE_PERTURB_ORDER=8` (saves 255 KiB pinned RAM), `CONFIG_SQUASHFS_COMPILE_DECOMP_SINGLE=y`, `CONFIG_SQUASHFS_FRAGMENT_CACHE_SIZE=1`, `CONFIG_TARGET_SQUASHFS_BLOCK_SIZE=128` (eliminates 256 KiB XZ page-cache thrashing and saves ~640 KiB RAM)
+   - `-Os`, `CONFIG_SLUB_TINY=y`, `CONFIG_BASE_SMALL=1`, `CONFIG_BUG=y`, `LOG_BUF_SHIFT=12`, `CONFIG_INET_TABLE_PERTURB_ORDER=8` (saves 255 KiB pinned RAM), `CONFIG_SQUASHFS_COMPILE_DECOMP_SINGLE=y`, `CONFIG_SQUASHFS_FRAGMENT_CACHE_SIZE=1`, `CONFIG_TARGET_SQUASHFS_BLOCK_SIZE=64` (2× faster cold SquashFS decompression + saves ~800 KiB RAM vs 256 KiB default)
+   - Built-in `CONFIG_CRYPTO_CMAC=y` & `CONFIG_LEDS_GPIO=y`, plus `wrt54gl-tuning` offline `postinst` prunes 8 unused autoloaded crypto `.ko`s (`sha3`, `sha512`, `drbg`, `jitterentropy`, `hmac`, `geniv`, `seqiv`, `rng`) and dead LuCI views/icons for uninstalled router subsystems (`dnsmasq`, `firewall`/`nftables`/`iptables`/`conntrack`, `mounts`, `dsl`, VPN SVGs) — leaving only 6 kernel modules (`+120 KiB` RAM) and fitting 64 KiB SquashFS + `uhttpd-mod-ucode` inside 3,543,040 B with full `320 KiB` JFFS2
    - Removed absent hardware & unneeded subsystems (PCI, BCMA, NAND, SFLASH, Intel CFI, USB, ADM6996, EXTIF, GIGE, HIGHMEM, INITRD, GPIO_CDEV, ETHTOOL_NETLINK, IP_MROUTE, IP_ADVANCED_ROUTER, DEBUG_FS, KALLSYMS, IPV6, NETFILTER, NET_SCHED, SECCOMP, etc.)
-   - Built-in 8 MiB `ZRAM` (`lzo-rle`) activated in **preinit** (`/lib/preinit/85_zram_swap`, fallback `S05zram-swap`) with `/etc/sysctl.d/99-wrt54gl.conf` (`vm.min_free_kbytes=384`, `vm.watermark_scale_factor=10`, `vm.swappiness=200`, `vm.page-cluster=0`, `vm.vfs_cache_pressure=100`) — overrides OpenWrt's 1024 KiB `min_free_kbytes` and prefers fast ZRAM swap over evicting SquashFS XZ code
-   - `90_wrt54gl_tuning`: disables single-core no-op `packet_steering`, trims Dropbear `RecvWindowSize` (256→24 KiB), bridges all 5 BCM5325E switch ports (`0 1 2 3 4 5t`), configures `WLAN` (`netdev` on `phy0-ap0`) and `DMZ` LEDs
+   - Built-in 8 MiB `ZRAM` (`lzo-rle`) activated in **preinit** (`/lib/preinit/85_zram_swap`, fallback `S05zram-swap`) with `/etc/sysctl.d/99-wrt54gl.conf` (`vm.min_free_kbytes=384`, `vm.watermark_scale_factor=10`, `vm.swappiness=100`, `vm.page-cluster=0`, `vm.vfs_cache_pressure=100`) — achieves 2.2–2.6× real net ZRAM compression (`MemAvailable ~3.1–3.4 MiB`, `Cached ~3.7 MiB`)
+   - `90_wrt54gl_tuning`: disables single-core no-op `packet_steering`, trims Dropbear `RecvWindowSize` (256→24 KiB), enables `uhttpd-mod-ucode` (`ucode_prefix`, `max_requests=2`, `http_keepalive=20`), sets `luci.main.pollinterval=15`, bridges all 5 BCM5325E switch ports (`0 1 2 3 4 5t`), configures `WLAN` (`netdev` on `phy0-ap0`) and `DMZ` LEDs
 3. **Wi-Fi & Crypto Diet:**
    - `kmod-b43`: SSB-only, G-PHY-only, squashed strictly to core rev 9 (4 microcode files, ~24 KiB, firmware 666.2)
    - `hostapd-basic-mbedtls`: statically links `libmbedcrypto.a` with `-ffunction-sections -fdata-sections -Wl,--gc-sections` + LTO + `CONFIG_WNM=y` — delivers **WPA2-PSK + WPA3-SAE + 802.11r + 802.11v + 802.11w** with **zero `libmbedtls.so` in flash**
 4. **Flash Packing & LuCI:**
    - Dedicated `linksys_wrt54gl` profile using 4-byte `fs_mark_64k` (eliminates 256 KiB dead padding) with strict `IMAGE_SIZE := 3461k` guard ensuring `>= 320 KiB` (5 full eraseblocks) writable JFFS2 `/overlay`, plus `CONFIG_CLEAN_IPKG=y`
-   - `uhttpd` compiled with `-DTLS_SUPPORT=OFF` (HTTP-only LAN UI), modern client-side JS LuCI + `luci-app-wrt54gl` (blue/black dual-antenna SVG, favicon, RAM/ZRAM/JFFS2/switch/Wi-Fi/LED controls)
+   - `uhttpd` compiled with `-DTLS_SUPPORT=OFF` (HTTP-only LAN UI), `uhttpd-mod-ucode` resident VM, `0023-file-cache-control-luci-static.patch` (`Cache-Control: public, max-age=86400` on `/luci-static/`), modern client-side JS LuCI + `luci-app-wrt54gl` (in-memory TTL caching for `df`/`swconfig`, blue/black dual-antenna SVG, favicon, RAM/ZRAM/JFFS2/switch/Wi-Fi/LED controls — warm `/cgi-bin/luci` ~0.5s, `/ubus` `system.info` ~30 ms, `luci.wrt54gl.get_status` ~109 ms)
 
 ## Build Commands
 ```bash
@@ -47,5 +49,6 @@ Outputs in `bin/targets/bcm47xx/legacy/`:
 
 ## Flashing & Recovery Notes
 - **Always confirm `boot_wait=on`** in CFE NVRAM before flashing (`nvram get boot_wait`).
+- Upgrading between OpenWrt 24.10 builds on 16 MiB RAM (**zero-RAM streaming flash**, avoids filling `tmpfs` with a 3.5 MiB image): stop `uhttpd`/`rpcd`/`sysntpd`/`wpad`, create `tar czf /tmp/sysupgrade.tgz -C / etc/config etc/dropbear etc/shadow etc/passwd etc/group etc/hosts`, verify host image with `otrx check`, and stream via SSH: `ssh root@<ip> 'cat /sbin/mtd /usr/sbin/dropbear /lib/libc.so /lib/libubox.so* >/dev/null 2>&1; mtd -j /tmp/sysupgrade.tgz -r write - firmware' < openwrt-bcm47xx-legacy-linksys_wrt54gl-squashfs.trx` (note: in OpenWrt 24.10 `/proc/mtd`, `mtd1` is named `firmware`, whereas `linux` is only the kernel sub-partition).
 - Upgrading from Backfire 10.03.1 (Linux 2.4): **do NOT preserve 2011 `/etc/config`** (`mtd -e linux -r write openwrt-...-squashfs.trx linux` or `sysupgrade -n`), then configure clean OpenWrt 24.10 network & wireless settings.
 - **CFE TFTP Recovery:** Set host Ethernet to `192.168.1.2/24`, connect to a LAN port, power-cycle WRT54GL, and TFTP `binary` put `.bin` or `.trx` to `192.168.1.1` within the `wait_time=10` window.

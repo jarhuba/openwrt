@@ -36,19 +36,28 @@ function get_mem() {
 	return { total, free, avail, buf, cached, swap_total: st, swap_used: st - sf, zram };
 }
 
-function get_overlay() {
+let cache_overlay = null;
+let cache_overlay_ts = -999;
+let cache_ports = null;
+let cache_ports_ts = -999;
+
+function get_overlay(now) {
+	if (cache_overlay != null && (now - cache_overlay_ts) < 60)
+		return cache_overlay;
 	let fd = popen('df -k /overlay 2>/dev/null');
-	if (!fd) return null;
+	if (!fd) return cache_overlay;
 	let out = fd.read('all') || '';
 	fd.close();
 	let lines = split(trim(out), '\n');
-	if (length(lines) < 2) return null;
+	if (length(lines) < 2) return cache_overlay;
 	let cols = split(trim(lines[length(lines) - 1]), /[ \t]+/);
-	if (length(cols) < 4) return null;
-	return {
+	if (length(cols) < 4) return cache_overlay;
+	cache_overlay = {
 		total_kb: +(cols[1] || 0),
 		free_kb: +(cols[3] || 0)
 	};
+	cache_overlay_ts = now;
+	return cache_overlay;
 }
 
 function get_leds() {
@@ -65,10 +74,12 @@ function get_leds() {
 	return res;
 }
 
-function get_switch_ports() {
+function get_switch_ports(now) {
+	if (cache_ports != null && (now - cache_ports_ts) < 15)
+		return cache_ports;
 	let ports = [];
 	let fd = popen('swconfig dev switch0 show 2>/dev/null');
-	if (!fd) return ports;
+	if (!fd) return cache_ports || ports;
 	let out = fd.read('all') || '';
 	fd.close();
 	for (let line in split(out, '\n')) {
@@ -83,6 +94,8 @@ function get_switch_ports() {
 			});
 		}
 	}
+	cache_ports = ports;
+	cache_ports_ts = now;
 	return ports;
 }
 
@@ -118,15 +131,16 @@ const methods = {
 		call: function() {
 			let up = rtrim('/proc/uptime');
 			let la = rtrim('/proc/loadavg');
+			let now = up ? +(split(up, /[ \t]+/)[0] || 0) : 0;
 			return {
 				model: rtrim('/tmp/sysinfo/model') || 'Linksys WRT54GL',
 				kernel: rtrim('/proc/sys/kernel/osrelease') || '',
-				uptime: up ? +(split(up, /[ \t]+/)[0] || 0) : 0,
+				uptime: now,
 				load: la ? slice(split(la, /[ \t]+/), 0, 3) : [],
 				mem: get_mem(),
-				overlay: get_overlay(),
+				overlay: get_overlay(now),
 				leds: get_leds(),
-				ports: get_switch_ports(),
+				ports: get_switch_ports(now),
 				wifi: get_wifi()
 			};
 		}

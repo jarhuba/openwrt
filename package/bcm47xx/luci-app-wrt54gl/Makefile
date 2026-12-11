@@ -8,7 +8,7 @@ LUCI_TITLE:=Linksys WRT54GL Info (Hardware Overview & LED Controls)
 LUCI_DESCRIPTION:=Ultra-lightweight LuCI JS/ucode hardware panel for Linksys WRT54GL (BCM5352E, 4 MiB Flash / 16 MiB RAM) with iconic blue/black dual-antenna SVG visualization, RAM/ZRAM/Flash telemetry, BCM5325E 5-port switch status, b43 Wi-Fi status, Cisco SES/DMZ/WLAN LED controls, and SVG favicon.
 LUCI_DEPENDS:=+luci-base +rpcd-mod-ucode +ucode-mod-fs +ucode-mod-nl80211
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 PKG_LICENSE:=GPL-3.0
 
 ifneq ($(wildcard $(TOPDIR)/feeds/luci/luci.mk),)

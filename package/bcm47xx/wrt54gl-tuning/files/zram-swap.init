@@ -13,7 +13,7 @@ start() {
 	swapon -p 100 /dev/zram0 || return 1
 
 	# Low-memory 16 MiB RAM tuning
-	echo 200 > /proc/sys/vm/swappiness 2>/dev/null || true
+	echo 100 > /proc/sys/vm/swappiness 2>/dev/null || true
 	echo 0 > /proc/sys/vm/page-cluster 2>/dev/null || true
 	echo 384 > /proc/sys/vm/min_free_kbytes 2>/dev/null || true
 	echo 10 > /proc/sys/vm/watermark_scale_factor 2>/dev/null || true

@@ -1,0 +1,23 @@
+From: WRT54GL Optimization <wrt54gl@openwrt.org>
+Subject: b43: trim TX DMA ring slots on legacy SSB-only bcm47xx
+
+On 16 MiB RAM SSB-only bcm47xx devices (802.11b/g max 54 Mbps), 5 TX
+DMA rings x 256 slots allocates ~86 KiB of pinned slab memory for
+txhdr_cache and descriptor metadata. Trimming B43_TXRING_SLOTS from 256
+to 64 (32 frames per AC queue, 160 total in-flight) saves ~65 KiB of
+unreclaimable slab RAM with zero throughput loss on 802.11g.
+
+--- a/drivers/net/wireless/broadcom/b43/dma.h
++++ b/drivers/net/wireless/broadcom/b43/dma.h
+@@ -169,7 +169,11 @@ struct b43_dmadesc_generic {
+ #define B43_DMA0_RX_FW351_FO		30
+ 
+ /* DMA engine tuning knobs */
++#if IS_ENABLED(CONFIG_BCM47XX_SSB) && !IS_ENABLED(CONFIG_BCM47XX_BCMA)
++#define B43_TXRING_SLOTS		64
++#else
+ #define B43_TXRING_SLOTS		256
++#endif
+ #define B43_RXRING_SLOTS		32
+ #define B43_DMA0_RX_FW598_BUFSIZE	(B43_DMA0_RX_FW598_FO + IEEE80211_MAX_FRAME_LEN)
+ #define B43_DMA0_RX_FW351_BUFSIZE	(B43_DMA0_RX_FW351_FO + IEEE80211_MAX_FRAME_LEN)

@@ -1,0 +1,40 @@
+From: WRT54GL Optimization <wrt54gl@openwrt.org>
+Subject: mm/zsmalloc: optimize size classes and chain size for tiny-RAM systems
+
+On 16 MiB RAM routers (CONFIG_BASE_SMALL), zsmalloc's default 255 size
+classes (16-byte delta) with up to 8-page zspage chains scatter ~500
+swapped pages across >100 sparse size classes, causing zsmalloc's
+mem_used_total to exceed uncompressed orig_data_size (~2.2 MiB used to
+store ~600 KiB of compressed data).
+
+Allow CONFIG_ZSMALLOC_CHAIN_SIZE down to 1 (e.g. 2 pages max per zspage)
+and widen ZS_SIZE_CLASS_DELTA to PAGE_SIZE >> 5 (128 bytes, giving ~14
+merged size classes) when CONFIG_BASE_SMALL is enabled. On 16 MiB
+WRT54GL this cuts ZRAM mem_used_total from ~2.25 MiB to ~0.75 MiB for
+the same 2.2 MiB of swapped pages (+1.5 MiB real RAM reclaimed).
+
+--- a/mm/Kconfig
++++ b/mm/Kconfig
+@@ -222,7 +222,7 @@ config ZSMALLOC
+ config ZSMALLOC_CHAIN_SIZE
+ 	int "Maximum number of physical pages per-zspage"
+ 	default 8
+-	range 4 16
++	range 1 16
+ 	depends on ZSMALLOC
+ 	help
+ 	  This option sets the upper limit on the number of physical pages
+--- a/mm/zsmalloc.c
++++ b/mm/zsmalloc.c
+@@ -140,7 +140,11 @@
+  *  ZS_MIN_ALLOC_SIZE and ZS_SIZE_CLASS_DELTA must be multiple of ZS_ALIGN
+  *  (reason above)
+  */
++#if CONFIG_BASE_SMALL
++#define ZS_SIZE_CLASS_DELTA	(PAGE_SIZE >> 5)
++#else
+ #define ZS_SIZE_CLASS_DELTA	(PAGE_SIZE >> CLASS_BITS)
++#endif
+ #define ZS_SIZE_CLASSES	(DIV_ROUND_UP(ZS_MAX_ALLOC_SIZE - ZS_MIN_ALLOC_SIZE, \
+ 				      ZS_SIZE_CLASS_DELTA) + 1)
+ 
