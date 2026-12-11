@@ -1,0 +1,50 @@
+# Linksys WRT54GL (`linksys-wrt54gl-24.10`) — Build & Tuning Reference
+
+## Hardware Profile (Verified on Live Unit)
+- **Model:** Linksys WRT54GL v1.1 (`boardtype=0x0467`, `boardnum=42`, `boardrev=0x10`, `boardflags=0x2558`)
+- **SoC / CPU:** Broadcom BCM5352E (BMIPS3300, MIPS32r1 LE, 200 MHz, 16 KiB I-cache, 8 KiB D-cache, no PCI, no SPI sflash, no USB)
+- **RAM:** 16 MiB SDRAM (`16384 KiB`)
+- **Flash:** 4 MiB parallel AMD/Fujitsu CFI NOR Flash (64 KiB eraseblocks)
+  - `mtd0`: `0x000000-0x040000` (`cfe`, 256 KiB, `CFE 3.91.37.0`)
+  - `mtd1`: `0x040000-0x3f0000` (`linux`, 3,776 KiB = 59 × 64 KiB blocks)
+  - `mtd3`: `0x3f0000-0x400000` (`nvram`, 64 KiB)
+- **Switch:** BCM5325E/5350 5-port 10/100 Fast Ethernet (`b44` + `b53` swconfig)
+- **Wi-Fi:** Integrated 802.11b/g 2.4 GHz core rev 9 (G-PHY) on SSB (`kmod-b43`)
+- **LEDs:** `bcm47xx:green:power`, `bcm47xx:green:dmz`, `bcm47xx:green:wlan`, `bcm47xx:white:wps`, `bcm47xx:orange:wps`
+- **Buttons:** `wps` (GPIO 4, front Cisco/SES button), `reset` (GPIO 6)
+
+## Key Source-Level Optimizations & Fixes
+1. **BMIPS3300 / SSB stability backports (OpenWrt PR #24126):**
+   - `161-bcm47xx-complete-kmap-coherent.patch`, `300-bcm47xx-flush-cache-dup-mm.patch`, `310-bcm47xx-no-highpage.patch` (VIPT cache-alias workarounds)
+   - `163-bcm47xx-bmips3300-post-dma-flush.patch` & `164-bcm47xx-bmips3300-rac-flush.patch` (L1 + RAC DMA flushes)
+   - `165-b44-rx-skb-tailroom-and-ring-diet.patch` (`b44` RX SKB L1 tailroom + copybreak + RX ring trimmed 200→64)
+   - `package/kernel/mac80211/patches/brcm/816-b43-rx-skb-tailroom-ssb.patch` (`b43` RX SKB L1 tailroom)
+   - `831-old_gpio_wdt.patch` (`gpio-wdt` probe guard)
+   - `285-ssb-embedded-allow-without-pci.patch` (allows building PCI-less BCM5352E SSB kernel)
+2. **Kernel 6.6 Diet (`target/linux/bcm47xx/legacy/config-default`):**
+   - `-Os` (`CONFIG_CC_OPTIMIZE_FOR_SIZE=y`), `CONFIG_SLUB_TINY=y`, `CONFIG_BASE_SMALL=1`, `CONFIG_BUG=n`, `LOG_BUF_SHIFT=12`, `SQUASHFS_DECOMP_SINGLE=y`
+   - Removed absent hardware & unneeded subsystems (PCI, BCMA, NAND, SFLASH, USB, ADM6996, EXTIF, GIGE, HIGHMEM, BPF, DEBUG_FS, KALLSYMS, IPV6, NETFILTER, NET_SCHED, SECCOMP, etc.)
+   - Built-in 8 MiB `ZRAM` (`lzo-rle`) swap via `wrt54gl-tuning` (`/etc/init.d/zram-swap`)
+3. **Wi-Fi & Crypto Diet:**
+   - `kmod-b43`: SSB-only, G-PHY-only, squashed strictly to core rev 9 (4 microcode files, ~24 KiB)
+   - `kmod-mac80211`: dropped `MINSTREL_HT`/`MINSTREL_VHT` on 802.11b/g-only `bcm47xx/legacy`
+   - `hostapd-basic-mbedtls`: statically links `libmbedcrypto.a` with `-ffunction-sections -fdata-sections -Wl,--gc-sections` + LTO — delivers **WPA2-PSK + WPA3-SAE + 802.11r + 802.11v + 802.11w** with **zero `libmbedtls.so` in flash**
+4. **Flash Packing & LuCI:**
+   - Dedicated `linksys_wrt54gl` profile using 4-byte `fs_mark_64k` (eliminates 256 KiB dead padding) with strict `IMAGE_SIZE := 3457k` guard ensuring `>= 320 KiB` (5+ eraseblocks) writable JFFS2 `/overlay`
+   - `uhttpd` compiled with `-DTLS_SUPPORT=OFF` (HTTP-only LAN UI), modern client-side JS LuCI + `luci-app-wrt54gl` (blue/black dual-antenna SVG, favicon, RAM/ZRAM/JFFS2/switch/Wi-Fi/LED controls)
+
+## Build Commands
+```bash
+./scripts/feeds update -a && ./scripts/feeds install -a
+cp configs/wrt54gl-ap.diffconfig .config
+make defconfig
+make -j$(nproc)
+```
+Outputs in `bin/targets/bcm47xx/legacy/`:
+- `openwrt-bcm47xx-legacy-linksys_wrt54gl-squashfs.trx` (for `mtd -r write ... linux` or CFE TFTP recovery)
+- `openwrt-bcm47xx-legacy-linksys_wrt54gl-squashfs.bin` (with CyberTAN `W54G` header for stock Linksys WebUI / `sysupgrade`)
+
+## Flashing & Recovery Notes
+- **Always confirm `boot_wait=on`** in CFE NVRAM before flashing (`nvram get boot_wait`).
+- Upgrading from Backfire 10.03.1 (Linux 2.4): **do NOT preserve 2011 `/etc/config`** (`mtd -e linux -r write openwrt-...-squashfs.trx linux` or `sysupgrade -n`), then configure clean OpenWrt 24.10 network & wireless settings.
+- **CFE TFTP Recovery:** Set host Ethernet to `192.168.1.2/24`, connect to a LAN port, power-cycle WRT54GL, and TFTP `binary` put `.bin` or `.trx` to `192.168.1.1` within the `wait_time=10` window.
