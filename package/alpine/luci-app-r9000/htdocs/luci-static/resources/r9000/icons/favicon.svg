@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#13223b"/>
+      <stop offset="100%" stop-color="#070d19"/>
+    </linearGradient>
+    <linearGradient id="hull" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="50%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="deck" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#273549"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#bae6fd"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="tip" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded dark studio badge (high contrast on light & dark browser tabs) -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="2.2"/>
+
+  <!-- 4 Iconic Nighthawk X10 Active Blade Antennas (tucked cleanly inside badge) -->
+  <!-- Top-left (ANT 1) -->
+  <polygon points="22.5,27 26.5,24 18,10.5 13.5,13" fill="#475569" stroke="#94a3b8" stroke-width="0.9" stroke-linejoin="round"/>
+  <circle cx="15.8" cy="12" r="4.6" fill="url(#tip)"/>
+  <circle cx="15.8" cy="12" r="2.1" fill="#e0f2fe"/>
+
+  <!-- Top-right (ANT 4) -->
+  <polygon points="41.5,27 37.5,24 46,10.5 50.5,13" fill="#475569" stroke="#94a3b8" stroke-width="0.9" stroke-linejoin="round"/>
+  <circle cx="48.2" cy="12" r="4.6" fill="url(#tip)"/>
+  <circle cx="48.2" cy="12" r="2.1" fill="#e0f2fe"/>
+
+  <!-- Mid-left (ANT 2) -->
+  <polygon points="17.5,39 17.5,34 9.5,26 7.2,30.2" fill="#475569" stroke="#94a3b8" stroke-width="0.9" stroke-linejoin="round"/>
+  <circle cx="9.2" cy="28.2" r="4.4" fill="url(#tip)"/>
+  <circle cx="9.2" cy="28.2" r="1.95" fill="#e0f2fe"/>
+
+  <!-- Mid-right (ANT 3) -->
+  <polygon points="46.5,39 46.5,34 54.5,26 56.8,30.2" fill="#475569" stroke="#94a3b8" stroke-width="0.9" stroke-linejoin="round"/>
+  <circle cx="54.8" cy="28.2" r="4.4" fill="url(#tip)"/>
+  <circle cx="54.8" cy="28.2" r="1.95" fill="#e0f2fe"/>
+
+  <!-- Nighthawk X10 Angular Stealth Chassis -->
+  <polygon points="18.5,24 45.5,24 51.5,33.5 48.5,49 41.5,54.5 22.5,54.5 15.5,49 12.5,33.5"
+           fill="url(#hull)" stroke="#94a3b8" stroke-width="1.5" stroke-linejoin="round"/>
+
+  <!-- Sculpted inner stealth deck facets -->
+  <polygon points="24,26.8 40,26.8 43,37.5 39.5,46 24.5,46 21,37.5"
+           fill="url(#deck)" stroke="#64748b" stroke-opacity="0.45" stroke-width="0.9"/>
+  <line x1="12.5" y1="33.5" x2="21" y2="37.5" stroke="#cbd5e1" stroke-opacity="0.35" stroke-width="0.9"/>
+  <line x1="51.5" y1="33.5" x2="43" y2="37.5" stroke="#cbd5e1" stroke-opacity="0.35" stroke-width="0.9"/>
+  <line x1="15.5" y1="49" x2="24.5" y2="46" stroke="#cbd5e1" stroke-opacity="0.25" stroke-width="0.9"/>
+  <line x1="48.5" y1="49" x2="39.5" y2="46" stroke="#cbd5e1" stroke-opacity="0.25" stroke-width="0.9"/>
+
+  <!-- Central glowing cyan fan turbine -->
+  <circle cx="32" cy="37" r="9.6" fill="url(#core)" fill-opacity="0.5"/>
+  <circle cx="32" cy="37" r="7.8" fill="#070d19" stroke="#38bdf8" stroke-width="2.1"/>
+  <g fill="#38bdf8">
+    <polygon points="32,37 30.2,30.2 33.8,30.2"/>
+    <polygon points="32,37 37.6,32.7 38.6,36"/>
+    <polygon points="32,37 38.6,38 35.8,42.2"/>
+    <polygon points="32,37 33.8,43.8 30.2,43.8"/>
+    <polygon points="32,37 26.2,41.3 25.4,38"/>
+    <polygon points="32,37 25.4,36 28.2,31.8"/>
+  </g>
+  <circle cx="32" cy="37" r="2.5" fill="#e0f2fe"/>
+
+  <!-- Front LED bar -->
+  <rect x="22" y="48.5" width="20" height="3.8" rx="1.9" fill="#04070e" stroke="#475569" stroke-width="0.7"/>
+  <circle cx="26.5" cy="50.4" r="1.35" fill="#ffffff"/>
+  <circle cx="32" cy="50.4" r="1.35" fill="#38bdf8"/>
+  <circle cx="37.5" cy="50.4" r="1.35" fill="#ffffff"/>
+</svg>
