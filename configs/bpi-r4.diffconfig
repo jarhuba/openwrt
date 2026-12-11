@@ -8,6 +8,8 @@
 CONFIG_TARGET_mediatek=y
 CONFIG_TARGET_mediatek_filogic=y
 CONFIG_TARGET_mediatek_filogic_DEVICE_bananapi_bpi-r4=y
+# Skip full-rootfs initramfs-recovery.itb (>32 MiB with Docker/Go) so sdcard.img.gz packages cleanly
+# CONFIG_TARGET_ROOTFS_INITRAMFS is not set
 
 # LuCI Web UI (100% OpenSSL stack — eliminate duplicate mbedTLS)
 CONFIG_LUCI_LANG_pl=y
