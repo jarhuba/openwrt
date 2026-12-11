@@ -494,9 +494,9 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
  	struct mtk_foe_entry data;
  	struct rhash_head node;
  	unsigned long cookie;
-@@ -357,10 +372,12 @@ int mtk_ppe_stop(struct mtk_ppe *ppe);
- int mtk_ppe_prepare_reset(struct mtk_ppe *ppe);
- struct mtk_foe_accounting *mtk_ppe_mib_entry_read(struct mtk_ppe *ppe, u16 index);
+@@ -359,10 +374,12 @@ struct mtk_foe_accounting *mtk_ppe_mib_e
+ void mtk_ppe_mib_entry_get(struct mtk_ppe *ppe, u16 index, u64 *packets,
+ 			   u64 *bytes);
  
 -void __mtk_ppe_check_skb(struct mtk_ppe *ppe, struct sk_buff *skb, u16 hash);
 +void __mtk_ppe_check_skb(struct mtk_ppe *ppe, struct sk_buff *skb, u16 hash,
