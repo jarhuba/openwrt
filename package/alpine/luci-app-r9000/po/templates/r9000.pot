@@ -556,3 +556,162 @@ msgstr ""
 
 msgid "Wi-Fi Roaming (usteer)"
 msgstr ""
+
+msgid "ADS-B Aircraft Radar (dump1090 Start/Stop)"
+msgstr ""
+
+msgid "ADS-B Radar"
+msgstr ""
+
+msgid "ADS-B radar (dump1090) started."
+msgstr ""
+
+msgid "ADS-B radar (dump1090) stopped."
+msgstr ""
+
+msgid "Action executed."
+msgstr ""
+
+msgid "All Wi-Fi"
+msgstr ""
+
+msgid "All Wi-Fi Radios On/Off (5 GHz + 2.4 GHz)"
+msgstr ""
+
+msgid "All Wi-Fi radios disabled."
+msgstr ""
+
+msgid "All Wi-Fi radios enabled."
+msgstr ""
+
+msgid "Are you sure you want to reboot Netgear Nighthawk X10 R9000 now? Active network and NAS connections will briefly disconnect."
+msgstr ""
+
+msgid "Button action failed: "
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Click the fan for Fan Tuning, antennas/Wi-Fi for Wi-Fi Repair, or front/rear buttons to trigger actions directly."
+msgstr ""
+
+msgid "Click to run now"
+msgstr ""
+
+msgid "Disabled (no action)"
+msgstr ""
+
+msgid "Duration (s)"
+msgstr ""
+
+msgid "Fan Turbo"
+msgstr ""
+
+msgid "Fan Turbo Boost (start / cancel high RPM)"
+msgstr ""
+
+msgid "Fan Turbo Boost parameters"
+msgstr ""
+
+msgid "Fan turbo boost cancelled."
+msgstr ""
+
+msgid "Fan turbo boost started"
+msgstr ""
+
+msgid "Front panel LEDs restored."
+msgstr ""
+
+msgid "Hardware Buttons (Physical & Diagram)"
+msgstr ""
+
+msgid "LED Night"
+msgstr ""
+
+msgid "LED Night Mode (toggle all front LEDs)"
+msgstr ""
+
+msgid "LED night mode enabled."
+msgstr ""
+
+msgid "REBOOT"
+msgstr ""
+
+msgid "Ready"
+msgstr ""
+
+msgid "Reboot Router"
+msgstr ""
+
+msgid "Reboot now"
+msgstr ""
+
+msgid "Reboot router (opens confirmation dialog)"
+msgstr ""
+
+msgid "Rebooting…"
+msgstr ""
+
+msgid "Run now"
+msgstr ""
+
+msgid "Safely Unmount USB Drives (/mnt/*)"
+msgstr ""
+
+msgid "Save button actions"
+msgstr ""
+
+msgid "Save failed."
+msgstr ""
+
+msgid "Saved (active for both SVG & physical buttons)."
+msgstr ""
+
+msgid "Saving…"
+msgstr ""
+
+msgid "Sleep USB Drives (immediate HDD standby)"
+msgstr ""
+
+msgid "Standard WPS Push-Button Pairing"
+msgstr ""
+
+msgid "Target RPM"
+msgstr ""
+
+msgid "USB Eject"
+msgstr ""
+
+msgid "USB Sleep"
+msgstr ""
+
+msgid "USB drives sent to standby."
+msgstr ""
+
+msgid "USB safe unmount completed."
+msgstr ""
+
+msgid "WPS Button (Front-Left / GPIO4_0)"
+msgstr ""
+
+msgid "WPS pairing started."
+msgstr ""
+
+msgid "Waiting for device to restart…"
+msgstr ""
+
+msgid "Wi-Fi 5 GHz On/Off (keeps 2.4 GHz untouched)"
+msgstr ""
+
+msgid "Wi-Fi 5 GHz disabled."
+msgstr ""
+
+msgid "Wi-Fi 5 GHz enabled."
+msgstr ""
+
+msgid "Wi-Fi Button (Front-Right / GPIO0_5)"
+msgstr ""
+
+msgid "mounted"
+msgstr ""

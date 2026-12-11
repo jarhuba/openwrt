@@ -1,0 +1,261 @@
+#!/bin/sh
+# Unified hardware & LuCI SVG button controller for Netgear Nighthawk X10 R9000 / XR700
+# Usage:
+#   r9000-button-ctl trigger <wps|wifi>
+#   r9000-button-ctl run <action>
+
+FAN_LOCK="/var/run/r9000-fan-test.lock"
+FAN_PID="/var/run/r9000-fan-test.pid"
+FAN_PREV="/var/run/r9000-fan-test.prev"
+
+find_fan_hwmon() {
+	local d name
+	for d in /sys/class/hwmon/hwmon*; do
+		[ -f "$d/fan1_target" ] || continue
+		name="$(cat "$d/name" 2>/dev/null)"
+		[ "$name" = "g761" ] && { echo "$d"; return 0; }
+	done
+	for d in /sys/class/hwmon/hwmon*; do
+		[ -f "$d/fan1_target" ] && { echo "$d"; return 0; }
+	done
+	return 1
+}
+
+action_led_night() {
+	if [ -x /usr/bin/r9000-led-ctl ]; then
+		/usr/bin/r9000-led-ctl toggle
+		if [ -f /var/run/r9000-leds.state ]; then
+			echo "LED night mode enabled"
+		else
+			echo "LEDs restored"
+		fi
+		return 0
+	fi
+	echo "r9000-led-ctl not found" >&2
+	return 1
+}
+
+action_fan_boost() {
+	local dir target_file rpm dur prev pid
+	dir="$(find_fan_hwmon)" || { echo "Fan controller not found" >&2; return 1; }
+	target_file="$dir/fan1_target"
+
+	# Toggle OFF if boost/test is currently active
+	if [ -f "$FAN_LOCK" ]; then
+		if [ -f "$FAN_PID" ]; then
+			pid="$(cat "$FAN_PID" 2>/dev/null)"
+			[ -n "$pid" ] && kill "$pid" 2>/dev/null || true
+		fi
+		prev="$(cat "$FAN_PREV" 2>/dev/null)"
+		case "$prev" in
+			''|*[!0-9]*) prev=0 ;;
+		esac
+		echo "$prev" > "$target_file" 2>/dev/null || true
+		rm -f "$FAN_LOCK" "$FAN_PID" "$FAN_PREV"
+		logger -t r9000-button-ctl "Fan boost cancelled (restored target ${prev} RPM)."
+		echo "Fan boost stopped"
+		return 0
+	fi
+
+	rpm="$(uci -q get r9000.buttons.fan_boost_rpm)"
+	dur="$(uci -q get r9000.buttons.fan_boost_duration)"
+	case "$rpm" in ''|*[!0-9]*) rpm=3000 ;; esac
+	case "$dur" in ''|*[!0-9]*) dur=60 ;; esac
+	[ "$rpm" -lt 1500 ] && rpm=1500
+	[ "$rpm" -gt 4500 ] && rpm=4500
+	[ "$dur" -lt 5 ] && dur=5
+	[ "$dur" -gt 300 ] && dur=300
+
+	prev="$(cat "$target_file" 2>/dev/null)"
+	case "$prev" in ''|*[!0-9]*) prev=0 ;; esac
+
+	echo "$prev" > "$FAN_PREV"
+	echo "$rpm" > "$FAN_LOCK"
+	echo "$rpm" > "$target_file" 2>/dev/null || true
+
+	(
+		echo "$$" > "$FAN_PID"
+		trap 'p="$(cat '"$FAN_PREV"' 2>/dev/null || echo 0)"; echo "$p" > '"$target_file"' 2>/dev/null; rm -f '"$FAN_LOCK"' '"$FAN_PID"' '"$FAN_PREV"'; exit 0' EXIT INT TERM
+		sleep "$dur"
+	) </dev/null >/dev/null 2>&1 &
+
+	logger -t r9000-button-ctl "Fan boost started: ${rpm} RPM for ${dur}s."
+	echo "Fan boost: ${rpm} RPM (${dur}s)"
+	return 0
+}
+
+action_wifi_5g() {
+	local devs="" dev band dis target=0
+	for dev in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+		band="$(uci -q get "wireless.${dev}.band")"
+		[ "$band" = "5g" ] || continue
+		devs="$devs $dev"
+		dis="$(uci -q get "wireless.${dev}.disabled")"
+		[ "$dis" = "1" ] || target=1
+	done
+	[ -n "$devs" ] || { echo "No 5 GHz radio found" >&2; return 1; }
+	for dev in $devs; do
+		uci set "wireless.${dev}.disabled=${target}"
+	done
+	uci commit wireless
+	for dev in $devs; do
+		wifi reload "$dev" >/dev/null 2>&1 || wifi up "$dev" >/dev/null 2>&1 || true
+	done
+	if [ "$target" = "1" ]; then
+		logger -t r9000-button-ctl "5 GHz Wi-Fi disabled."
+		echo "Wi-Fi 5 GHz disabled"
+	else
+		logger -t r9000-button-ctl "5 GHz Wi-Fi enabled."
+		echo "Wi-Fi 5 GHz enabled"
+	fi
+	return 0
+}
+
+action_wifi_all() {
+	local devs="" dev band dis target=0
+	for dev in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+		band="$(uci -q get "wireless.${dev}.band")"
+		[ "$band" = "60g" ] && continue
+		devs="$devs $dev"
+		dis="$(uci -q get "wireless.${dev}.disabled")"
+		[ "$dis" = "1" ] || target=1
+	done
+	[ -n "$devs" ] || { echo "No Wi-Fi radios found" >&2; return 1; }
+	for dev in $devs; do
+		uci set "wireless.${dev}.disabled=${target}"
+	done
+	uci commit wireless
+	wifi reload >/dev/null 2>&1 || wifi up >/dev/null 2>&1 || true
+	if [ "$target" = "1" ]; then
+		logger -t r9000-button-ctl "All Wi-Fi radios disabled."
+		echo "All Wi-Fi disabled"
+	else
+		logger -t r9000-button-ctl "All Wi-Fi radios enabled."
+		echo "All Wi-Fi enabled"
+	fi
+	return 0
+}
+
+action_dump1090() {
+	[ -x /etc/init.d/dump1090 ] || { echo "dump1090 not installed" >&2; return 1; }
+	local running=0 sec
+	if pgrep -x dump1090 >/dev/null 2>&1; then
+		running=1
+	fi
+	sec="$(uci -q show dump1090 | sed -n 's/^dump1090\.\([^.=]*\)=dump1090$/\1/p' | head -n 1)"
+	if [ "$running" = "1" ]; then
+		[ -n "$sec" ] && uci set "dump1090.${sec}.disabled=1" && uci commit dump1090
+		/etc/init.d/dump1090 stop >/dev/null 2>&1 || true
+		logger -t r9000-button-ctl "dump1090 ADS-B radar stopped."
+		echo "dump1090 stopped"
+	else
+		[ -n "$sec" ] && uci set "dump1090.${sec}.disabled=0" && uci commit dump1090
+		/etc/init.d/dump1090 start >/dev/null 2>&1 || true
+		logger -t r9000-button-ctl "dump1090 ADS-B radar started."
+		echo "dump1090 started"
+	fi
+	return 0
+}
+
+action_usb_standby() {
+	local d blk real count=0
+	sync
+	for d in /sys/block/sd*; do
+		[ -d "$d" ] || continue
+		blk="${d##*/}"
+		real="$(readlink -f "$d" 2>/dev/null)"
+		case "$real" in
+			*/usb*) ;;
+			*) continue ;;
+		esac
+		if command -v smartctl >/dev/null 2>&1; then
+			smartctl -s standby,now "/dev/$blk" >/dev/null 2>&1 && count=$((count + 1)) || true
+		elif command -v hdparm >/dev/null 2>&1; then
+			hdparm -y "/dev/$blk" >/dev/null 2>&1 && count=$((count + 1)) || true
+		fi
+	done
+	logger -t r9000-button-ctl "USB disk standby triggered (${count} disks)."
+	echo "USB standby (${count})"
+	return 0
+}
+
+action_usb_umount() {
+	local dev mp count=0 busy=0
+	sync
+	while read -r dev mp _; do
+		case "$dev" in
+			/dev/sd*) ;;
+			*) continue ;;
+		esac
+		case "$mp" in
+			/mnt/*) ;;
+			*) continue ;;
+		esac
+		if umount "$mp" 2>/dev/null; then
+			count=$((count + 1))
+		else
+			busy=$((busy + 1))
+		fi
+	done < /proc/mounts
+	logger -t r9000-button-ctl "USB safe unmount: ${count} unmounted, ${busy} busy."
+	if [ "$busy" -gt 0 ]; then
+		echo "USB unmount: ${count} OK, ${busy} busy"
+	else
+		echo "USB unmount: ${count} OK"
+	fi
+	return 0
+}
+
+action_wps() {
+	local obj done_any=0
+	for obj in $(ubus -S list 'hostapd.*' 2>/dev/null); do
+		ubus -S call "$obj" wps_start >/dev/null 2>&1 && done_any=1
+	done
+	logger -t r9000-button-ctl "WPS PBC triggered (done=${done_any})."
+	echo "WPS started"
+	return 0
+}
+
+run_action() {
+	case "$1" in
+		led_night)   action_led_night ;;
+		fan_boost)   action_fan_boost ;;
+		wifi_5g)     action_wifi_5g ;;
+		wifi_all)    action_wifi_all ;;
+		dump1090)    action_dump1090 ;;
+		usb_standby) action_usb_standby ;;
+		usb_umount)  action_usb_umount ;;
+		wps)         action_wps ;;
+		none|'')     echo "Disabled"; return 0 ;;
+		*)           echo "Unknown action: $1" >&2; return 1 ;;
+	esac
+}
+
+case "$1" in
+	trigger)
+		btn="$2"
+		case "$btn" in
+			wps)
+				act="$(uci -q get r9000.buttons.wps_action)"
+				[ -n "$act" ] || act="led_night"
+				run_action "$act"
+				;;
+			wifi)
+				act="$(uci -q get r9000.buttons.wifi_action)"
+				[ -n "$act" ] || act="fan_boost"
+				run_action "$act"
+				;;
+			*)
+				echo "Unknown button: $btn" >&2
+				exit 1
+				;;
+		esac
+		;;
+	run)
+		run_action "$2"
+		;;
+	*)
+		echo "Usage: $0 {trigger <wps|wifi>|run <action>}" >&2
+		exit 1
+		;;
+esac

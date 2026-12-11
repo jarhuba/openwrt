@@ -844,6 +844,56 @@ function get_storage_smart() {
 	};
 }
 
+const VALID_BUTTON_ACTIONS = [
+	'led_night',
+	'fan_boost',
+	'wifi_5g',
+	'wifi_all',
+	'dump1090',
+	'usb_standby',
+	'usb_umount',
+	'wps',
+	'none'
+];
+
+function is_valid_button_action(act) {
+	return (type(act) == 'string' && index(VALID_BUTTON_ACTIONS, act) >= 0);
+}
+
+function get_buttons_config() {
+	let cfg = {
+		wps_action: 'led_night',
+		wifi_action: 'fan_boost',
+		fan_boost_rpm: 3000,
+		fan_boost_duration: 60
+	};
+
+	try {
+		let uci = cursor();
+		if (uci.load('r9000')) {
+			let s = uci.get_all('r9000', 'buttons');
+			if (s) {
+				if (is_valid_button_action(s.wps_action))
+					cfg.wps_action = s.wps_action;
+				if (is_valid_button_action(s.wifi_action))
+					cfg.wifi_action = s.wifi_action;
+				if (s.fan_boost_rpm != null && match(s.fan_boost_rpm, /^[0-9]+$/)) {
+					let r = +s.fan_boost_rpm;
+					if (r >= 1500 && r <= 4500)
+						cfg.fan_boost_rpm = r;
+				}
+				if (s.fan_boost_duration != null && match(s.fan_boost_duration, /^[0-9]+$/)) {
+					let d = +s.fan_boost_duration;
+					if (d >= 5 && d <= 300)
+						cfg.fan_boost_duration = d;
+				}
+			}
+		}
+	} catch (e) {}
+
+	return cfg;
+}
+
 const methods = {
 	get_status: {
 		call: function() {
@@ -853,6 +903,7 @@ const methods = {
 				board: read_trim('/tmp/sysinfo/model') || 'Netgear Nighthawk X10 R9000',
 				leds: get_leds(),
 				leds_night_mode: access('/var/run/r9000-leds.state') ? true : false,
+				buttons: get_buttons_config(),
 				ports: get_ethernet_ports(),
 				usb: get_usb_ports(),
 				mounts: get_usb_mounts(),
@@ -886,6 +937,91 @@ const methods = {
 
 			return {
 				leds_night_mode: access('/var/run/r9000-leds.state') ? true : false
+			};
+		}
+	},
+
+	trigger_button: {
+		args: { button: 'wps', action: '' },
+		call: function(req) {
+			if (!access('/usr/bin/r9000-button-ctl', 'x'))
+				return { ok: false, error: 'r9000-button-ctl not installed' };
+
+			let btn = req.args?.button || '';
+			let act = req.args?.action || '';
+			let cmd = null;
+			let cfg = get_buttons_config();
+
+			if (length(act)) {
+				if (!is_valid_button_action(act))
+					return { ok: false, error: 'invalid action' };
+				cmd = `/usr/bin/r9000-button-ctl run ${act} 2>&1`;
+			} else if (btn == 'wps' || btn == 'wifi') {
+				act = (btn == 'wps') ? cfg.wps_action : cfg.wifi_action;
+				cmd = `/usr/bin/r9000-button-ctl trigger ${btn} 2>&1`;
+			} else {
+				return { ok: false, error: 'invalid button' };
+			}
+
+			let out = '';
+			let fd = popen(cmd);
+			if (fd) {
+				out = trim(fd.read('all') || '');
+				fd.close();
+			}
+
+			return {
+				ok: true,
+				button: btn,
+				action: act,
+				message: out
+			};
+		}
+	},
+
+	set_buttons_config: {
+		args: {
+			wps_action: 'led_night',
+			wifi_action: 'fan_boost',
+			fan_boost_rpm: 3000,
+			fan_boost_duration: 60
+		},
+		call: function(req) {
+			let cur = get_buttons_config();
+			let wps_act = req.args?.wps_action ?? cur.wps_action;
+			let wifi_act = req.args?.wifi_action ?? cur.wifi_action;
+			let rpm = +(req.args?.fan_boost_rpm ?? cur.fan_boost_rpm);
+			let dur = +(req.args?.fan_boost_duration ?? cur.fan_boost_duration);
+
+			if (!is_valid_button_action(wps_act) || !is_valid_button_action(wifi_act))
+				return { ok: false, error: 'invalid button action' };
+
+			if (rpm < 1500) rpm = 1500;
+			if (rpm > 4500) rpm = 4500;
+			if (dur < 5) dur = 5;
+			if (dur > 300) dur = 300;
+
+			if (!access('/etc/config/r9000')) {
+				let f = open('/etc/config/r9000', 'w');
+				if (f) {
+					f.write("config buttons 'buttons'\n");
+					f.close();
+				}
+			}
+
+			let uci = cursor();
+			uci.load('r9000');
+			if (!uci.get('r9000', 'buttons'))
+				uci.set('r9000', 'buttons', 'buttons');
+			uci.set('r9000', 'buttons', 'wps_action', wps_act);
+			uci.set('r9000', 'buttons', 'wifi_action', wifi_act);
+			uci.set('r9000', 'buttons', 'fan_boost_rpm', `${int(rpm)}`);
+			uci.set('r9000', 'buttons', 'fan_boost_duration', `${int(dur)}`);
+			uci.commit('r9000');
+
+			return {
+				ok: true,
+				buttons: get_buttons_config()
 			};
 		}
 	},

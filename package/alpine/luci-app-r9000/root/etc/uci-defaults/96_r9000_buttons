@@ -1,0 +1,69 @@
+#!/bin/sh
+# Hook physical WPS and Wi-Fi (rfkill) buttons to r9000-button-ctl without conflicting with base-files.
+
+# Ensure /etc/config/r9000 exists with sane defaults
+if [ ! -f /etc/config/r9000 ]; then
+	cat > /etc/config/r9000 <<'EOF'
+config buttons 'buttons'
+	option wps_action 'led_night'
+	option wifi_action 'fan_boost'
+	option fan_boost_rpm '3000'
+	option fan_boost_duration '60'
+EOF
+fi
+
+# Prevent duplicate WPS toggle from legacy 50-r9000-led-toggle hotplug script
+if [ -f /etc/hotplug.d/button/50-r9000-led-toggle ] && ! grep -q "r9000-button-ctl" /etc/hotplug.d/button/50-r9000-led-toggle; then
+	cat > /etc/hotplug.d/button/50-r9000-led-toggle <<'EOF'
+#!/bin/sh
+# Handled by /etc/rc.button/wps via r9000-button-ctl when luci-app-r9000 is installed.
+[ -x /usr/bin/r9000-button-ctl ] && exit 0
+[ "$ACTION" = "released" ] && [ "$BUTTON" = "wps" ] || exit 0
+[ "${SEEN:-0}" -lt 3 ] || exit 0
+[ -x /usr/bin/r9000-led-ctl ] && /usr/bin/r9000-led-ctl toggle
+exit 0
+EOF
+	chmod 0755 /etc/hotplug.d/button/50-r9000-led-toggle
+fi
+
+# Hook /etc/rc.button/wps -> r9000-button-ctl trigger wps on short press (<3s)
+if [ -f /etc/rc.button/wps ] && ! grep -q "r9000-button-ctl" /etc/rc.button/wps; then
+	cat > /etc/rc.button/wps <<'EOF'
+#!/bin/sh
+[ "$ACTION" = "pressed" ] && exit 5
+if [ "$ACTION" = "released" ] && [ "${SEEN:-0}" -lt 3 ] && [ -x /usr/bin/r9000-button-ctl ]; then
+	/usr/bin/r9000-button-ctl trigger wps >/dev/null 2>&1
+	exit 0
+fi
+for script in /etc/rc.wps/*; do
+	[ -x "$script" ] || continue
+	"$script" && break
+done
+EOF
+	chmod 0755 /etc/rc.button/wps
+fi
+
+# Hook /etc/rc.button/rfkill (Wi-Fi physical button) -> r9000-button-ctl trigger wifi
+if [ -f /etc/rc.button/rfkill ] && ! grep -q "r9000-button-ctl" /etc/rc.button/rfkill; then
+	cat > /etc/rc.button/rfkill <<'EOF'
+#!/bin/sh
+[ "${ACTION}" = "released" -o -n "${TYPE}" ] || exit 0
+if [ -x /usr/bin/r9000-button-ctl ]; then
+	/usr/bin/r9000-button-ctl trigger wifi >/dev/null 2>&1
+	exit 0
+fi
+. /lib/functions.sh
+rfkill_state=0
+wifi_rfkill_set() { uci set wireless.$1.disabled=$rfkill_state; }
+wifi_rfkill_check() { local disabled; config_get disabled $1 disabled; [ "$disabled" = "1" ] || rfkill_state=1; }
+config_load wireless
+config_foreach wifi_rfkill_check wifi-device
+config_foreach wifi_rfkill_set wifi-device
+uci commit wireless
+wifi up
+return 0
+EOF
+	chmod 0755 /etc/rc.button/rfkill
+fi
+
+exit 0
