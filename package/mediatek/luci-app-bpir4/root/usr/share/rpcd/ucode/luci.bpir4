@@ -116,7 +116,7 @@ function get_system_info() {
 
 	let cpu_gov = read_trim('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor');
 	let cpu_freq_khz = read_int('/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq');
-	let model = replace(read_trim('/proc/device-tree/model') || 'Banana Pi BPI-R4', /\x00/g, '');
+	let model = trim(replace(read_trim('/proc/device-tree/model') || 'Banana Pi BPI-R4', '\x00', ''));
 	let hostname = read_trim('/proc/sys/kernel/hostname') || 'BPI-R4';
 	let kernel = trim(exec_out('uname -r 2>/dev/null'));
 	let rel = readfile('/etc/openwrt_release') || '';
@@ -402,12 +402,12 @@ function get_wifi_status(wifi_sensors, ubus) {
 			continue;
 		let m_ssid = match(raw, /^\s*ssid\s+(.+)$/);
 		if (m_ssid) live_ifaces[cur_if].ssid = trim(m_ssid[1]);
-		let m_ch = match(raw, /^\s*channel\s+([0-9]+)\s+\(([0-9]+)\s+MHz\)(?:,\s*width:\s*([0-9]+\s*MHz))?/);
+		let m_ch = match(raw, /^\s*channel\s+([0-9]+)\s+\(([0-9]+)\s+MHz\)(,\s*width:\s*([0-9]+\s*MHz))?/);
 		if (m_ch) {
 			push(live_ifaces[cur_if].links, {
 				channel: +m_ch[1],
 				freq: +m_ch[2],
-				width: m_ch[3] || '20 MHz',
+				width: m_ch[4] || '20 MHz',
 				txpower_dbm: null
 			});
 		}

@@ -8,7 +8,7 @@ LUCI_TITLE:=Banana Pi BPI-R4 Info & Fan Control
 LUCI_DESCRIPTION:=Modern LuCI JS/ucode hardware dashboard and PWM fan controller for Banana Pi BPI-R4 (MT7988A + Wi-Fi 7 BE14) featuring metal-case SVG visualization, 6 antennas, 2x 10G SFP+ DDM/DOM diagnostics, 4x GbE ports, MT7996 tri-band/MLO/EEPROM telemetry, PWM fan thermal curve, NVMe/USB SMART & RS485 serial detection, LED night mode, and Argon branding.
 LUCI_DEPENDS:=+luci-base +rpcd-mod-ucode +ucode-mod-fs +ucode-mod-nl80211 +ucode-mod-uci +bpir4-fan-control
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)
 PKG_LICENSE:=GPL-3.0
 
