@@ -70,10 +70,13 @@ function S(tag, attrs, children) {
 
 function loadCSS() {
 	if (!document.getElementById('r9000-css')) {
+		var ver = (L.env && L.env.resource_version)
+			? ('?v=' + encodeURIComponent(L.env.resource_version))
+			: '?v=4';
 		document.head.appendChild(E('link', {
 			'id': 'r9000-css',
 			'rel': 'stylesheet',
-			'href': L.resource('r9000/r9000.css')
+			'href': L.resource('r9000/r9000.css') + ver
 		}));
 	}
 }
