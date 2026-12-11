@@ -7,11 +7,11 @@
 }
 
 .r9000-hero-card {
-	background: linear-gradient(160deg, #0f172a 0%, #162033 55%, #0d1322 100%);
-	border: 1px solid rgba(148, 163, 184, 0.25);
-	border-radius: 12px;
-	padding: 1rem 1.25rem;
-	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+	background: radial-gradient(circle at 50% 45%, #162238 0%, #0b1220 55%, #060a12 100%);
+	border: 1px solid rgba(148, 163, 184, 0.24);
+	border-radius: 14px;
+	padding: 1.1rem 1.35rem;
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 	color: #e2e8f0;
 }
 
@@ -67,11 +67,41 @@
 	to { transform: rotate(360deg); }
 }
 
+@keyframes r9000-rf-pulse {
+	0%, 100% { opacity: 0.72; }
+	50% { opacity: 0.18; }
+}
+
+@keyframes r9000-port-blink {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.35; }
+}
+
 .r9000-fan-rotor {
-	transform-origin: 440px 248px;
+	transform-origin: 460px 244px;
 	animation-name: r9000-spin;
 	animation-timing-function: linear;
 	animation-iteration-count: infinite;
+}
+
+.r9000-rf-wave {
+	animation: r9000-rf-pulse 2.2s ease-in-out infinite;
+}
+
+.r9000-rf-wave-outer {
+	animation-delay: 0.55s;
+}
+
+.r9000-port-led-act {
+	animation: r9000-port-blink 1.4s ease-in-out infinite;
+}
+
+.r9000-svg-hover {
+	transition: filter 0.16s ease, opacity 0.16s ease;
+}
+
+.r9000-svg-hover:hover {
+	filter: brightness(1.16);
 }
 
 .r9000-svg-box {
@@ -82,7 +112,7 @@
 .r9000-svg-box svg {
 	display: block;
 	width: 100%;
-	max-width: 900px;
+	max-width: 940px;
 	height: auto;
 	margin: 0 auto;
 	user-select: none;
