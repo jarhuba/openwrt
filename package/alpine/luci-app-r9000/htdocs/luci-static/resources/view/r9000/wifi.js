@@ -13,18 +13,21 @@ function renderAntennaPickerSVG(activeChains, isDisabled, onSelectChains) {
 	var uid = 'r9kw-' + Math.random().toString(36).slice(2, 7);
 	var nodes = [
 		S('defs', {}, [
-			S('linearGradient', { id: uid + '-hull', x1: '50%', y1: '0%', x2: '50%', y2: '100%' }, [
-				S('stop', { offset: '0%', 'stop-color': '#20293a' }),
-				S('stop', { offset: '55%', 'stop-color': '#111723' }),
-				S('stop', { offset: '100%', 'stop-color': '#070b13' })
+			S('pattern', { id: uid + '-mesh', width: 4.5, height: 4.5, patternUnits: 'userSpaceOnUse' }, [
+				S('rect', { width: 4.5, height: 4.5, fill: '#0b0f18' }),
+				S('circle', { cx: 1.2, cy: 1.2, r: 0.75, fill: '#020408' }),
+				S('circle', { cx: 3.4, cy: 3.4, r: 0.75, fill: '#020408' })
 			]),
-			S('linearGradient', { id: uid + '-deck', x1: '50%', y1: '0%', x2: '50%', y2: '100%' }, [
-				S('stop', { offset: '0%', 'stop-color': '#1b2434' }),
-				S('stop', { offset: '100%', 'stop-color': '#0b101a' })
+			S('linearGradient', { id: uid + '-top', x1: '50%', y1: '0%', x2: '50%', y2: '100%' }, [
+				S('stop', { offset: '0%', 'stop-color': '#374151' }),
+				S('stop', { offset: '100%', 'stop-color': '#141b27' })
+			]),
+			S('linearGradient', { id: uid + '-front', x1: '50%', y1: '0%', x2: '50%', y2: '100%' }, [
+				S('stop', { offset: '0%', 'stop-color': '#334155' }),
+				S('stop', { offset: '100%', 'stop-color': '#0d131f' })
 			]),
 			S('radialGradient', { id: uid + '-glow', cx: '50%', cy: '50%', r: '50%' }, [
-				S('stop', { offset: '0%', 'stop-color': '#7dd3fc', 'stop-opacity': '0.95' }),
-				S('stop', { offset: '50%', 'stop-color': '#0ea5e9', 'stop-opacity': '0.4' }),
+				S('stop', { offset: '0%', 'stop-color': '#38bdf8', 'stop-opacity': '0.65' }),
 				S('stop', { offset: '100%', 'stop-color': '#0ea5e9', 'stop-opacity': '0' })
 			])
 		])
@@ -33,35 +36,35 @@ function renderAntennaPickerSVG(activeChains, isDisabled, onSelectChains) {
 	var ants = [
 		{
 			idx: 1,
-			bladeDark: '126,68 136,62 96,16 88,20',
-			bladeLit: '126,68 118,64 81,24 88,20',
-			tip: '86,23 95,18 99,22 90,27',
-			gx: 92, gy: 22,
-			lx: 58, ly: 22
+			body: '66,138 79,134 61,32 48,35',
+			led: [ 52, 39, 60, 88 ],
+			cap: [ 49, 34, 60, 32 ],
+			gx: 56, gy: 58,
+			lx: 54, ly: 17
 		},
 		{
 			idx: 2,
-			bladeDark: '90,118 90,128 38,98 41,90',
-			bladeLit: '90,118 91,110 44,82 41,90',
-			tip: '42,87 48,90 45,98 39,95',
-			gx: 43, gy: 92,
-			lx: 24, ly: 70
+			body: '146,106 160,104 146,20 132,22',
+			led: [ 135, 26, 143, 74 ],
+			cap: [ 133, 21, 145, 19 ],
+			gx: 139, gy: 46,
+			lx: 138, ly: 7
 		},
 		{
 			idx: 3,
-			bladeDark: '350,118 350,128 402,98 399,90',
-			bladeLit: '350,118 349,110 396,82 399,90',
-			tip: '398,87 392,90 395,98 401,95',
-			gx: 397, gy: 92,
-			lx: 416, ly: 70
+			body: '294,106 280,104 294,20 308,22',
+			led: [ 305, 26, 297, 74 ],
+			cap: [ 307, 21, 295, 19 ],
+			gx: 301, gy: 46,
+			lx: 302, ly: 7
 		},
 		{
 			idx: 4,
-			bladeDark: '314,68 304,62 344,16 352,20',
-			bladeLit: '314,68 322,64 359,24 352,20',
-			tip: '354,23 345,18 341,22 350,27',
-			gx: 348, gy: 22,
-			lx: 382, ly: 22
+			body: '374,138 361,134 379,32 392,35',
+			led: [ 388, 39, 380, 88 ],
+			cap: [ 391, 34, 380, 32 ],
+			gx: 384, gy: 58,
+			lx: 386, ly: 17
 		}
 	];
 
@@ -71,38 +74,43 @@ function renderAntennaPickerSVG(activeChains, isDisabled, onSelectChains) {
 			var gKids = [
 				S('title', {}, _('Click to enable %d\u00d7%d (Antennas 1\u2013%d)').format(a.idx, a.idx, a.idx)),
 				S('polygon', {
-					points: a.bladeDark,
-					fill: on ? '#1e293b' : '#111722',
-					stroke: on ? '#475569' : '#263042',
-					'stroke-width': 1
-				}),
-				S('polygon', {
-					points: a.bladeLit,
-					fill: on ? '#334155' : '#18202e',
+					points: a.body,
+					fill: on ? '#263244' : '#111722',
 					stroke: on ? '#64748b' : '#263042',
-					'stroke-width': 0.8
+					'stroke-width': 1
 				})
 			];
 			if (on) {
-				gKids.push(S('circle', { cx: a.gx, cy: a.gy, r: 12, fill: 'url(#' + uid + '-glow)' }));
+				gKids.push(S('ellipse', { cx: a.gx, cy: a.gy, rx: 11, ry: 28, fill: 'url(#' + uid + '-glow)' }));
 			}
-			gKids.push(S('polygon', {
-				points: a.tip,
-				fill: on ? '#7dd3fc' : '#334155',
-				stroke: on ? '#e0f2fe' : '#1e293b',
-				'stroke-width': 0.6
+			// Segmented blue LED dots on antenna edge
+			for (var s = 0; s < 6; s++) {
+				var t0 = s / 6, t1 = (s + 0.58) / 6;
+				gKids.push(S('line', {
+					x1: (a.led[0] + (a.led[2] - a.led[0]) * t0).toFixed(1),
+					y1: (a.led[1] + (a.led[3] - a.led[1]) * t0).toFixed(1),
+					x2: (a.led[0] + (a.led[2] - a.led[0]) * t1).toFixed(1),
+					y2: (a.led[1] + (a.led[3] - a.led[1]) * t1).toFixed(1),
+					stroke: on ? '#38bdf8' : '#1e293b',
+					'stroke-width': 2.2,
+					'stroke-linecap': 'round'
+				}));
+			}
+			gKids.push(S('line', {
+				x1: a.cap[0], y1: a.cap[1], x2: a.cap[2], y2: a.cap[3],
+				stroke: on ? '#7dd3fc' : '#334155', 'stroke-width': 1.8, 'stroke-linecap': 'round'
 			}));
 			gKids.push(S('rect', {
-				x: a.lx - 20, y: a.ly - 9, width: 40, height: 15, rx: 7.5,
-				fill: on ? 'rgba(14,165,233,0.18)' : 'rgba(30,41,59,0.75)',
-				stroke: on ? 'rgba(56,189,248,0.55)' : '#334155',
+				x: a.lx - 19, y: a.ly - 7, width: 38, height: 14, rx: 7,
+				fill: on ? 'rgba(14,165,233,0.18)' : 'rgba(15,23,42,0.82)',
+				stroke: on ? 'rgba(56,189,248,0.58)' : '#334155',
 				'stroke-width': 0.9
 			}));
 			gKids.push(S('text', {
-				x: a.lx, y: a.ly + 1.5,
+				x: a.lx, y: a.ly + 2.8,
 				'text-anchor': 'middle',
 				fill: on ? '#7dd3fc' : '#64748b',
-				'font-size': 8.5,
+				'font-size': 7.8,
 				'font-weight': '700'
 			}, 'ANT ' + a.idx));
 
@@ -114,66 +122,54 @@ function renderAntennaPickerSVG(activeChains, isDisabled, onSelectChains) {
 		})(ants[i]);
 	}
 
-	// Compact sculpted Nighthawk X10 stealth chassis
-	nodes.push(S('polygon', {
-		points: '116,64 324,64 354,96 346,174 308,194 132,194 94,174 86,96',
-		fill: 'rgba(2,6,23,0.55)',
-		transform: 'translate(0,4)'
+	// Real Nighthawk X10 wide "X" silhouette
+	nodes.push(S('ellipse', { cx: 220, cy: 192, rx: 165, ry: 7, fill: 'rgba(2,6,23,0.65)' }));
+	nodes.push(S('path', {
+		d: 'M 92 104 Q 220 93 348 104 L 382 182 Q 384 188 376 188 Q 220 181 64 188 Q 56 188 58 182 Z',
+		fill: '#0b1019', stroke: '#475569', 'stroke-width': 1.3
 	}));
-	nodes.push(S('polygon', {
-		points: '116,64 324,64 354,96 346,174 308,194 132,194 94,174 86,96',
-		fill: 'url(#' + uid + '-hull)',
-		stroke: '#475569',
-		'stroke-width': 1.5
+	nodes.push(S('polygon', { points: '92,104 216,134 60,183', fill: 'url(#' + uid + '-mesh)' }));
+	nodes.push(S('polygon', { points: '348,104 224,134 380,183', fill: 'url(#' + uid + '-mesh)' }));
+	nodes.push(S('path', {
+		d: 'M 92 104 Q 220 93 348 104 L 220 134 Z',
+		fill: 'url(#' + uid + '-top)', stroke: 'rgba(148,163,184,0.3)', 'stroke-width': 0.9
 	}));
-	nodes.push(S('polygon', {
-		points: '164,72 276,72 292,126 276,162 164,162 148,126',
-		fill: 'url(#' + uid + '-deck)',
-		stroke: 'rgba(148,163,184,0.18)',
-		'stroke-width': 0.9
+	nodes.push(S('path', {
+		d: 'M 220 134 L 380 184 Q 220 179 60 184 Z',
+		fill: 'url(#' + uid + '-front)', stroke: 'rgba(148,163,184,0.34)', 'stroke-width': 0.9
 	}));
-	nodes.push(S('line', { x1: 116, y1: 64, x2: 164, y2: 72, stroke: 'rgba(203,213,225,0.18)', 'stroke-width': 0.9 }));
-	nodes.push(S('line', { x1: 324, y1: 64, x2: 276, y2: 72, stroke: 'rgba(203,213,225,0.18)', 'stroke-width': 0.9 }));
-	nodes.push(S('line', { x1: 86, y1: 96, x2: 148, y2: 126, stroke: 'rgba(203,213,225,0.16)', 'stroke-width': 0.9 }));
-	nodes.push(S('line', { x1: 354, y1: 96, x2: 292, y2: 126, stroke: 'rgba(203,213,225,0.16)', 'stroke-width': 0.9 }));
-	nodes.push(S('line', { x1: 132, y1: 194, x2: 164, y2: 162, stroke: 'rgba(203,213,225,0.14)', 'stroke-width': 0.9 }));
-	nodes.push(S('line', { x1: 308, y1: 194, x2: 276, y2: 162, stroke: 'rgba(203,213,225,0.14)', 'stroke-width': 0.9 }));
 
-	// Mini front LED bar
-	nodes.push(S('rect', {
-		x: 152, y: 170, width: 136, height: 12, rx: 4,
-		fill: '#04070d', stroke: '#1e293b', 'stroke-width': 0.9
-	}));
-	for (var l = 0; l < 6; l++) {
-		nodes.push(S('circle', {
-			cx: 172 + l * 19, cy: 176, r: 2,
-			fill: isDisabled ? '#334155' : (l < activeChains ? '#e0f2fe' : '#334155')
+	// Slim white front LED bar matching active chain count
+	for (var k = 0; k < 6; k++) {
+		var lit = (!isDisabled && k < activeChains);
+		nodes.push(S('rect', {
+			x: 156 + k * 22, y: 171, width: 14, height: 3, rx: 1.5,
+			fill: lit ? '#ffffff' : '#1e293b'
 		}));
 	}
 
-	// Center turbine badge with MIMO mode
+	// Center MIMO mode badge over X junction
 	nodes.push(S('circle', {
-		cx: 220, cy: 118, r: 27,
-		fill: '#060a13',
-		stroke: isDisabled ? '#7f1d1d' : '#38bdf8',
+		cx: 220, cy: 136, r: 22,
+		fill: '#070b13',
+		stroke: isDisabled ? '#991b1b' : '#38bdf8',
 		'stroke-width': 2
 	}));
-	nodes.push(S('circle', {
-		cx: 220, cy: 118, r: 22,
-		fill: 'none',
-		stroke: 'rgba(148,163,184,0.18)',
-		'stroke-width': 1,
-		'stroke-dasharray': '3,3'
-	}));
 	nodes.push(S('text', {
-		x: 220, y: 122, 'text-anchor': 'middle',
+		x: 220, y: 141,
+		'text-anchor': 'middle',
 		fill: isDisabled ? '#f87171' : '#7dd3fc',
-		'font-size': 12, 'font-weight': '800'
-	}, isDisabled ? _('OFF') : (activeChains + '\u00d7' + activeChains)));
+		'font-size': 13,
+		'font-weight': '800'
+	}, isDisabled ? 'OFF' : (activeChains + '\u00d7' + activeChains)));
 
-	return S('svg', { viewBox: '0 0 440 206', role: 'img', 'aria-label': 'Interactive 4-antenna selector' }, nodes);
+	return S('svg', {
+		viewBox: '0 -4 440 206',
+		'class': 'r9000-ant-svg',
+		role: 'img',
+		'aria-label': 'Netgear Nighthawk X10 R9000 Antenna Chain Selector'
+	}, nodes);
 }
-
 function classifyRadioHealth(r) {
 	if (r.disabled) {
 		return {

@@ -21,7 +21,7 @@ if [ -d /www/luci-static/argon ]; then
 	BDIR="/www/luci-static/argon/branding"
 	if [ ! -f "$BDIR/current.json" ]; then
 		HASH="$(sha256sum "$SRC/android-icon-192x192.png" 2>/dev/null | awk '{print $1}')"
-		[ -n "$HASH" ] || HASH="8d4ab347a4283a8a3c8be6cbeed47a6b2a80f7671301ce7fbfe9b104124f5efb"
+		[ -n "$HASH" ] || HASH="14d2bd68c75dab5200b261e518400878fa0b937ec52bc9618fba6c40dd5b78cb"
 		IMG="image-${HASH}.png"
 		MANIFEST="image-${HASH}.webmanifest"
 		mkdir -p "$BDIR"

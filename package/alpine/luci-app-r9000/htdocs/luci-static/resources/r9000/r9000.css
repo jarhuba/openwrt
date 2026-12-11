@@ -78,7 +78,7 @@
 }
 
 .r9000-fan-rotor {
-	transform-origin: 460px 244px;
+	transform-origin: 480px 220px;
 	animation-name: r9000-spin;
 	animation-timing-function: linear;
 	animation-iteration-count: infinite;
@@ -112,7 +112,7 @@
 .r9000-svg-box svg {
 	display: block;
 	width: 100%;
-	max-width: 940px;
+	max-width: 960px;
 	height: auto;
 	margin: 0 auto;
 	user-select: none;
