@@ -3,7 +3,17 @@ CONFIG_TARGET_qualcommax_ipq50xx=y
 CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_xiaomi_ax6000=y
 CONFIG_LUCI_LANG_pl=y
 CONFIG_PACKAGE_luci=y
-CONFIG_PACKAGE_luci-ssl=y
+# Full OpenSSL stack (eliminate duplicate mbedTLS)
+CONFIG_PACKAGE_luci-ssl-openssl=y
+# CONFIG_PACKAGE_luci-ssl is not set
+# CONFIG_PACKAGE_libustream-mbedtls is not set
+CONFIG_PACKAGE_libustream-openssl=y
+# CONFIG_PACKAGE_px5g-mbedtls is not set
+CONFIG_PACKAGE_openssl-util=y
+# CONFIG_PACKAGE_apk-mbedtls is not set
+CONFIG_PACKAGE_apk-openssl=y
+# CONFIG_LIBCURL_MBEDTLS is not set
+CONFIG_LIBCURL_OPENSSL=y
 CONFIG_PACKAGE_luci-theme-argon=y
 CONFIG_PACKAGE_luci-app-ax6000=y
 CONFIG_PACKAGE_luci-mod-dashboard=y
@@ -41,7 +51,8 @@ CONFIG_PACKAGE_btop=y
 CONFIG_PACKAGE_mc=y
 CONFIG_PACKAGE_socat=y
 CONFIG_PACKAGE_ethtool-full=y
-CONFIG_PACKAGE_iperf3=y
+# CONFIG_PACKAGE_iperf3 is not set
+CONFIG_PACKAGE_iperf3-ssl=y
 CONFIG_PACKAGE_tcpdump=y
 CONFIG_PACKAGE_nano=y
 CONFIG_PACKAGE_openssh-sftp-server=y
