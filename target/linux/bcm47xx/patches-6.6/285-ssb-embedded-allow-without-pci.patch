@@ -1,0 +1,34 @@
+From: OpenWrt WRT54GL Diet <wrt54gl@local>
+Subject: [PATCH] ssb: allow SSB_EMBEDDED on PCI-less SoCs (e.g. BCM5352E)
+
+Broadcom BCM5352E (Linksys WRT54GL) has no PCI core at all; all devices
+(Ethernet, switch, Wi-Fi) sit directly on the SSB SoC bus. Allow
+SSB_EMBEDDED to be selected without SSB_PCICORE_HOSTMODE and guard the
+PCI BIOS helpers accordingly.
+---
+--- a/drivers/ssb/Kconfig
++++ b/drivers/ssb/Kconfig
+@@ -140,7 +140,7 @@ config SSB_SFLASH
+ # Assumption: We are on embedded, if we compile the MIPS core.
+ config SSB_EMBEDDED
+ 	bool
+-	depends on SSB_DRIVER_MIPS && SSB_PCICORE_HOSTMODE
++	depends on SSB_DRIVER_MIPS
+ 	select USB_HCD_SSB if USB_EHCI_HCD || USB_OHCI_HCD
+ 	default y
+ 
+--- a/drivers/ssb/embedded.c
++++ b/drivers/ssb/embedded.c
+@@ -170,6 +170,7 @@ u32 ssb_gpio_polarity(struct ssb_bus *bu
+ }
+ EXPORT_SYMBOL(ssb_gpio_polarity);
+ 
++#ifdef CONFIG_SSB_PCICORE_HOSTMODE
+ #ifdef CONFIG_SSB_DRIVER_GIGE
+ static int gige_pci_init_callback(struct ssb_bus *bus, unsigned long data)
+ {
+@@ -256,3 +257,4 @@ int ssb_pcibios_map_irq(const struct pci
+ 
+ 	return -ENODEV;
+ }
++#endif /* CONFIG_SSB_PCICORE_HOSTMODE */

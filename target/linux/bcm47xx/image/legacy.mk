@@ -168,6 +168,21 @@ define Device/linksys_wrt54g
 endef
 TARGET_DEVICES += linksys_wrt54g
 
+define Device/linksys_wrt54gl
+  DEVICE_MODEL := WRT54GL
+  DEVICE_VARIANT := v1.0/v1.1
+  DEVICE_PACKAGES := kmod-b43
+  $(Device/linksys)
+  IMAGES := bin trx
+  IMAGE/bin := append-rootfs | trx-with-loader-64k | linksys-bin | check-size
+  IMAGE/trx := append-rootfs | trx-with-loader-64k | check-size
+  DEVICE_ID := W54G
+  VERSION := 4.71.1
+  IMAGE_SIZE := 3457k
+  DEFAULT := y
+endef
+TARGET_DEVICES += linksys_wrt54gl
+
 define Device/linksys_wrt54gs
   DEVICE_MODEL := WRT54GS
   DEVICE_VARIANT := v1/v2/v3
