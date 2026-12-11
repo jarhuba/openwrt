@@ -1,6 +1,7 @@
 'use strict';
 'require dom';
 'require poll';
+'require ui';
 'require view';
 'require r9000.common as r9000';
 
@@ -372,6 +373,200 @@ return view.extend({
 		var smartHost = E('div', { 'id': 'r9000-smart-host' });
 		var ledBtnHost = E('span', { 'id': 'r9000-led-btn-host' });
 		var ledBusy = false;
+		var btnBusy = false;
+
+		function actionNoticeText(actionId, res) {
+			var msg = (res && res.message) ? res.message : '';
+			switch (actionId) {
+			case 'led_night':
+				return msg.indexOf('enabled') >= 0 ? _('LED night mode enabled.') : _('Front panel LEDs restored.');
+			case 'fan_boost':
+				return msg.indexOf('stopped') >= 0 ? _('Fan turbo boost cancelled.') : (_('Fan turbo boost started') + (msg ? (' (' + msg + ')') : '.'));
+			case 'wifi_5g':
+				return msg.indexOf('disabled') >= 0 ? _('Wi-Fi 5 GHz disabled.') : _('Wi-Fi 5 GHz enabled.');
+			case 'wifi_all':
+				return msg.indexOf('disabled') >= 0 ? _('All Wi-Fi radios disabled.') : _('All Wi-Fi radios enabled.');
+			case 'dump1090':
+				return msg.indexOf('stopped') >= 0 ? _('ADS-B radar (dump1090) stopped.') : _('ADS-B radar (dump1090) started.');
+			case 'usb_standby':
+				return _('USB drives sent to standby.') + (msg ? (' (' + msg + ')') : '');
+			case 'usb_umount':
+				return _('USB safe unmount completed.') + (msg ? (' (' + msg + ')') : '');
+			case 'wps':
+				return _('WPS pairing started.');
+			default:
+				return msg || _('Action executed.');
+			}
+		}
+
+		function handleButtonAction(btnKey, explicitAction) {
+			if (btnBusy)
+				return;
+			btnBusy = true;
+			r9000.triggerButton(btnKey, explicitAction || '').then(function(res) {
+				var act = (res && res.action) || explicitAction || '';
+				if (res && res.ok) {
+					ui.addNotification(null, E('p', {}, actionNoticeText(act, res)), 'info');
+				} else {
+					ui.addNotification(null, E('p', {}, _('Button action failed: ') + ((res && res.error) || 'unknown')), 'danger');
+				}
+				return r9000.fetchAll();
+			}).then(function(data) {
+				btnBusy = false;
+				updateView(data);
+			}).catch(function(err) {
+				btnBusy = false;
+				ui.addNotification(null, E('p', {}, _('Button action failed: ') + (err ? err.message : '')), 'danger');
+			});
+		}
+
+		function handleRebootClick() {
+			ui.showModal(_('Reboot Router'), [
+				E('p', {}, _('Are you sure you want to reboot Netgear Nighthawk X10 R9000 now? Active network and NAS connections will briefly disconnect.')),
+				E('div', { 'class': 'right' }, [
+					E('button', {
+						'type': 'button',
+						'class': 'btn',
+						'click': ui.hideModal
+					}, _('Cancel')),
+					' ',
+					E('button', {
+						'type': 'button',
+						'class': 'btn cbi-button-negative important',
+						'click': function() {
+							ui.hideModal();
+							ui.showModal(_('Rebooting…'), [
+								E('p', { 'class': 'spinning' }, _('Waiting for device to restart…'))
+							]);
+							r9000.rebootDevice().then(function() {
+								ui.awaitReconnect();
+							});
+						}
+					}, _('Reboot now'))
+				])
+			]);
+		}
+
+		var svgCallbacks = {
+			onButtonClick: function(btnKey) {
+				handleButtonAction(btnKey, '');
+			},
+			onRebootClick: handleRebootClick
+		};
+
+		// Interactive Hardware Buttons Configuration Card (isolated from 1s poll DOM refreshes)
+		var initBtns = (initial.live.status && initial.live.status.buttons) || {
+			wps_action: 'led_night',
+			wifi_action: 'fan_boost',
+			fan_boost_rpm: 3000,
+			fan_boost_duration: 60
+		};
+		var actionList = r9000.getButtonActions();
+
+		function makeActionSelect(selectedId) {
+			var opts = [];
+			for (var i = 0; i < actionList.length; i++) {
+				opts.push(E('option', {
+					'value': actionList[i].id,
+					'selected': actionList[i].id === selectedId ? 'selected' : null
+				}, actionList[i].label));
+			}
+			return E('select', { 'class': 'cbi-input-select' }, opts);
+		}
+
+		var wpsSelect = makeActionSelect(initBtns.wps_action || 'led_night');
+		var wifiSelect = makeActionSelect(initBtns.wifi_action || 'fan_boost');
+		var rpmInput = E('input', {
+			'type': 'number',
+			'class': 'cbi-input-text',
+			'min': '1500',
+			'max': '4500',
+			'step': '100',
+			'value': String(initBtns.fan_boost_rpm || 3000),
+			'style': 'width:6.2rem'
+		});
+		var durInput = E('input', {
+			'type': 'number',
+			'class': 'cbi-input-text',
+			'min': '5',
+			'max': '300',
+			'step': '5',
+			'value': String(initBtns.fan_boost_duration || 60),
+			'style': 'width:5.5rem'
+		});
+		var boostRow = E('div', { 'class': 'r9000-btn-boost-row' }, [
+			E('span', { 'class': 'r9000-btn-boost-label' }, _('Fan Turbo Boost parameters') + ':'),
+			E('label', {}, [ _('Target RPM'), ' ', rpmInput ]),
+			E('label', {}, [ _('Duration (s)'), ' ', durInput ])
+		]);
+		var btnSaveNote = E('span', { 'class': 'r9000-btn-save-note' }, '');
+
+		function syncBoostVisibility() {
+			var show = (wpsSelect.value === 'fan_boost' || wifiSelect.value === 'fan_boost');
+			boostRow.style.display = show ? '' : 'none';
+		}
+		wpsSelect.addEventListener('change', syncBoostVisibility);
+		wifiSelect.addEventListener('change', syncBoostVisibility);
+		syncBoostVisibility();
+
+		var saveButtonsBtn = E('button', {
+			'type': 'button',
+			'class': 'btn cbi-button cbi-button-apply',
+			'click': function() {
+				var rpmVal = parseInt(rpmInput.value, 10) || 3000;
+				var durVal = parseInt(durInput.value, 10) || 60;
+				saveButtonsBtn.setAttribute('disabled', 'disabled');
+				btnSaveNote.textContent = _('Saving…');
+				r9000.setButtonsConfig(wpsSelect.value, wifiSelect.value, rpmVal, durVal).then(function(res) {
+					saveButtonsBtn.removeAttribute('disabled');
+					if (res && res.ok) {
+						if (res.buttons) {
+							rpmInput.value = String(res.buttons.fan_boost_rpm || rpmVal);
+							durInput.value = String(res.buttons.fan_boost_duration || durVal);
+						}
+						btnSaveNote.textContent = _('Saved (active for both SVG & physical buttons).');
+						return r9000.fetchAll().then(updateView);
+					} else {
+						btnSaveNote.textContent = _('Save failed.');
+					}
+				}).catch(function() {
+					saveButtonsBtn.removeAttribute('disabled');
+					btnSaveNote.textContent = _('Save failed.');
+				});
+			}
+		}, _('Save button actions'));
+
+		var buttonsConfigCard = E('div', { 'class': 'r9000-btn-config' }, [
+			E('div', { 'class': 'r9000-btn-grid' }, [
+				E('div', { 'class': 'r9000-btn-card' }, [
+					E('div', { 'class': 'r9000-btn-card-head' }, [
+						E('strong', {}, _('WPS Button (Front-Left / GPIO4_0)')),
+						E('button', {
+							'type': 'button',
+							'class': 'btn cbi-button',
+							'click': function() { handleButtonAction('wps', wpsSelect.value); }
+						}, _('Run now'))
+					]),
+					E('div', { 'class': 'r9000-btn-row' }, [ wpsSelect ])
+				]),
+				E('div', { 'class': 'r9000-btn-card' }, [
+					E('div', { 'class': 'r9000-btn-card-head' }, [
+						E('strong', {}, _('Wi-Fi Button (Front-Right / GPIO0_5)')),
+						E('button', {
+							'type': 'button',
+							'class': 'btn cbi-button',
+							'click': function() { handleButtonAction('wifi', wifiSelect.value); }
+						}, _('Run now'))
+					]),
+					E('div', { 'class': 'r9000-btn-row' }, [ wifiSelect ])
+				])
+			]),
+			boostRow,
+			E('div', { 'class': 'r9000-btn-actions-bar' }, [
+				saveButtonsBtn,
+				btnSaveNote
+			])
+		]);
 
 		function renderLedButton(nightMode) {
 			var btn = E('button', {
@@ -403,7 +598,7 @@ return view.extend({
 			var status = data.status || {};
 			var fanRunning = !!data.fanRunning;
 
-			dom.content(svgHost, r9000.renderRouterSVG(status, fanRunning));
+			dom.content(svgHost, r9000.renderRouterSVG(status, fanRunning, svgCallbacks));
 			dom.content(metricsHost, renderMetrics(status, fanRunning));
 			dom.content(portsHost, renderPortsTable(status));
 			dom.content(servicesHost, renderServicesGrid(status));
@@ -447,7 +642,7 @@ return view.extend({
 				E('div', { 'class': 'r9000-hero-header' }, [
 					E('div', {}, [
 						E('div', { 'class': 'r9000-hero-title' }, (initial.live.status && initial.live.status.board) || 'Netgear Nighthawk X10 R9000'),
-						E('div', { 'class': 'r9000-hero-subtitle' }, _('Click the fan to open Fan Tuning, or click an antenna / Wi-Fi card to open Wi-Fi Repair.'))
+						E('div', { 'class': 'r9000-hero-subtitle' }, _('Click the fan for Fan Tuning, antennas/Wi-Fi for Wi-Fi Repair, or front/rear buttons to trigger actions directly.'))
 					]),
 					E('div', { 'class': 'r9000-hero-actions' }, [
 						ledBtnHost,
@@ -467,6 +662,10 @@ return view.extend({
 				])
 			]),
 			metricsHost,
+			E('div', { 'class': 'cbi-section' }, [
+				E('h3', {}, _('Hardware Buttons (Physical & Diagram)')),
+				buttonsConfigCard
+			]),
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', {}, _('Ethernet & 10G SFP+ Ports')),
 				portsHost

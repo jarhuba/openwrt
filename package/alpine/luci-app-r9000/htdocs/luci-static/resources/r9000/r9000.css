@@ -496,3 +496,84 @@
 .r9000-svc-link:hover {
 	text-decoration: underline;
 }
+
+.r9000-svg-btn {
+	transition: filter 0.16s ease, opacity 0.16s ease;
+}
+
+.r9000-svg-btn:hover {
+	filter: brightness(1.22) drop-shadow(0 0 6px rgba(56, 189, 248, 0.35));
+}
+
+.r9000-svg-btn:active {
+	opacity: 0.78;
+}
+
+.r9000-btn-config {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.r9000-btn-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+	gap: 0.75rem;
+}
+
+.r9000-btn-card {
+	border: 1px solid rgba(128, 128, 128, 0.24);
+	background: rgba(128, 128, 128, 0.05);
+	border-radius: 10px;
+	padding: 0.75rem 0.95rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.55rem;
+}
+
+.r9000-btn-card-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.r9000-btn-row select {
+	width: 100%;
+	max-width: 100%;
+}
+
+.r9000-btn-boost-row {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	flex-wrap: wrap;
+	padding: 0.55rem 0.85rem;
+	border-radius: 8px;
+	background: rgba(245, 158, 11, 0.08);
+	border: 1px solid rgba(245, 158, 11, 0.28);
+	font-size: 0.85rem;
+}
+
+.r9000-btn-boost-label {
+	font-weight: 600;
+}
+
+.r9000-btn-boost-row label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+}
+
+.r9000-btn-actions-bar {
+	display: flex;
+	align-items: center;
+	gap: 0.85rem;
+	flex-wrap: wrap;
+}
+
+.r9000-btn-save-note {
+	font-size: 0.84rem;
+	opacity: 0.82;
+}
