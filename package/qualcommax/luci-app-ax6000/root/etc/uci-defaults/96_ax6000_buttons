@@ -1,0 +1,54 @@
+#!/bin/sh
+# Hook physical rear Mesh/Reset button (GPIO 38) short press (<3s) to ax6000-button-ctl
+# while strictly preserving long press (>=5s) factory reset safety.
+
+if [ ! -f /etc/config/ax6000 ]; then
+	cat > /etc/config/ax6000 <<'EOF'
+config buttons 'buttons'
+	option mesh_action 'led_night'
+	option quick_action 'wifi_5g'
+EOF
+fi
+
+if [ -f /etc/rc.button/reset ] && ! grep -q "ax6000-button-ctl" /etc/rc.button/reset; then
+	cat > /etc/rc.button/reset <<'EOF'
+#!/bin/sh
+
+. /lib/functions.sh
+
+OVERLAY="$( grep ' /overlay ' /proc/mounts )"
+
+case "$ACTION" in
+pressed)
+	[ -z "$OVERLAY" ] && return 0
+
+	return 5
+;;
+timeout)
+	. /etc/diag.sh
+	set_state failsafe
+;;
+released)
+	if [ "$SEEN" -lt 3 ]
+	then
+		if [ -x /usr/bin/ax6000-button-ctl ]; then
+			/usr/bin/ax6000-button-ctl trigger mesh >/dev/null 2>&1
+		elif [ "$SEEN" -lt 1 ]; then
+			echo "REBOOT" > /dev/console
+			sync
+			reboot
+		fi
+	elif [ "$SEEN" -ge 5 -a -n "$OVERLAY" ]
+	then
+		echo "FACTORY RESET" > /dev/console
+		factoryreset -y && reboot &
+	fi
+;;
+esac
+
+return 0
+EOF
+	chmod 0755 /etc/rc.button/reset
+fi
+
+exit 0

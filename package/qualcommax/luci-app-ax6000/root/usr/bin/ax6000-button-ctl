@@ -1,0 +1,225 @@
+#!/bin/sh
+# Unified hardware & LuCI SVG button controller for Xiaomi Mi AIoT Router AX6000 (RA72)
+# Usage:
+#   ax6000-button-ctl trigger <mesh|quick>
+#   ax6000-button-ctl run <action>
+
+. /lib/functions.sh
+
+find_radio_by_role() {
+	local target_role="$1"
+	local found=""
+	_chk_radio() {
+		local sec="$1" path band
+		config_get path "$sec" path ""
+		config_get band "$sec" band ""
+		case "$target_role" in
+		5g_main)
+			case "$path" in *a0000000.pcie*|*0000:01:00.0*) found="$sec" ;; esac
+			;;
+		2g_main)
+			case "$path" in *c000000.wifi*) found="$sec" ;; esac
+			[ -z "$found" ] && [ "$band" = "2g" ] && found="$sec"
+			;;
+		aiot)
+			case "$path" in *80000000.pcie*|*0001:01:00.0*) found="$sec" ;; esac
+			;;
+		esac
+	}
+	config_load wireless
+	config_foreach _chk_radio wifi-device
+	echo "$found"
+}
+
+radio_is_active() {
+	local dev="$1"
+	local ddis="$(uci -q get wireless.${dev}.disabled)"
+	[ "$ddis" = "1" ] && return 1
+	local has_on=0
+	_chk_vif() {
+		local sec="$1" vdev vdis
+		config_get vdev "$sec" device ""
+		config_get vdis "$sec" disabled "0"
+		[ "$vdev" = "$dev" ] && [ "$vdis" != "1" ] && has_on=1
+	}
+	config_load wireless
+	config_foreach _chk_vif wifi-iface
+	[ "$has_on" = "1" ]
+}
+
+set_radio_enabled() {
+	local dev="$1" enable="$2"
+	if [ "$enable" = "1" ]; then
+		uci -q delete "wireless.${dev}.disabled"
+		local any_on=0
+		_chk_v() {
+			local sec="$1" vdev vdis
+			config_get vdev "$sec" device ""
+			config_get vdis "$sec" disabled "0"
+			[ "$vdev" = "$dev" ] && [ "$vdis" != "1" ] && any_on=1
+		}
+		config_load wireless
+		config_foreach _chk_v wifi-iface
+		if [ "$any_on" = "0" ]; then
+			_en_v() {
+				local sec="$1" vdev
+				config_get vdev "$sec" device ""
+				[ "$vdev" = "$dev" ] && uci set "wireless.${sec}.disabled=0"
+			}
+			config_foreach _en_v wifi-iface
+		fi
+	else
+		uci set "wireless.${dev}.disabled=1"
+	fi
+}
+
+action_led_night() {
+	if [ -x /usr/bin/ax6000-led-ctl ]; then
+		/usr/bin/ax6000-led-ctl toggle
+		if [ -f /var/run/ax6000-leds.state ]; then
+			echo "LED night mode enabled"
+		else
+			echo "LEDs restored"
+		fi
+		return 0
+	fi
+	echo "ax6000-led-ctl not found" >&2
+	return 1
+}
+
+action_wifi_role() {
+	local role="$1" label="$2"
+	local dev="$(find_radio_by_role "$role")"
+	[ -n "$dev" ] || { echo "Radio $label not found" >&2; return 1; }
+	if radio_is_active "$dev"; then
+		set_radio_enabled "$dev" 0
+		uci commit wireless
+		wifi reload "$dev" >/dev/null 2>&1 &
+		logger -t ax6000-button-ctl "Wi-Fi $label ($dev) disabled."
+		echo "Wi-Fi $label disabled"
+	else
+		set_radio_enabled "$dev" 1
+		uci commit wireless
+		wifi reload "$dev" >/dev/null 2>&1 &
+		logger -t ax6000-button-ctl "Wi-Fi $label ($dev) enabled."
+		echo "Wi-Fi $label enabled"
+	fi
+}
+
+action_wifi_all() {
+	local d5="$(find_radio_by_role 5g_main)"
+	local d2="$(find_radio_by_role 2g_main)"
+	local any=0
+	[ -n "$d5" ] && radio_is_active "$d5" && any=1
+	[ -n "$d2" ] && radio_is_active "$d2" && any=1
+
+	if [ "$any" = "1" ]; then
+		[ -n "$d5" ] && set_radio_enabled "$d5" 0
+		[ -n "$d2" ] && set_radio_enabled "$d2" 0
+		uci commit wireless
+		wifi reload >/dev/null 2>&1 &
+		logger -t ax6000-button-ctl "All main Wi-Fi radios disabled."
+		echo "All Wi-Fi disabled"
+	else
+		[ -n "$d5" ] && set_radio_enabled "$d5" 1
+		[ -n "$d2" ] && set_radio_enabled "$d2" 1
+		uci commit wireless
+		wifi reload >/dev/null 2>&1 &
+		logger -t ax6000-button-ctl "All main Wi-Fi radios enabled."
+		echo "All Wi-Fi enabled"
+	fi
+}
+
+action_librespeed() {
+	local svc="/etc/init.d/librespeed-go"
+	[ -x "$svc" ] || svc="/etc/init.d/librespeed"
+	[ -x "$svc" ] || { echo "librespeed-go not installed" >&2; return 1; }
+	if ubus call service list '{"name":"librespeed-go"}' 2>/dev/null | grep -q '"running": true'; then
+		"$svc" stop >/dev/null 2>&1
+		logger -t ax6000-button-ctl "LibreSpeed stopped."
+		echo "LibreSpeed stopped"
+	else
+		"$svc" start >/dev/null 2>&1
+		logger -t ax6000-button-ctl "LibreSpeed started."
+		echo "LibreSpeed started"
+	fi
+}
+
+action_wps() {
+	local count=0
+	for sock in /var/run/hostapd/*; do
+		[ -S "$sock" ] || continue
+		local ifname="${sock##*/}"
+		hostapd_cli -i "$ifname" wps_pbc >/dev/null 2>&1 && count=$((count + 1))
+	done
+	logger -t ax6000-button-ctl "WPS PBC triggered on $count interface(s)."
+	echo "WPS PBC triggered ($count)"
+}
+
+action_reboot() {
+	logger -t ax6000-button-ctl "Reboot triggered by button."
+	echo "Rebooting"
+	(sleep 1; sync; reboot) </dev/null >/dev/null 2>&1 &
+}
+
+run_action() {
+	case "$1" in
+	led_night)
+		action_led_night
+		;;
+	wifi_5g)
+		action_wifi_role 5g_main "5 GHz"
+		;;
+	wifi_all)
+		action_wifi_all
+		;;
+	wifi_aiot)
+		action_wifi_role aiot "AIoT"
+		;;
+	librespeed)
+		action_librespeed
+		;;
+	wps)
+		action_wps
+		;;
+	reboot)
+		action_reboot
+		;;
+	none|"")
+		echo "Disabled"
+		;;
+	*)
+		echo "Unknown action: $1" >&2
+		return 1
+		;;
+	esac
+}
+
+case "$1" in
+trigger)
+	btn="$2"
+	case "$btn" in
+	mesh)
+		act="$(uci -q get ax6000.buttons.mesh_action)"
+		[ -n "$act" ] || act="led_night"
+		run_action "$act"
+		;;
+	quick)
+		act="$(uci -q get ax6000.buttons.quick_action)"
+		[ -n "$act" ] || act="wifi_5g"
+		run_action "$act"
+		;;
+	*)
+		echo "Unknown button: $btn" >&2
+		exit 1
+		;;
+	esac
+	;;
+run)
+	run_action "$2"
+	;;
+*)
+	echo "Usage: $0 {trigger <mesh|quick>|run <action>}" >&2
+	exit 1
+	;;
+esac

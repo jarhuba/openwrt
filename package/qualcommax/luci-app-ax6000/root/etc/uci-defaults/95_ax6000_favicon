@@ -1,0 +1,71 @@
+#!/bin/sh
+# Install Xiaomi AX6000 browser tab favicon & login branding
+# via Argon's official branding API (no package file ownership conflicts).
+
+SRC="/www/luci-static/resources/ax6000/icons"
+[ -f "$SRC/android-icon-192x192.png" ] || exit 0
+
+cp -f "$SRC/favicon.ico" /www/favicon.ico 2>/dev/null || true
+
+if [ -d /www/luci-static/argon ]; then
+	# Fallback static icons for direct requests or older themes
+	cp -f "$SRC/favicon.ico" /www/luci-static/argon/favicon.ico 2>/dev/null || true
+	if [ -d /www/luci-static/argon/icon ]; then
+		cp -f "$SRC/favicon-16x16.png" /www/luci-static/argon/icon/favicon-16x16.png 2>/dev/null || true
+		cp -f "$SRC/favicon-32x32.png" /www/luci-static/argon/icon/favicon-32x32.png 2>/dev/null || true
+		cp -f "$SRC/apple-icon-144x144.png" /www/luci-static/argon/icon/apple-icon-144x144.png 2>/dev/null || true
+		cp -f "$SRC/android-icon-192x192.png" /www/luci-static/argon/icon/android-icon-192x192.png 2>/dev/null || true
+	fi
+
+	# Official Argon v3.2+ content-addressed branding (preserves any custom user branding)
+	BDIR="/www/luci-static/argon/branding"
+	if [ ! -f "$BDIR/current.json" ]; then
+		HASH="$(sha256sum "$SRC/android-icon-192x192.png" 2>/dev/null | awk '{print $1}')"
+		[ -n "$HASH" ] || HASH="ax6000defaulticon"
+		IMG="image-${HASH}.png"
+		MANIFEST="image-${HASH}.webmanifest"
+		mkdir -p "$BDIR"
+		cp -f "$SRC/android-icon-192x192.png" "$BDIR/$IMG"
+		cat > "$BDIR/$MANIFEST" <<MJSON
+{
+	"name": "AX6000-OpenWRT",
+	"short_name": "AX6000",
+	"display": "standalone",
+	"icons": [
+		{
+			"src": "$IMG",
+			"sizes": "192x192",
+			"type": "image/png"
+		}
+	]
+}
+MJSON
+		cat > "$BDIR/current.json" <<CJSON
+{
+	"favicon": "$IMG",
+	"logo": "$IMG"
+}
+CJSON
+		chmod 0644 "$BDIR/$IMG" "$BDIR/$MANIFEST" "$BDIR/current.json"
+	fi
+
+	# Bump Argon's js-version fingerprint whenever luci-app-ax6000 assets change
+	# so LuCI's L.require() and CSS cache-buster automatically bypass browser cache.
+	JSVER="$(cat \
+		/www/luci-static/resources/ax6000/common.js \
+		/www/luci-static/resources/view/ax6000/overview.js \
+		/www/luci-static/resources/ax6000/ax6000.css \
+		"$SRC/android-icon-192x192.png" \
+		2>/dev/null | sha256sum | cut -c1-16)"
+	if [ -n "$JSVER" ]; then
+		printf '%s\n' "$JSVER" > /www/luci-static/argon/js-version
+		chmod 0644 /www/luci-static/argon/js-version
+	fi
+fi
+
+if [ -d /www/luci-static/bootstrap ]; then
+	cp -f "$SRC/favicon.svg" /www/luci-static/bootstrap/favicon.svg 2>/dev/null || true
+	cp -f "$SRC/favicon.ico" /www/luci-static/bootstrap/favicon.ico 2>/dev/null || true
+fi
+
+exit 0

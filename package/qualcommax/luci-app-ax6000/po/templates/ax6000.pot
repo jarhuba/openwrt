@@ -1,0 +1,467 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "%d err"
+msgstr ""
+
+msgid "0 err"
+msgstr ""
+
+msgid "2.4 GHz (IPQ5018)"
+msgstr ""
+
+msgid "2.4 GHz (IPQ5018) — Click to open Wireless"
+msgstr ""
+
+msgid "2.4 GHz (IPQ5018 · 2×2)"
+msgstr ""
+
+msgid "2.5G WAN Port PHY"
+msgstr ""
+
+msgid "5 GHz Main (QCN9024)"
+msgstr ""
+
+msgid "5 GHz Main (QCN9024) — Click to open Wireless"
+msgstr ""
+
+msgid "5 GHz Main (QCN9024 · 4×4)"
+msgstr ""
+
+msgid "AIoT Antenna LED"
+msgstr ""
+
+msgid "AIoT RF Activity"
+msgstr ""
+
+msgid "AIoT Radio (QCA9887) — Click to open Wireless"
+msgstr ""
+
+msgid "AIoT Radio (QCA9887 · 1×1)"
+msgstr ""
+
+msgid "AIoT Radio On/Off (QCA9887 1×1)"
+msgstr ""
+
+msgid "AIoT Wi-Fi radio disabled."
+msgstr ""
+
+msgid "AIoT Wi-Fi radio enabled."
+msgstr ""
+
+msgid "AX6000 Info"
+msgstr ""
+
+msgid "AX6000 Services & Quick Links"
+msgstr ""
+
+msgid "Action executed."
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Active (bat0)"
+msgstr ""
+
+msgid "All Main Wi-Fi On/Off (5 GHz + 2.4 GHz)"
+msgstr ""
+
+msgid "All Wi-Fi"
+msgstr ""
+
+msgid "All main Wi-Fi radios disabled."
+msgstr ""
+
+msgid "All main Wi-Fi radios enabled."
+msgstr ""
+
+msgid "Antenna chains"
+msgstr ""
+
+msgid "Are you sure you want to reboot the router? Active network connections will be interrupted for about 45 seconds."
+msgstr ""
+
+msgid "Button action failed: "
+msgstr ""
+
+msgid "CPU"
+msgstr ""
+
+msgid "CPU IRQ distribution"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Center"
+msgstr ""
+
+msgid "Ch %d"
+msgstr ""
+
+msgid "Channel / Width"
+msgstr ""
+
+msgid "Click antennas or radio cards for Wireless, ports for Interfaces, or deck / rear buttons to trigger actions directly."
+msgstr ""
+
+msgid "Click to open Interfaces"
+msgstr ""
+
+msgid "Click to open Wireless"
+msgstr ""
+
+msgid "Click to run now"
+msgstr ""
+
+msgid "Clickable tactile button on the right side of the SVG router diagram."
+msgstr ""
+
+msgid "Clients"
+msgstr ""
+
+msgid "Clients / Avg RSSI"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Cool"
+msgstr ""
+
+msgid "Device / Driver"
+msgstr ""
+
+msgid "Disabled"
+msgstr ""
+
+msgid "Disabled (no action)"
+msgstr ""
+
+msgid "Down"
+msgstr ""
+
+msgid "Ethernet Ports (2.5G WAN & 3× 1G LAN)"
+msgstr ""
+
+msgid "FRONT LED PANEL"
+msgstr ""
+
+msgid "Front panel LEDs restored."
+msgstr ""
+
+msgid "Full duplex"
+msgstr ""
+
+msgid "Half duplex"
+msgstr ""
+
+msgid "Hardware Buttons (Physical & Diagram)"
+msgstr ""
+
+msgid "Hardware Overview"
+msgstr ""
+
+msgid "Hardware mapping"
+msgstr ""
+
+msgid "Hot"
+msgstr ""
+
+msgid "IPQ5018 PASSIVE COOLING"
+msgstr ""
+
+msgid "Inactive"
+msgstr ""
+
+msgid "Integrated GE PHY (IPQ5018)"
+msgstr ""
+
+msgid "Internet (Blue)"
+msgstr ""
+
+msgid "Internet (Yellow)"
+msgstr ""
+
+msgid "LAN 1 Port PHY"
+msgstr ""
+
+msgid "LAN 2 Port PHY"
+msgstr ""
+
+msgid "LAN 3 Port PHY"
+msgstr ""
+
+msgid "LAN Master LED"
+msgstr ""
+
+msgid "LAN down"
+msgstr ""
+
+msgid "LED"
+msgstr ""
+
+msgid "LED Blue / Yellow / Green"
+msgstr ""
+
+msgid "LED Night"
+msgstr ""
+
+msgid "LED Night Mode (toggle front LEDs)"
+msgstr ""
+
+msgid "LED night mode enabled."
+msgstr ""
+
+msgid "LEDs (Front Panel & Port PHYs)"
+msgstr ""
+
+msgid "LibreSpeed Local Server (Start/Stop :8989)"
+msgstr ""
+
+msgid "LibreSpeed server started."
+msgstr ""
+
+msgid "LibreSpeed server stopped."
+msgstr ""
+
+msgid "Link status"
+msgstr ""
+
+msgid "Live 1s refresh"
+msgstr ""
+
+msgid "Load"
+msgstr ""
+
+msgid "Loop Protection (ustp)"
+msgstr ""
+
+msgid "Memory & System"
+msgstr ""
+
+msgid "Mesh / Reset Button (Rear / GPIO38)"
+msgstr ""
+
+msgid "Mesh L2 kernel module"
+msgstr ""
+
+msgid "Network NPU / UBI32"
+msgstr ""
+
+msgid "Night mode (LEDs off)"
+msgstr ""
+
+msgid "No Wi-Fi radios detected."
+msgstr ""
+
+msgid "No optional services detected."
+msgstr ""
+
+msgid "Noise / Busy"
+msgstr ""
+
+msgid "OFF"
+msgstr ""
+
+msgid "ON"
+msgstr ""
+
+msgid "Open Wireless settings"
+msgstr ""
+
+msgid "Optimal"
+msgstr ""
+
+msgid "PHY LED"
+msgstr ""
+
+msgid "Port"
+msgstr ""
+
+msgid "QUICK ACTION"
+msgstr ""
+
+msgid "Quick Action Button (Diagram SVG)"
+msgstr ""
+
+msgid "RAM"
+msgstr ""
+
+msgid "REAR PANEL — 2.5G WAN, 3× 1G LAN & REBOOT"
+msgstr ""
+
+msgid "REBOOT"
+msgstr ""
+
+msgid "RRD graphs & sensors"
+msgstr ""
+
+msgid "Radio off"
+msgstr ""
+
+msgid "Ready"
+msgstr ""
+
+msgid "Ready (idle)"
+msgstr ""
+
+msgid "Reboot"
+msgstr ""
+
+msgid "Reboot Router (short press)"
+msgstr ""
+
+msgid "Reboot Xiaomi AX6000"
+msgstr ""
+
+msgid "Reboot now"
+msgstr ""
+
+msgid "Reboot router (opens confirmation dialog)"
+msgstr ""
+
+msgid "Rebooting router…"
+msgstr ""
+
+msgid "Restore LEDs"
+msgstr ""
+
+msgid "Run now"
+msgstr ""
+
+msgid "Running"
+msgstr ""
+
+msgid "SSID"
+msgstr ""
+
+msgid "Save button actions"
+msgstr ""
+
+msgid "Save failed."
+msgstr ""
+
+msgid "Saved (active for both physical Mesh button & SVG diagram)."
+msgstr ""
+
+msgid "Saving…"
+msgstr ""
+
+msgid "Sensor"
+msgstr ""
+
+msgid "Short press (<3s) runs this action; long press (≥5s) always keeps Factory Reset."
+msgstr ""
+
+msgid "SoC CPU (IPQ5018 Cortex-A53)"
+msgstr ""
+
+msgid "SoC Temperatures"
+msgstr ""
+
+msgid "SoC Top Glue / Substrate"
+msgstr ""
+
+msgid "Source"
+msgstr ""
+
+msgid "Speed"
+msgstr ""
+
+msgid "Standard WPS Push-Button Pairing"
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+msgid "Statistics (collectd)"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Stopped"
+msgstr ""
+
+msgid "Sysfs"
+msgstr ""
+
+msgid "System (Blue)"
+msgstr ""
+
+msgid "System (Yellow)"
+msgstr ""
+
+msgid "TX power"
+msgstr ""
+
+msgid "Temp"
+msgstr ""
+
+msgid "Temperature"
+msgstr ""
+
+msgid "Thermal Sensors (Passive Cooling)"
+msgstr ""
+
+msgid "Traffic & errors"
+msgstr ""
+
+msgid "Trigger"
+msgstr ""
+
+msgid "Turn off or restore all front/AIoT LEDs."
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+msgid "Unplugged"
+msgstr ""
+
+msgid "WPS pairing started."
+msgstr ""
+
+msgid "Warm"
+msgstr ""
+
+msgid "Web Terminal (ttyd)"
+msgstr ""
+
+msgid "Wi-Fi 5 GHz On/Off (QCN9024 4×4)"
+msgstr ""
+
+msgid "Wi-Fi 5 GHz disabled."
+msgstr ""
+
+msgid "Wi-Fi 5 GHz enabled."
+msgstr ""
+
+msgid "Wi-Fi Radio"
+msgstr ""
+
+msgid "Wi-Fi Radios & 7 External Antennas"
+msgstr ""
+
+msgid "Wi-Fi Radios & Antennas"
+msgstr ""
+
+msgid "Wi-Fi Roaming (usteer)"
+msgstr ""
+
+msgid "Wired Ports"
+msgstr ""
+
+msgid "active"
+msgstr ""
+
+msgid "ant."
+msgstr ""
+
+msgid "cl."
+msgstr ""
+
+msgid "external antennas"
+msgstr ""

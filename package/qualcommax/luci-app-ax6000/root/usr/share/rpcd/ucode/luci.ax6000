@@ -1,0 +1,806 @@
+// Copyright (C) 2026 OpenWrt AX6000 Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+'use strict';
+
+import { access, basename, lsdir, open, popen, readfile, realpath } from 'fs';
+import { cursor } from 'uci';
+import { connect as ubus_connect } from 'ubus';
+import * as nl80211 from 'nl80211';
+
+function read_trim(path) {
+	let s = readfile(path);
+	return (s != null) ? trim(s) : null;
+}
+
+function read_int(path) {
+	let s = read_trim(path);
+	if (s == null || !match(s, /^-?[0-9]+$/))
+		return null;
+	return +s;
+}
+
+function get_system_info() {
+	let uptime_s = null;
+	let up = read_trim('/proc/uptime');
+	if (up) {
+		let m = match(up, /^([0-9]+)/);
+		if (m)
+			uptime_s = +m[1];
+	}
+
+	let load = null;
+	let la = read_trim('/proc/loadavg');
+	if (la) {
+		let parts = split(la, /\s+/);
+		if (length(parts) >= 3)
+			load = [ parts[0], parts[1], parts[2] ];
+	}
+
+	let mem_total_kb = null;
+	let mem_avail_kb = null;
+	let mem_free_kb = null;
+	let mi = readfile('/proc/meminfo');
+	if (mi) {
+		let mt = match(mi, /MemTotal:\s+([0-9]+)/);
+		let ma = match(mi, /MemAvailable:\s+([0-9]+)/);
+		let mf = match(mi, /MemFree:\s+([0-9]+)/);
+		if (mt) mem_total_kb = +mt[1];
+		if (ma) mem_avail_kb = +ma[1];
+		if (mf) mem_free_kb = +mf[1];
+	}
+
+	let mem_used_kb = null;
+	let mem_used_pct = null;
+	if (mem_total_kb != null && mem_total_kb > 0) {
+		let free_eff = (mem_avail_kb != null) ? mem_avail_kb : (mem_free_kb || 0);
+		mem_used_kb = (mem_total_kb > free_eff) ? (mem_total_kb - free_eff) : 0;
+		mem_used_pct = int((mem_used_kb * 100) / mem_total_kb);
+	}
+
+	return {
+		uptime_s,
+		load,
+		mem_total_kb,
+		mem_avail_kb,
+		mem_used_kb,
+		mem_used_pct
+	};
+}
+
+function get_leds() {
+	let leds = {};
+	let entries = lsdir('/sys/class/leds') || [];
+	sort(entries);
+
+	for (let led in entries) {
+		let dir = `/sys/class/leds/${led}`;
+		let active_trigger = 'none';
+		let trig = read_trim(`${dir}/trigger`);
+
+		if (trig != null) {
+			let m = match(trig, /\[([^\]]+)\]/);
+			if (m)
+				active_trigger = m[1];
+		}
+
+		let brightness = read_int(`${dir}/brightness`) || 0;
+		let offloaded = (read_int(`${dir}/offloaded`) == 1);
+		let device_name = read_trim(`${dir}/device_name`);
+		let active = (brightness > 0);
+
+		if (!active && offloaded && device_name) {
+			let carrier = read_int(`/sys/class/net/${device_name}/carrier`);
+			if (carrier == 1)
+				active = true;
+		}
+
+		leds[led] = {
+			brightness,
+			max_brightness: read_int(`${dir}/max_brightness`) || 255,
+			trigger: active_trigger,
+			offloaded,
+			device_name,
+			active
+		};
+	}
+
+	return leds;
+}
+
+function get_ports(leds) {
+	const phy_led_map = {
+		wan:  '90000.mdio-1:08:green:wan',
+		lan1: '90000.mdio-1:00:green:lan',
+		lan2: '90000.mdio-1:01:green:lan',
+		lan3: '90000.mdio-1:02:green:lan'
+	};
+
+	let ports = {};
+	for (let name in [ 'wan', 'lan1', 'lan2', 'lan3' ]) {
+		let dir = `/sys/class/net/${name}`;
+		let oper = read_trim(`${dir}/operstate`) || 'down';
+		let carrier = read_int(`${dir}/carrier`);
+		let link = (carrier == 1) || (carrier == null && oper == 'up');
+		let speed = read_int(`${dir}/speed`);
+		if (!link || speed == null || speed < 0)
+			speed = 0;
+
+		let duplex = (read_trim(`${dir}/duplex`) == 'full');
+		let rx_bytes = read_int(`${dir}/statistics/rx_bytes`) || 0;
+		let tx_bytes = read_int(`${dir}/statistics/tx_bytes`) || 0;
+		let rx_errors = (read_int(`${dir}/statistics/rx_errors`) || 0) +
+		                (read_int(`${dir}/statistics/rx_crc_errors`) || 0);
+		let tx_errors = read_int(`${dir}/statistics/tx_errors`) || 0;
+		let rx_dropped = read_int(`${dir}/statistics/rx_dropped`) || 0;
+		let tx_dropped = read_int(`${dir}/statistics/tx_dropped`) || 0;
+
+		let led_key = phy_led_map[name];
+		let led_info = leds[led_key];
+
+		ports[name] = {
+			ifname: name,
+			link,
+			operstate: oper,
+			speed,
+			duplex,
+			rx_bytes,
+			tx_bytes,
+			rx_errors,
+			tx_errors,
+			rx_dropped,
+			tx_dropped,
+			phy_led: led_key,
+			phy_led_on: led_info ? !!(led_info.active || led_info.brightness > 0) : false
+		};
+	}
+
+	return ports;
+}
+
+function get_thermals() {
+	let zones = [];
+	let cpu_temp_mc = null;
+	let gephy_temp_mc = null;
+	let ubi32_temp_mc = null;
+	let top_glue_temp_mc = null;
+
+	let tz_entries = lsdir('/sys/class/thermal') || [];
+	sort(tz_entries);
+
+	for (let tz in tz_entries) {
+		if (!match(tz, /^thermal_zone[0-9]+$/))
+			continue;
+
+		let dir = `/sys/class/thermal/${tz}`;
+		let ztype = read_trim(`${dir}/type`) || tz;
+		let temp = read_int(`${dir}/temp`);
+
+		push(zones, {
+			zone: tz,
+			type: ztype,
+			temp_mc: temp
+		});
+
+		if (ztype == 'cpu-thermal')
+			cpu_temp_mc = temp;
+		else if (ztype == 'gephy-thermal')
+			gephy_temp_mc = temp;
+		else if (ztype == 'ubi32-thermal')
+			ubi32_temp_mc = temp;
+		else if (ztype == 'top-glue-thermal')
+			top_glue_temp_mc = temp;
+	}
+
+	if (cpu_temp_mc == null && length(zones) > 0)
+		cpu_temp_mc = zones[0].temp_mc;
+
+	let wifi_sensors = [];
+	let hw_entries = lsdir('/sys/class/hwmon') || [];
+	sort(hw_entries);
+
+	for (let h in hw_entries) {
+		if (!match(h, /^hwmon[0-9]+$/))
+			continue;
+
+		let dir = `/sys/class/hwmon/${h}`;
+		let name = read_trim(`${dir}/name`) || '';
+		if (!match(name, /^ath(10|11)k_hwmon$/))
+			continue;
+
+		let dev_real = realpath(`${dir}/device`);
+		let phy = null;
+		if (dev_real) {
+			let pm = match(dev_real, /\/ieee80211\/(phy[0-9]+)$/);
+			if (pm)
+				phy = pm[1];
+		}
+		if (!phy) {
+			let phys = lsdir(`${dir}/device/ieee80211`);
+			if (phys && length(phys))
+				phy = phys[0];
+		}
+
+		let temp = read_int(`${dir}/temp1_input`);
+		push(wifi_sensors, {
+			hwmon: h,
+			name,
+			phy,
+			temp_mc: temp
+		});
+	}
+
+	return {
+		cpu_temp_mc,
+		gephy_temp_mc,
+		ubi32_temp_mc,
+		top_glue_temp_mc,
+		zones,
+		wifi_sensors
+	};
+}
+
+function phy_path(name) {
+	let devpath = realpath(`/sys/class/ieee80211/${name}/device`);
+	if (!devpath)
+		return null;
+
+	devpath = replace(devpath, /^\/sys\/devices\//, '');
+	if (match(devpath, /^platform\/.*\/pci/))
+		devpath = replace(devpath, /^platform\//, '');
+
+	return devpath;
+}
+
+function freq_to_channel(freq) {
+	if (!freq || freq < 1000)
+		return 0;
+	if (freq == 2484)
+		return 14;
+	if (freq < 2484)
+		return (freq - 2407) / 5;
+	if (freq < 5950)
+		return (freq - 5000) / 5;
+	return 0;
+}
+
+function chan_width_name(cw) {
+	switch (cw) {
+	case 0: return '20 MHz (no HT)';
+	case 1: return '20 MHz';
+	case 2: return '40 MHz';
+	case 3: return '80 MHz';
+	case 4: return '80+80 MHz';
+	case 5: return '160 MHz';
+	default: return '';
+	}
+}
+
+function classify_ax6000_radio(path, band, avail_tx) {
+	let p = path || '';
+	if (match(p, /a0000000\.pcie|0000:01:00\.0/)) {
+		return {
+			role: '5g_main',
+			chip: 'QCN9024',
+			driver: 'ath11k',
+			antennas: 4,
+			order: 1
+		};
+	}
+	if (match(p, /c000000\.wifi/)) {
+		return {
+			role: '2g_main',
+			chip: 'IPQ5018',
+			driver: 'ath11k',
+			antennas: 2,
+			order: 2
+		};
+	}
+	if (match(p, /80000000\.pcie|0001:01:00\.0/)) {
+		return {
+			role: 'aiot',
+			chip: 'QCA9887',
+			driver: 'ath10k',
+			antennas: 1,
+			order: 3
+		};
+	}
+
+	if (band == '2g') {
+		return {
+			role: '2g_main',
+			chip: 'IPQ5018',
+			driver: 'ath11k',
+			antennas: 2,
+			order: 2
+		};
+	}
+	if (avail_tx != null && avail_tx <= 1) {
+		return {
+			role: 'aiot',
+			chip: 'QCA9887',
+			driver: 'ath10k',
+			antennas: 1,
+			order: 3
+		};
+	}
+	return {
+		role: '5g_main',
+		chip: 'QCN9024',
+		driver: 'ath11k',
+		antennas: 4,
+		order: 1
+	};
+}
+
+function get_radios(wifi_sensors, ubus) {
+	let phys_by_idx = {};
+	let phys_by_name = {};
+	let phys_by_path = {};
+	let phys_by_slot = {};
+	let temp_by_phy = {};
+
+	for (let s in wifi_sensors) {
+		if (s.phy)
+			temp_by_phy[s.phy] = s.temp_mc;
+	}
+
+	try {
+		let wiphys = nl80211.request(
+			nl80211.const.NL80211_CMD_GET_WIPHY,
+			nl80211.const.NLM_F_DUMP,
+			{ split_wiphy_dump: true }
+		) || [];
+
+		for (let w in wiphys) {
+			if (!w || w.wiphy == null)
+				continue;
+
+			let key = `${w.wiphy}`;
+			let entry = phys_by_idx[key];
+			if (!entry) {
+				let pname = w.wiphy_name || `phy${w.wiphy}`;
+				let ppath = phy_path(pname);
+				let slot = ppath ? basename(ppath) : null;
+				entry = {
+					wiphy: w.wiphy,
+					phy: pname,
+					path: ppath,
+					avail_tx: null,
+					avail_rx: null,
+					tx_ant: null,
+					rx_ant: null,
+					temp_mc: temp_by_phy[pname] ?? null,
+					interfaces: []
+				};
+				phys_by_idx[key] = entry;
+				phys_by_name[pname] = entry;
+				if (ppath)
+					phys_by_path[ppath] = entry;
+				if (slot)
+					phys_by_slot[slot] = entry;
+			}
+
+			if (w.wiphy_antenna_avail_tx != null)
+				entry.avail_tx = w.wiphy_antenna_avail_tx;
+			if (w.wiphy_antenna_avail_rx != null)
+				entry.avail_rx = w.wiphy_antenna_avail_rx;
+			if (w.wiphy_antenna_tx != null)
+				entry.tx_ant = w.wiphy_antenna_tx;
+			if (w.wiphy_antenna_rx != null)
+				entry.rx_ant = w.wiphy_antenna_rx;
+		}
+
+		let ifaces = nl80211.request(
+			nl80211.const.NL80211_CMD_GET_INTERFACE,
+			nl80211.const.NLM_F_DUMP
+		) || [];
+
+		for (let wif in ifaces) {
+			if (!wif || !wif.ifname || wif.wiphy == null)
+				continue;
+
+			let pentry = phys_by_idx[`${wif.wiphy}`];
+			if (!pentry)
+				continue;
+
+			let noise = null;
+			let busy_pct = null;
+			let freq = wif.wiphy_freq || 0;
+			let dfs_cac_active = false;
+			let dfs_cac_left = 0;
+			let hostapd_status = null;
+
+			try {
+				let sur = nl80211.request(
+					nl80211.const.NL80211_CMD_GET_SURVEY,
+					nl80211.const.NLM_F_DUMP,
+					{ dev: wif.ifname }
+				) || [];
+
+				for (let item in sur) {
+					let si = item?.survey_info;
+					if (!si)
+						continue;
+					if ((freq && si.frequency == freq) || si.in_use) {
+						if (si.noise != null)
+							noise = si.noise;
+						let busy_ms = si.busy ?? si.time_busy;
+						if (si.time && si.time > 0 && busy_ms != null)
+							busy_pct = int((busy_ms * 100) / si.time);
+						break;
+					}
+				}
+			} catch (e) {}
+
+			if (ubus) {
+				try {
+					let hs = ubus.call(`hostapd.${wif.ifname}`, 'get_status');
+					if (hs) {
+						hostapd_status = hs.status || null;
+						if (hs.dfs && hs.dfs.cac_active) {
+							dfs_cac_active = true;
+							dfs_cac_left = hs.dfs.cac_seconds_left || 0;
+						}
+						if (busy_pct == null && hs.airtime && hs.airtime.utilization != null)
+							busy_pct = hs.airtime.utilization;
+						if (!freq && hs.freq)
+							freq = hs.freq;
+					}
+				} catch (e) {}
+			}
+
+			let clients = 0;
+			let signal_sum = 0;
+			let signal_cnt = 0;
+			let chain_signal = null;
+
+			try {
+				let stas = nl80211.request(
+					nl80211.const.NL80211_CMD_GET_STATION,
+					nl80211.const.NLM_F_DUMP,
+					{ dev: wif.ifname }
+				) || [];
+
+				clients = length(stas);
+				for (let sta in stas) {
+					let si = sta?.sta_info;
+					if (!si)
+						continue;
+					if (si.signal != null) {
+						signal_sum += si.signal;
+						signal_cnt++;
+					}
+					if (!chain_signal && si.chain_signal && length(si.chain_signal))
+						chain_signal = si.chain_signal;
+				}
+			} catch (e) {}
+
+			push(pentry.interfaces, {
+				ifname: wif.ifname,
+				ssid: wif.ssid || '',
+				freq,
+				channel: freq_to_channel(freq),
+				width: chan_width_name(wif.channel_width),
+				txpower_dbm: (wif.wiphy_tx_power_level != null) ? (wif.wiphy_tx_power_level / 100) : null,
+				noise,
+				busy_pct,
+				dfs_cac_active,
+				dfs_cac_left,
+				hostapd_status,
+				clients,
+				avg_signal: signal_cnt ? int(signal_sum / signal_cnt) : null,
+				chain_signal
+			});
+		}
+	} catch (e) {}
+
+	let uci = cursor();
+	let radios = [];
+	let enabled_ifaces_by_dev = {};
+	let cfg_ssids_by_dev = {};
+
+	uci.load('wireless');
+	uci.foreach('wireless', 'wifi-iface', (vif) => {
+		if (!vif.device)
+			return;
+		if (!cfg_ssids_by_dev[vif.device])
+			cfg_ssids_by_dev[vif.device] = [];
+		if (vif.disabled != '1') {
+			enabled_ifaces_by_dev[vif.device] = (enabled_ifaces_by_dev[vif.device] || 0) + 1;
+			if (vif.ssid)
+				push(cfg_ssids_by_dev[vif.device], vif.ssid);
+		}
+	});
+
+	uci.foreach('wireless', 'wifi-device', (s) => {
+		let name = s['.name'];
+		let band = s.band || '';
+		let pentry = null;
+
+		if (s.phy && phys_by_name[s.phy])
+			pentry = phys_by_name[s.phy];
+		else if (s.path && phys_by_path[s.path])
+			pentry = phys_by_path[s.path];
+		else if (s.path && phys_by_slot[basename(s.path)])
+			pentry = phys_by_slot[basename(s.path)];
+
+		let primary_if = (pentry && length(pentry.interfaces)) ? pentry.interfaces[0] : null;
+		let total_clients = 0;
+		let noise = null;
+		let busy_pct = null;
+		let avg_signal = null;
+		let chain_signal = null;
+		let dfs_cac_active = false;
+		let dfs_cac_left = 0;
+		let hostapd_status = null;
+		let active_ssids = [];
+
+		if (pentry) {
+			for (let iface in pentry.interfaces) {
+				total_clients += iface.clients || 0;
+				if (iface.ssid && !(iface.ssid in active_ssids))
+					push(active_ssids, iface.ssid);
+				if (noise == null && iface.noise != null)
+					noise = iface.noise;
+				if (busy_pct == null && iface.busy_pct != null)
+					busy_pct = iface.busy_pct;
+				if (avg_signal == null && iface.avg_signal != null)
+					avg_signal = iface.avg_signal;
+				if (!chain_signal && iface.chain_signal)
+					chain_signal = iface.chain_signal;
+				if (iface.dfs_cac_active) {
+					dfs_cac_active = true;
+					dfs_cac_left = iface.dfs_cac_left || 0;
+				}
+				if (!hostapd_status && iface.hostapd_status)
+					hostapd_status = iface.hostapd_status;
+			}
+		}
+
+		let meta = classify_ax6000_radio(
+			(pentry ? pentry.path : null) || s.path,
+			band,
+			pentry ? pentry.avail_tx : null
+		);
+		let is_up = (primary_if != null && primary_if.freq > 0 && !dfs_cac_active && hostapd_status != 'DFS');
+
+		push(radios, {
+			uci_name: name,
+			role: meta.role,
+			chip: meta.chip,
+			driver: meta.driver,
+			antennas: meta.antennas,
+			order: meta.order,
+			band,
+			disabled: (s.disabled == '1'),
+			has_enabled_iface: (enabled_ifaces_by_dev[name] || 0) > 0,
+			ssids: length(active_ssids) ? active_ssids : (cfg_ssids_by_dev[name] || []),
+			channel_cfg: s.channel || 'auto',
+			htmode: s.htmode || '',
+			phy: pentry ? pentry.phy : (s.phy || null),
+			avail_tx: pentry ? pentry.avail_tx : null,
+			avail_rx: pentry ? pentry.avail_rx : null,
+			tx_ant: pentry ? pentry.tx_ant : null,
+			rx_ant: pentry ? pentry.rx_ant : null,
+			temp_mc: pentry ? pentry.temp_mc : null,
+			up: is_up,
+			dfs_cac_active,
+			dfs_cac_left,
+			hostapd_status,
+			channel: primary_if ? primary_if.channel : 0,
+			freq: primary_if ? primary_if.freq : 0,
+			width: primary_if ? primary_if.width : '',
+			txpower_dbm: primary_if ? primary_if.txpower_dbm : null,
+			noise,
+			busy_pct,
+			clients: total_clients,
+			avg_signal,
+			chain_signal
+		});
+	});
+
+	sort(radios, (a, b) => (a.order - b.order));
+	return radios;
+}
+
+function get_services(ubus) {
+	let svcs = {};
+	let all_svcs = {};
+
+	if (ubus) {
+		try {
+			all_svcs = ubus.call('service', 'list') || {};
+		} catch (e) {}
+	}
+
+	function is_running(name) {
+		let s = all_svcs[name];
+		let insts = s?.instances;
+		if (!insts || type(insts) != 'object')
+			return false;
+		for (let k in insts) {
+			if (insts[k]?.running)
+				return true;
+		}
+		return false;
+	}
+
+	for (let n in [ 'ttyd', 'usteer', 'collectd', 'irqbalance', 'ustpd', 'sqm' ]) {
+		let installed = access(`/etc/init.d/${n}`, 'x') ? true : false;
+		svcs[n] = {
+			installed,
+			running: installed ? is_running(n) : false
+		};
+	}
+
+	let ls_inst = (access('/etc/init.d/librespeed-go', 'x') || access('/etc/init.d/librespeed', 'x')) ? true : false;
+	svcs['librespeed-go'] = {
+		installed: ls_inst,
+		running: ls_inst ? (is_running('librespeed-go') || is_running('librespeed')) : false
+	};
+
+	let bat_loaded = access('/sys/module/batman_adv') ? true : false;
+	let bat_installed = bat_loaded || (access('/usr/sbin/batctl', 'x') ? true : false);
+	let bat_active = access('/sys/class/net/bat0') ? true : false;
+	svcs['batman_adv'] = {
+		installed: bat_installed,
+		loaded: bat_loaded,
+		running: bat_active
+	};
+
+	return svcs;
+}
+
+const VALID_BUTTON_ACTIONS = [
+	'led_night',
+	'wifi_5g',
+	'wifi_all',
+	'wifi_aiot',
+	'librespeed',
+	'wps',
+	'reboot',
+	'none'
+];
+
+function is_valid_button_action(act) {
+	return (type(act) == 'string' && index(VALID_BUTTON_ACTIONS, act) >= 0);
+}
+
+function get_buttons_config() {
+	let cfg = {
+		mesh_action: 'led_night',
+		quick_action: 'wifi_5g'
+	};
+
+	try {
+		let uci = cursor();
+		if (uci.load('ax6000')) {
+			let s = uci.get_all('ax6000', 'buttons');
+			if (s) {
+				if (is_valid_button_action(s.mesh_action))
+					cfg.mesh_action = s.mesh_action;
+				if (is_valid_button_action(s.quick_action))
+					cfg.quick_action = s.quick_action;
+			}
+		}
+	} catch (e) {}
+
+	return cfg;
+}
+
+const methods = {
+	get_status: {
+		call: function() {
+			let ubus = ubus_connect();
+			let leds = get_leds();
+			let thermals = get_thermals();
+			let res = {
+				board: read_trim('/tmp/sysinfo/model') || 'Xiaomi AX6000',
+				system: get_system_info(),
+				leds,
+				leds_night_mode: access('/var/run/ax6000-leds.state') ? true : false,
+				buttons: get_buttons_config(),
+				ports: get_ports(leds),
+				thermals,
+				radios: get_radios(thermals.wifi_sensors, ubus),
+				services: get_services(ubus)
+			};
+			if (ubus)
+				ubus.disconnect();
+			return res;
+		}
+	},
+
+	set_leds_mode: {
+		args: { mode: 'toggle' },
+		call: function(req) {
+			let mode = req.args?.mode || 'toggle';
+			if (mode != 'on' && mode != 'off' && mode != 'toggle')
+				return { error: 'invalid mode' };
+
+			if (access('/usr/bin/ax6000-led-ctl', 'x'))
+				system([ '/usr/bin/ax6000-led-ctl', mode ]);
+
+			return {
+				leds_night_mode: access('/var/run/ax6000-leds.state') ? true : false
+			};
+		}
+	},
+
+	trigger_button: {
+		args: { button: 'mesh', action: '' },
+		call: function(req) {
+			if (!access('/usr/bin/ax6000-button-ctl', 'x'))
+				return { ok: false, error: 'ax6000-button-ctl not installed' };
+
+			let btn = req.args?.button || '';
+			let act = req.args?.action || '';
+			let cmd = null;
+			let cfg = get_buttons_config();
+
+			if (length(act)) {
+				if (!is_valid_button_action(act))
+					return { ok: false, error: 'invalid action' };
+				cmd = `/usr/bin/ax6000-button-ctl run ${act} 2>&1`;
+			} else if (btn == 'mesh' || btn == 'quick') {
+				act = (btn == 'mesh') ? cfg.mesh_action : cfg.quick_action;
+				cmd = `/usr/bin/ax6000-button-ctl trigger ${btn} 2>&1`;
+			} else {
+				return { ok: false, error: 'invalid button' };
+			}
+
+			let out = '';
+			let fd = popen(cmd);
+			if (fd) {
+				out = trim(fd.read('all') || '');
+				fd.close();
+			}
+
+			return {
+				ok: true,
+				button: btn,
+				action: act,
+				message: out
+			};
+		}
+	},
+
+	set_buttons_config: {
+		args: {
+			mesh_action: 'led_night',
+			quick_action: 'wifi_5g'
+		},
+		call: function(req) {
+			let cur = get_buttons_config();
+			let mesh_act = req.args?.mesh_action ?? cur.mesh_action;
+			let quick_act = req.args?.quick_action ?? cur.quick_action;
+
+			if (!is_valid_button_action(mesh_act) || !is_valid_button_action(quick_act))
+				return { ok: false, error: 'invalid button action' };
+
+			if (!access('/etc/config/ax6000')) {
+				let f = open('/etc/config/ax6000', 'w');
+				if (f) {
+					f.write("config buttons 'buttons'\n");
+					f.close();
+				}
+			}
+
+			let uci = cursor();
+			uci.load('ax6000');
+			if (!uci.get('ax6000', 'buttons'))
+				uci.set('ax6000', 'buttons', 'buttons');
+			uci.set('ax6000', 'buttons', 'mesh_action', mesh_act);
+			uci.set('ax6000', 'buttons', 'quick_action', quick_act);
+			uci.commit('ax6000');
+
+			return {
+				ok: true,
+				buttons: get_buttons_config()
+			};
+		}
+	}
+};
+
+return { 'luci.ax6000': methods };

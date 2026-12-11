@@ -1,0 +1,3 @@
+config buttons 'buttons'
+	option mesh_action 'led_night'
+	option quick_action 'wifi_5g'
