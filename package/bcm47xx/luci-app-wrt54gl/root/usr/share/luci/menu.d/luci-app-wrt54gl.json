@@ -1,0 +1,13 @@
+{
+	"admin/status/wrt54gl": {
+		"title": "WRT54GL Info",
+		"order": 2,
+		"action": {
+			"type": "view",
+			"path": "wrt54gl/overview"
+		},
+		"depends": {
+			"acl": [ "luci-app-wrt54gl" ]
+		}
+	}
+}

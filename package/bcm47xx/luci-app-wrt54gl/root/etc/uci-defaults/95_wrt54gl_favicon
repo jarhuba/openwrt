@@ -1,0 +1,7 @@
+#!/bin/sh
+SRC="/www/luci-static/resources/wrt54gl/favicon.svg"
+[ -f "$SRC" ] || exit 0
+if [ -d /www/luci-static/bootstrap ]; then
+	cp -f "$SRC" /www/luci-static/bootstrap/favicon.svg 2>/dev/null || true
+fi
+exit 0

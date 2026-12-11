@@ -1,0 +1,42 @@
+#!/bin/sh
+
+# Enable ZRAM swap service
+[ -x /etc/init.d/zram-swap ] && /etc/init.d/zram-swap enable 2>/dev/null || true
+
+# System identity & low-RAM logging
+uci -q batch <<'EOF'
+set system.@system[0].hostname='Wrt54GL'
+set system.@system[0].zonename='Europe/Warsaw'
+set system.@system[0].timezone='CET-1CEST,M3.5.0,M10.5.0/3'
+set system.@system[0].log_size='16'
+commit system
+EOF
+
+# IPv4-only HTTP uHTTPd tuned for 16 MiB RAM
+if uci -q get uhttpd.main >/dev/null; then
+	uci -q batch <<'EOF'
+delete uhttpd.main.listen_http
+add_list uhttpd.main.listen_http='0.0.0.0:80'
+delete uhttpd.main.listen_https
+set uhttpd.main.redirect_https='0'
+set uhttpd.main.max_requests='2'
+set uhttpd.main.max_connections='16'
+commit uhttpd
+EOF
+fi
+
+# Bridge all 5 BCM5325E switch ports (0-4) into a single Dumb AP / switch LAN VLAN
+if uci -q get network.@switch[0] >/dev/null; then
+	while uci -q delete network.@switch_vlan[0]; do :; done
+	uci -q batch <<'EOF'
+add network switch_vlan
+set network.@switch_vlan[-1].device='switch0'
+set network.@switch_vlan[-1].vlan='1'
+set network.@switch_vlan[-1].ports='0 1 2 3 4 5t'
+delete network.wan
+delete network.wan6
+commit network
+EOF
+fi
+
+exit 0

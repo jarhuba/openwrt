@@ -1,0 +1,164 @@
+'use strict';
+
+import { lsdir, popen, readfile, statvfs, writefile } from 'fs';
+import * as nl80211 from 'nl80211';
+
+function rtrim(p) {
+	let s = readfile(p);
+	return s != null ? trim(s) : null;
+}
+
+function rint(p) {
+	let s = rtrim(p);
+	return (s != null && match(s, /^-?[0-9]+$/)) ? +s : null;
+}
+
+function get_mem() {
+	let mi = readfile('/proc/meminfo') || '';
+	let g = (k) => {
+		let m = match(mi, regexp(k + ':\\s+([0-9]+)'));
+		return m ? +m[1] : 0;
+	};
+	let total = g('MemTotal'), free = g('MemFree'), avail = g('MemAvailable'),
+	    buf = g('Buffers'), cached = g('Cached'),
+	    st = g('SwapTotal'), sf = g('SwapFree');
+	let zram = null;
+	let mm = rtrim('/sys/block/zram0/mm_stat');
+	if (mm) {
+		let p = split(mm, /\s+/);
+		zram = {
+			disksize: rint('/sys/block/zram0/disksize') || 0,
+			orig: +(p[0] || 0),
+			compr: +(p[1] || 0),
+			mem_used: +(p[2] || 0)
+		};
+	}
+	return { total, free, avail, buf, cached, swap_total: st, swap_used: st - sf, zram };
+}
+
+function get_overlay() {
+	let st = statvfs('/overlay');
+	if (!st || !st.blocks) return null;
+	let bs = st.frsize || st.bsize || 1024;
+	return {
+		total_kb: int((st.blocks * bs) / 1024),
+		free_kb: int((st.bavail * bs) / 1024)
+	};
+}
+
+function get_leds() {
+	let res = {};
+	let entries = lsdir('/sys/class/leds') || [];
+	sort(entries);
+	for (let name in entries) {
+		let d = `/sys/class/leds/${name}`;
+		let b = rint(`${d}/brightness`) || 0;
+		let t = rtrim(`${d}/trigger`) || '';
+		let m = match(t, /\[([^\]]+)\]/);
+		res[name] = { brightness: b, max: rint(`${d}/max_brightness`) || 255, trigger: m ? m[1] : 'none' };
+	}
+	return res;
+}
+
+function get_switch_ports() {
+	let ports = [];
+	let fd = popen('swconfig dev switch0 show 2>/dev/null');
+	if (!fd) return ports;
+	let out = fd.read('all') || '';
+	fd.close();
+	for (let line in split(out, '\n')) {
+		let m = match(line, /link:\s*port:([0-4])\s+link:(up|down)(?:\s+speed:([0-9]+)baseT\s+(full|half)-duplex)?/);
+		if (m) {
+			push(ports, {
+				port: +m[1],
+				up: (m[2] == 'up'),
+				speed: m[3] ? +m[3] : 0,
+				duplex: m[4] || ''
+			});
+		}
+	}
+	return ports;
+}
+
+function get_wifi() {
+	let res = [];
+	try {
+		let ifs = nl80211.request(nl80211.const.NL80211_CMD_GET_INTERFACE, nl80211.const.NLM_F_DUMP) || [];
+		for (let w in ifs) {
+			if (!w || !w.ifname) continue;
+			let stas = [];
+			try {
+				stas = nl80211.request(nl80211.const.NL80211_CMD_GET_STATION, nl80211.const.NLM_F_DUMP, { dev: w.ifname }) || [];
+			} catch (e) {}
+			let freq = w.wiphy_freq || 0;
+			let ch = (freq >= 2412 && freq <= 2472) ? ((freq - 2407) / 5) : (freq == 2484 ? 14 : 0);
+			push(res, {
+				ifname: w.ifname,
+				ssid: w.ssid || '',
+				freq,
+				channel: ch,
+				txpower: w.wiphy_tx_power_level != null ? (w.wiphy_tx_power_level / 100) : null,
+				clients: length(stas)
+			});
+		}
+	} catch (e) {}
+	return res;
+}
+
+const SAFE_LED = /^[a-zA-Z0-9._:-]+$/;
+
+const methods = {
+	get_status: {
+		call: function() {
+			let up = rtrim('/proc/uptime');
+			let la = rtrim('/proc/loadavg');
+			return {
+				model: rtrim('/tmp/sysinfo/model') || 'Linksys WRT54GL',
+				kernel: rtrim('/proc/sys/kernel/osrelease') || '',
+				uptime: up ? +(split(up, /\s+/)[0] || 0) : 0,
+				load: la ? slice(split(la, /\s+/), 0, 3) : [],
+				mem: get_mem(),
+				overlay: get_overlay(),
+				leds: get_leds(),
+				ports: get_switch_ports(),
+				wifi: get_wifi()
+			};
+		}
+	},
+	set_led: {
+		args: { name: '', state: '' },
+		call: function(req) {
+			let name = req.args?.name || '';
+			let state = req.args?.state || '';
+			if (name == 'all_off') {
+				for (let l in (lsdir('/sys/class/leds') || [])) {
+					if (match(l, SAFE_LED)) {
+						writefile(`/sys/class/leds/${l}/trigger`, 'none');
+						writefile(`/sys/class/leds/${l}/brightness`, '0');
+					}
+				}
+				return { ok: true };
+			}
+			if (name == 'all_default') {
+				for (let l in (lsdir('/sys/class/leds') || [])) {
+					if (match(l, SAFE_LED)) {
+						writefile(`/sys/class/leds/${l}/trigger`, 'none');
+						writefile(`/sys/class/leds/${l}/brightness`, match(l, /:power$/) ? '1' : '0');
+					}
+				}
+				return { ok: true };
+			}
+			if (!match(name, SAFE_LED))
+				return { ok: false, error: 'invalid led' };
+			let d = `/sys/class/leds/${name}`;
+			if (state == 'on' || state == 'off') {
+				writefile(`${d}/trigger`, 'none');
+				writefile(`${d}/brightness`, state == 'on' ? '1' : '0');
+				return { ok: true };
+			}
+			return { ok: false, error: 'invalid state' };
+		}
+	}
+};
+
+return { 'luci.wrt54gl': methods };
