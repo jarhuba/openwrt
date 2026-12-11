@@ -1,0 +1,13 @@
+{
+	"admin/system/ax6000": {
+		"title": "AX6000 Info",
+		"order": 75,
+		"action": {
+			"type": "view",
+			"path": "ax6000/overview"
+		},
+		"depends": {
+			"acl": [ "luci-app-ax6000" ]
+		}
+	}
+}

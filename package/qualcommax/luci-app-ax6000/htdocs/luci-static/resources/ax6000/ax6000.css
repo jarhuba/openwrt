@@ -1,0 +1,471 @@
+/* Xiaomi Mi AIoT Router AX6000 (RA72) Info — LuCI UI Styles */
+
+.ax6000-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+
+.ax6000-hero-card {
+	background: radial-gradient(circle at 50% 45%, #162238 0%, #0b1220 55%, #060a12 100%);
+	border: 1px solid rgba(148, 163, 184, 0.24);
+	border-radius: 14px;
+	padding: 1.1rem 1.35rem;
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+	color: #e2e8f0;
+}
+
+.ax6000-hero-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	margin-bottom: 0.75rem;
+}
+
+.ax6000-hero-title {
+	font-size: 1.05rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	color: #f8fafc;
+}
+
+.ax6000-hero-subtitle {
+	font-size: 0.82rem;
+	color: #94a3b8;
+}
+
+.ax6000-hero-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	flex-wrap: wrap;
+}
+
+.ax6000-led-btn {
+	padding: 0.25rem 0.72rem;
+	border-radius: 999px;
+	border: 1px solid rgba(148, 163, 184, 0.4);
+	background: rgba(30, 41, 59, 0.85);
+	color: #e2e8f0;
+	font-size: 0.76rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.ax6000-led-btn:hover {
+	border-color: #38bdf8;
+	color: #ffffff;
+}
+
+.ax6000-led-btn-night {
+	background: rgba(245, 158, 11, 0.22);
+	border-color: rgba(251, 191, 36, 0.55);
+	color: #fde68a;
+}
+
+.ax6000-live-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.25rem 0.65rem;
+	border-radius: 999px;
+	font-size: 0.75rem;
+	font-weight: 600;
+	background: rgba(16, 185, 129, 0.16);
+	color: #34d399;
+	border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.ax6000-live-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #34d399;
+	animation: ax6000-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes ax6000-pulse {
+	0%, 100% { opacity: 1; transform: scale(1); }
+	50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+@keyframes ax6000-rf-pulse {
+	0%, 100% { opacity: 0.76; }
+	50% { opacity: 0.18; }
+}
+
+@keyframes ax6000-port-blink {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.35; }
+}
+
+.ax6000-rf-wave {
+	animation: ax6000-rf-pulse 2.2s ease-in-out infinite;
+}
+
+.ax6000-rf-wave-outer {
+	animation-delay: 0.55s;
+}
+
+.ax6000-port-led-act {
+	animation: ax6000-port-blink 1.4s ease-in-out infinite;
+}
+
+.ax6000-svg-hover {
+	transition: filter 0.16s ease, opacity 0.16s ease;
+}
+
+.ax6000-svg-hover:hover {
+	filter: brightness(1.16);
+}
+
+.ax6000-svg-btn {
+	transition: filter 0.16s ease, opacity 0.16s ease;
+}
+
+.ax6000-svg-btn:hover {
+	filter: brightness(1.22) drop-shadow(0 0 6px rgba(56, 189, 248, 0.35));
+}
+
+.ax6000-svg-btn:active {
+	opacity: 0.78;
+}
+
+.ax6000-svg-box {
+	width: 100%;
+	overflow-x: auto;
+}
+
+.ax6000-svg-box svg {
+	display: block;
+	width: 100%;
+	max-width: 960px;
+	height: auto;
+	margin: 0 auto;
+	user-select: none;
+}
+
+.ax6000-clickable {
+	cursor: pointer;
+}
+
+.ax6000-legend {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.85rem;
+	margin-top: 0.65rem;
+	font-size: 0.78rem;
+	color: #94a3b8;
+}
+
+.ax6000-legend-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.ax6000-dot {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+
+.ax6000-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 0.85rem;
+}
+
+.ax6000-metric-card {
+	border: 1px solid rgba(128, 128, 128, 0.24);
+	background: rgba(128, 128, 128, 0.05);
+	border-radius: 10px;
+	padding: 0.85rem 1rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.ax6000-metric-label {
+	font-size: 0.78rem;
+	opacity: 0.75;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.ax6000-metric-value {
+	font-size: 1.32rem;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.ax6000-metric-sub {
+	font-size: 0.8rem;
+	opacity: 0.8;
+}
+
+.ax6000-badge {
+	display: inline-block;
+	padding: 0.15rem 0.5rem;
+	border-radius: 999px;
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1.3;
+	vertical-align: middle;
+}
+
+.ax6000-badge-ok {
+	background: rgba(16, 185, 129, 0.18);
+	color: #10b981;
+	border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.ax6000-badge-info {
+	background: rgba(14, 165, 233, 0.18);
+	color: #38bdf8;
+	border: 1px solid rgba(56, 189, 248, 0.38);
+}
+
+.ax6000-badge-aiot {
+	background: rgba(167, 139, 250, 0.18);
+	color: #a78bfa;
+	border: 1px solid rgba(167, 139, 250, 0.38);
+}
+
+.ax6000-badge-warn {
+	background: rgba(245, 158, 11, 0.18);
+	color: #f59e0b;
+	border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.ax6000-badge-err {
+	background: rgba(239, 68, 68, 0.18);
+	color: #ef4444;
+	border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.ax6000-badge-muted {
+	background: rgba(148, 163, 184, 0.18);
+	color: #94a3b8;
+	border: 1px solid rgba(148, 163, 184, 0.32);
+}
+
+.ax6000-btn-config {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.ax6000-btn-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+	gap: 0.75rem;
+}
+
+.ax6000-btn-card {
+	border: 1px solid rgba(128, 128, 128, 0.24);
+	background: rgba(128, 128, 128, 0.05);
+	border-radius: 10px;
+	padding: 0.75rem 0.95rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.55rem;
+}
+
+.ax6000-btn-card-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.ax6000-btn-row select {
+	width: 100%;
+	max-width: 100%;
+}
+
+.ax6000-btn-hint {
+	font-size: 0.78rem;
+	opacity: 0.75;
+}
+
+.ax6000-btn-actions-bar {
+	display: flex;
+	align-items: center;
+	gap: 0.85rem;
+	flex-wrap: wrap;
+}
+
+.ax6000-btn-save-note {
+	font-size: 0.84rem;
+	opacity: 0.82;
+}
+
+.ax6000-radio-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 0.85rem;
+}
+
+.ax6000-radio-card {
+	border: 1px solid rgba(128, 128, 128, 0.25);
+	background: rgba(128, 128, 128, 0.05);
+	border-radius: 10px;
+	padding: 0.9rem 1rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.55rem;
+}
+
+.ax6000-radio-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.ax6000-radio-title {
+	font-size: 0.96rem;
+	font-weight: 700;
+}
+
+.ax6000-ant-pills {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+}
+
+.ax6000-ant-pill {
+	font-size: 0.72rem;
+	font-weight: 700;
+	padding: 0.14rem 0.5rem;
+	border-radius: 6px;
+	border: 1px solid rgba(148, 163, 184, 0.3);
+	background: rgba(148, 163, 184, 0.12);
+	color: #94a3b8;
+}
+
+.ax6000-ant-pill-5g {
+	border-color: rgba(56, 189, 248, 0.45);
+	background: rgba(14, 165, 233, 0.16);
+	color: #38bdf8;
+}
+
+.ax6000-ant-pill-2g {
+	border-color: rgba(16, 185, 129, 0.45);
+	background: rgba(16, 185, 129, 0.16);
+	color: #10b981;
+}
+
+.ax6000-ant-pill-aiot {
+	border-color: rgba(167, 139, 250, 0.45);
+	background: rgba(167, 139, 250, 0.16);
+	color: #a78bfa;
+}
+
+.ax6000-diag-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	font-size: 0.83rem;
+}
+
+.ax6000-diag-row {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5rem;
+	border-bottom: 1px dashed rgba(128, 128, 128, 0.18);
+	padding: 0.18rem 0;
+}
+
+.ax6000-diag-k {
+	opacity: 0.75;
+}
+
+.ax6000-diag-v {
+	font-weight: 600;
+	text-align: right;
+}
+
+.ax6000-bar {
+	width: 110px;
+	height: 8px;
+	border-radius: 999px;
+	background: rgba(148, 163, 184, 0.25);
+	overflow: hidden;
+	display: inline-block;
+	vertical-align: middle;
+	margin-right: 0.45rem;
+}
+
+.ax6000-bar-fill {
+	height: 100%;
+	border-radius: 999px;
+	background: #10b981;
+}
+
+.ax6000-bar-info {
+	background: #38bdf8;
+}
+
+.ax6000-bar-warn {
+	background: #f59e0b;
+}
+
+.ax6000-bar-err {
+	background: #ef4444;
+}
+
+.ax6000-led-cell {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+}
+
+.ax6000-services-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 0.7rem;
+}
+
+.ax6000-svc-card {
+	border: 1px solid rgba(128, 128, 128, 0.24);
+	background: rgba(128, 128, 128, 0.05);
+	border-radius: 10px;
+	padding: 0.7rem 0.9rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+}
+
+.ax6000-svc-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.ax6000-svc-link {
+	font-size: 0.82rem;
+	font-weight: 600;
+	color: #38bdf8;
+	text-decoration: none;
+}
+
+.ax6000-svc-link:hover {
+	text-decoration: underline;
+}
+
+.ax6000-two-col {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+	gap: 1rem;
+}

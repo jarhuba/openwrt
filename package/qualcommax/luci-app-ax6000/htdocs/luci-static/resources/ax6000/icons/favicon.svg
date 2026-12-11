@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#13223b"/>
+      <stop offset="100%" stop-color="#070d19"/>
+    </linearGradient>
+    <linearGradient id="hull" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="50%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0b1120"/>
+    </linearGradient>
+    <linearGradient id="deck" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#2a374c"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a17f32" stop-opacity="0.5"/>
+      <stop offset="50%" stop-color="#f5d07a" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#a17f32" stop-opacity="0.5"/>
+    </linearGradient>
+    <radialGradient id="tip-cyan" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="tip-green" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#d1fae5"/>
+      <stop offset="55%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="led-blue" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#bfdbfe"/>
+      <stop offset="60%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded dark studio badge (high contrast on light & dark browser tabs) -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#38bdf8" stroke-opacity="0.58" stroke-width="2.2"/>
+
+  <!-- 7 Iconic Xiaomi AX6000 External Flat Blade Antennas -->
+  <!-- 1: Outer Left Wing (5 GHz) -->
+  <polygon points="11.5,39.5 14.5,38 9.2,17.5 6.4,19.2" fill="#475569" stroke="#94a3b8" stroke-width="0.7" stroke-linejoin="round"/>
+  <circle cx="8" cy="18.6" r="3.4" fill="url(#tip-cyan)"/>
+  <circle cx="8" cy="18.6" r="1.4" fill="#e0f2fe"/>
+
+  <!-- 2: Rear Left Outer (2.4 GHz) -->
+  <polygon points="16.2,35.5 19.2,35.5 16.5,14.5 13.7,15.2" fill="#475569" stroke="#94a3b8" stroke-width="0.7" stroke-linejoin="round"/>
+  <circle cx="15.2" cy="15.2" r="3.2" fill="url(#tip-green)"/>
+  <circle cx="15.2" cy="15.2" r="1.35" fill="#d1fae5"/>
+
+  <!-- 3: Rear Left Inner (5 GHz) -->
+  <polygon points="22.8,35.5 25.8,35.5 24.4,12.5 21.6,12.8" fill="#475569" stroke="#94a3b8" stroke-width="0.7" stroke-linejoin="round"/>
+  <circle cx="23.1" cy="13" r="3.3" fill="url(#tip-cyan)"/>
+  <circle cx="23.1" cy="13" r="1.4" fill="#e0f2fe"/>
+
+  <!-- 4: Center AIoT Blade (taller, gold trim + glowing green AIoT LED tip) -->
+  <polygon points="29.8,35.5 34.2,35.5 33.6,9.5 30.4,9.5" fill="#334155" stroke="#e5c158" stroke-width="0.95" stroke-linejoin="round"/>
+  <line x1="32" y1="14" x2="32" y2="33" stroke="#34d399" stroke-opacity="0.65" stroke-width="1"/>
+  <circle cx="32" cy="11.8" r="4.6" fill="url(#tip-green)"/>
+  <circle cx="32" cy="11.8" r="2.0" fill="#a7f3d0"/>
+
+  <!-- 5: Rear Right Inner (5 GHz) -->
+  <polygon points="38.2,35.5 41.2,35.5 42.4,12.8 39.6,12.5" fill="#475569" stroke="#94a3b8" stroke-width="0.7" stroke-linejoin="round"/>
+  <circle cx="40.9" cy="13" r="3.3" fill="url(#tip-cyan)"/>
+  <circle cx="40.9" cy="13" r="1.4" fill="#e0f2fe"/>
+
+  <!-- 6: Rear Right Outer (2.4 GHz) -->
+  <polygon points="44.8,35.5 47.8,35.5 50.3,15.2 47.5,14.5" fill="#475569" stroke="#94a3b8" stroke-width="0.7" stroke-linejoin="round"/>
+  <circle cx="48.8" cy="15.2" r="3.2" fill="url(#tip-green)"/>
+  <circle cx="48.8" cy="15.2" r="1.35" fill="#d1fae5"/>
+
+  <!-- 7: Outer Right Wing (5 GHz) -->
+  <polygon points="49.5,38 52.5,39.5 57.6,19.2 54.8,17.5" fill="#475569" stroke="#94a3b8" stroke-width="0.7" stroke-linejoin="round"/>
+  <circle cx="56" cy="18.6" r="3.4" fill="url(#tip-cyan)"/>
+  <circle cx="56" cy="18.6" r="1.4" fill="#e0f2fe"/>
+
+  <!-- Xiaomi AX6000 Sculpted Wide Trapezoidal Bar Chassis -->
+  <polygon points="13,34.5 51,34.5 57.5,51.5 6.5,51.5" fill="url(#hull)" stroke="#64748b" stroke-width="1.15" stroke-linejoin="round"/>
+  <!-- Upper faceted top deck -->
+  <polygon points="17.5,35.5 46.5,35.5 50.5,44.5 13.5,44.5" fill="url(#deck)" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="0.7"/>
+  <!-- Diagonal ridge highlights -->
+  <line x1="13" y1="34.5" x2="17.5" y2="35.5" stroke="#cbd5e1" stroke-opacity="0.4" stroke-width="0.8"/>
+  <line x1="51" y1="34.5" x2="46.5" y2="35.5" stroke="#cbd5e1" stroke-opacity="0.4" stroke-width="0.8"/>
+  <line x1="6.5" y1="51.5" x2="13.5" y2="44.5" stroke="#cbd5e1" stroke-opacity="0.28" stroke-width="0.8"/>
+  <line x1="57.5" y1="51.5" x2="50.5" y2="44.5" stroke="#cbd5e1" stroke-opacity="0.28" stroke-width="0.8"/>
+
+  <!-- Subtle central AX6000 heatsink accent lines -->
+  <line x1="23" y1="38.2" x2="41" y2="38.2" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.1" stroke-linecap="round"/>
+  <line x1="25" y1="41.2" x2="39" y2="41.2" stroke="#38bdf8" stroke-opacity="0.3" stroke-width="1" stroke-linecap="round"/>
+
+  <!-- Front Piano-Black LED Strip -->
+  <rect x="17" y="45.8" width="30" height="4.2" rx="2.1" fill="#04070e" stroke="#475569" stroke-width="0.7"/>
+  <!-- SYSTEM Blue LED -->
+  <circle cx="24" cy="47.9" r="3.6" fill="url(#led-blue)"/>
+  <circle cx="24" cy="47.9" r="1.5" fill="#93c5fd"/>
+  <!-- INTERNET Cyan/Blue LED -->
+  <circle cx="32" cy="47.9" r="3.2" fill="url(#tip-cyan)"/>
+  <circle cx="32" cy="47.9" r="1.45" fill="#7dd3fc"/>
+  <!-- AIoT / LAN Green LED -->
+  <circle cx="40" cy="47.9" r="3.2" fill="url(#tip-green)"/>
+  <circle cx="40" cy="47.9" r="1.45" fill="#6ee7b7"/>
+
+  <!-- Signature Xiaomi AX6000 Champagne Gold Front Lip Stripe -->
+  <rect x="9.5" y="51" width="45" height="1.5" rx="0.75" fill="url(#gold)"/>
+</svg>

@@ -1,0 +1,19 @@
+{
+	"luci-app-ax6000": {
+		"description": "Grant access to Xiaomi AX6000 hardware status, LED night mode, interactive SVG & physical button actions, and reboot dialog",
+		"read": {
+			"ubus": {
+				"luci.ax6000": [ "get_status" ],
+				"service": [ "list" ]
+			},
+			"uci": [ "ax6000", "wireless" ]
+		},
+		"write": {
+			"ubus": {
+				"luci.ax6000": [ "set_leds_mode", "trigger_button", "set_buttons_config" ],
+				"system": [ "reboot" ]
+			},
+			"uci": [ "ax6000", "wireless" ]
+		}
+	}
+}
