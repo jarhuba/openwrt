@@ -537,8 +537,8 @@ function get_services_status(ubus) {
 
 	let defs = [
 		{ id: 'bpir4-fan-control', label: 'Fan Control (PWM)', init: '/etc/init.d/bpir4-fan-control', url: 'admin/system/bpir4/fan' },
-		{ id: 'adguardhome', label: 'AdGuard Home', init: '/etc/init.d/adguardhome', ext_port: 3000 },
-		{ id: 'dockerd', label: 'Docker Engine', init: '/etc/init.d/dockerd', url: 'admin/docker/overview' },
+		{ id: 'adguardhome', label: 'AdGuard Home', init: '/etc/init.d/adguardhome', url: 'admin/services/adguardhome', ext_port: 3000 },
+		{ id: 'dockerd', label: 'Docker Engine', init: '/etc/init.d/dockerd', url: 'admin/services/dockerman/overview' },
 		{ id: 'sqm', label: 'SQM QoS (CAKE)', init: '/etc/init.d/sqm', url: 'admin/network/sqm' },
 		{ id: 'tailscale', label: 'Tailscale VPN', init: '/etc/init.d/tailscale', url: null },
 		{ id: 'usteer', label: 'usteer Roaming', init: '/etc/init.d/usteer', url: 'admin/status/usteer' },
@@ -548,7 +548,7 @@ function get_services_status(ubus) {
 		{ id: 'collectd', label: 'Statistics (collectd)', init: '/etc/init.d/collectd', url: 'admin/statistics/graph' },
 		{ id: 'irqbalance', label: 'IRQ Balance', init: '/etc/init.d/irqbalance', url: 'admin/services/irqbalance' },
 		{ id: 'banip', label: 'banIP Firewall', init: '/etc/init.d/banip', url: 'admin/services/banip' },
-		{ id: 'ser2net', label: 'RS485/Serial Proxy', init: '/etc/init.d/ser2net', url: null }
+		{ id: 'ser2net', label: 'RS485/Serial Proxy', init: '/etc/init.d/ser2net', url: 'admin/services/ser2net' }
 	];
 
 	let res = [];
