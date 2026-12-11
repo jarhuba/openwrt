@@ -1,0 +1,59 @@
+CONFIG_TARGET_qualcommax=y
+CONFIG_TARGET_qualcommax_ipq50xx=y
+CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_xiaomi_ax6000=y
+CONFIG_LUCI_LANG_pl=y
+CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-ssl=y
+CONFIG_PACKAGE_luci-theme-argon=y
+CONFIG_PACKAGE_luci-app-ax6000=y
+CONFIG_PACKAGE_luci-mod-dashboard=y
+CONFIG_PACKAGE_luci-app-usteer=y
+CONFIG_PACKAGE_usteer=y
+CONFIG_PACKAGE_luci-app-statistics=y
+CONFIG_PACKAGE_collectd-mod-cpu=y
+CONFIG_PACKAGE_collectd-mod-interface=y
+CONFIG_PACKAGE_collectd-mod-iwinfo=y
+CONFIG_PACKAGE_collectd-mod-load=y
+CONFIG_PACKAGE_collectd-mod-memory=y
+CONFIG_PACKAGE_collectd-mod-network=y
+CONFIG_PACKAGE_collectd-mod-ping=y
+CONFIG_PACKAGE_collectd-mod-rrdtool=y
+CONFIG_PACKAGE_collectd-mod-sensors=y
+CONFIG_PACKAGE_collectd-mod-thermal=y
+CONFIG_PACKAGE_collectd-mod-uptime=y
+CONFIG_PACKAGE_lm-sensors=y
+CONFIG_PACKAGE_luci-app-sqm=y
+CONFIG_PACKAGE_sqm-scripts=y
+CONFIG_PACKAGE_luci-app-ttyd=y
+CONFIG_PACKAGE_luci-app-wol=y
+CONFIG_PACKAGE_luci-app-irqbalance=y
+CONFIG_PACKAGE_luci-app-attendedsysupgrade=y
+CONFIG_PACKAGE_luci-app-librespeed=y
+CONFIG_PACKAGE_librespeed-go=y
+CONFIG_PACKAGE_librespeed-cli-rust=y
+CONFIG_PACKAGE_speedtestcpp=y
+CONFIG_PACKAGE_speedtest-netperf=y
+CONFIG_PACKAGE_curl=y
+CONFIG_PACKAGE_irqbalance=y
+CONFIG_PACKAGE_ustp=y
+CONFIG_PACKAGE_htop=y
+CONFIG_PACKAGE_btop=y
+CONFIG_PACKAGE_mc=y
+CONFIG_PACKAGE_socat=y
+CONFIG_PACKAGE_ethtool-full=y
+CONFIG_PACKAGE_iperf3=y
+CONFIG_PACKAGE_tcpdump=y
+CONFIG_PACKAGE_nano=y
+CONFIG_PACKAGE_openssh-sftp-server=y
+# Batman-adv + full wpad-openssl (with 802.11s mesh, inactive until bat0 is created)
+CONFIG_PACKAGE_kmod-batman-adv=y
+CONFIG_PACKAGE_batctl-full=y
+CONFIG_PACKAGE_luci-proto-batman-adv=y
+# CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+CONFIG_PACKAGE_wpad-openssl=y
+# Swap ath10k-ct -> mainline ath10k for QCA9887 (phy0)
+# CONFIG_PACKAGE_kmod-ath10k-ct-smallbuffers is not set
+# CONFIG_PACKAGE_ath10k-firmware-qca9887-ct is not set
+CONFIG_PACKAGE_kmod-ath10k-smallbuffers=y
+CONFIG_PACKAGE_ath10k-firmware-qca9887=y
+CONFIG_ATH10K_THERMAL=y
