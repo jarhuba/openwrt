@@ -31,6 +31,7 @@ PKG_CONFIG_DEPENDS:= \
 	CONFIG_WPA_ENABLE_WEP
 
 PKG_BUILD_FLAGS:=gc-sections lto
+PKG_BUILD_DEPENDS+=TARGET_bcm47xx_legacy:mbedtls
 
 EAPOL_TEST_PROVIDERS:=eapol-test eapol-test-openssl eapol-test-wolfssl
 
@@ -92,7 +93,7 @@ CORE_DEPENDS = +ucode +libucode \
 OPENSSL_DEPENDS = +PACKAGE_$(1):libopenssl +PACKAGE_$(1):libopenssl-legacy
 
 DRIVER_MAKEOPTS= \
-	CONFIG_ACS=y CONFIG_DRIVER_NL80211=y \
+	$(if $(CONFIG_TARGET_bcm47xx_legacy),,CONFIG_ACS=y) CONFIG_DRIVER_NL80211=y \
 	CONFIG_IEEE80211AC=$(HOSTAPD_IEEE80211AC) \
 	CONFIG_IEEE80211AX=$(HOSTAPD_IEEE80211AX) \
 	CONFIG_IEEE80211BE=$(HOSTAPD_IEEE80211BE) \
@@ -131,10 +132,18 @@ endif
 
 ifeq ($(SSL_VARIANT),mbedtls)
   DRIVER_MAKEOPTS += CONFIG_TLS=mbedtls CONFIG_SAE=y
-  TARGET_LDFLAGS += -lmbedcrypto -lmbedx509 -lmbedtls
+  ifeq ($(and $(CONFIG_TARGET_bcm47xx_legacy),$(filter basic-mbedtls,$(BUILD_VARIANT))),)
+    TARGET_LDFLAGS += -lmbedcrypto -lmbedx509 -lmbedtls
+  else
+    TARGET_LDFLAGS += $(STAGING_DIR)/usr/lib/libmbedcrypto.a
+  endif
 
   ifeq ($(LOCAL_VARIANT),basic)
-    DRIVER_MAKEOPTS += CONFIG_OWE=y
+    ifeq ($(CONFIG_TARGET_bcm47xx_legacy),)
+      DRIVER_MAKEOPTS += CONFIG_OWE=y
+    else
+      DRIVER_MAKEOPTS += CONFIG_WNM_AP=y
+    endif
   endif
   ifeq ($(LOCAL_VARIANT),mesh)
     DRIVER_MAKEOPTS += CONFIG_AP=y CONFIG_MESH=y CONFIG_WPS_NFC=1
@@ -241,7 +250,7 @@ define Package/hostapd-basic-mbedtls
 $(call Package/hostapd/Default,$(1))
   TITLE+= (WPA-PSK, 11r and 11w)
   VARIANT:=basic-mbedtls
-  DEPENDS+=+PACKAGE_hostapd-basic-mbedtls:libmbedtls
+  DEPENDS+=+!TARGET_bcm47xx_legacy:libmbedtls
 endef
 
 define Package/hostapd-basic-mbedtls/description
@@ -581,6 +590,16 @@ define Build/Configure
 	$(Build/Configure/rebuild)
 	$(if $(wildcard ./files/hostapd-$(CONFIG_VARIANT).config), \
 		$(CP) ./files/hostapd-$(CONFIG_VARIANT).config $(PKG_BUILD_DIR)/hostapd/.config \
+	)
+	$(if $(and $(CONFIG_TARGET_bcm47xx_legacy),$(filter basic-mbedtls,$(BUILD_VARIANT))), \
+		sed -i \
+			-e 's/^CONFIG_DRIVER_WIRED=y/#CONFIG_DRIVER_WIRED=y/' \
+			-e 's/^CONFIG_RSN_PREAUTH=y/#CONFIG_RSN_PREAUTH=y/' \
+			-e 's/^CONFIG_OCV=y/#CONFIG_OCV=y/' \
+			-e 's/^CONFIG_IEEE80211N=y/#CONFIG_IEEE80211N=y/' \
+			-e 's/^CONFIG_IEEE80211AC=y/#CONFIG_IEEE80211AC=y/' \
+			-e 's/^CONFIG_AIRTIME_POLICY=y/#CONFIG_AIRTIME_POLICY=y/' \
+			$(PKG_BUILD_DIR)/hostapd/.config \
 	)
 	$(if $(wildcard ./files/wpa_supplicant-$(CONFIG_VARIANT).config), \
 		$(CP) ./files/wpa_supplicant-$(CONFIG_VARIANT).config $(PKG_BUILD_DIR)/wpa_supplicant/.config

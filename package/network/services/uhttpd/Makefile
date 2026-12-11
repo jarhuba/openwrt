@@ -19,7 +19,11 @@ PKG_MAINTAINER:=Felix Fietkau <nbd@nbd.name>
 PKG_LICENSE:=ISC
 
 PKG_ASLR_PIE_REGULAR:=1
-PKG_BUILD_DEPENDS = ustream-ssl
+ifneq ($(or $(CONFIG_PACKAGE_libustream-mbedtls),$(CONFIG_PACKAGE_libustream-openssl),$(CONFIG_PACKAGE_libustream-wolfssl)),)
+  PKG_BUILD_DEPENDS = ustream-ssl
+else
+  CMAKE_OPTIONS += -DTLS_SUPPORT=OFF
+endif
 
 include $(INCLUDE_DIR)/package.mk
 include $(INCLUDE_DIR)/cmake.mk
