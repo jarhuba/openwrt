@@ -20,7 +20,7 @@ Signed-off-by: Andy Boxer <andyboxer@gmail.com>
  	select SSB_DRIVER_MIPS
 --- /dev/null
 +++ b/arch/mips/bcm47xx/dma.c
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,34 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +
 +#include <linux/bug.h>
@@ -39,7 +39,14 @@ Signed-off-by: Andy Boxer <andyboxer@gmail.com>
 +	if (boot_cpu_type() != CPU_BMIPS3300)
 +		return;
 +
-+	if (WARN_ON_ONCE(!cbr))
++	/*
++	 * Early BMIPS3300 SoCs such as BCM5352E (WRT54GL, PRId 0x00029008)
++	 * do not implement CP0 $22 sel 6 (c0_brcm_cbr), so it reads 0 and
++	 * BMIPS_GET_CBR() evaluates to CKSEG1 (0xa0000000 = physical RAM 0x0,
++	 * the MIPS TLB refill exception vector!). Only flush RAC when CBR
++	 * points to a real high-MMIO CBR block (>= 0xff000000).
++	 */
++	if ((unsigned long)cbr < 0xff000000UL)
 +		return;
 +
 +	cfg = __raw_readl(cbr + BMIPS_RAC_CONFIG);

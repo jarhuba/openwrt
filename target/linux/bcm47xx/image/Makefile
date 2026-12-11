@@ -28,6 +28,7 @@ endif
 	$(MAKE) -C lzma-loader \
 		BUILD_DIR="$(KDIR)" \
 		TARGET="$(KDIR)" \
+		$(if $(filter legacy,$(SUBTARGET)),BZ_TEXT_START=0x80700000 BZ_STACK_START=0x80800000) \
 		clean install
 	echo -ne "\\x00" >> $(KDIR)/loader.gz
 	rm -f $(KDIR)/fs_mark $(KDIR)/fs_mark_64k
