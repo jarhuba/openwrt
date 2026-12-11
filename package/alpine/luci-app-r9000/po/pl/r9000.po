@@ -561,3 +561,162 @@ msgstr "Terminal w przeglądarce (ttyd)"
 
 msgid "Wi-Fi Roaming (usteer)"
 msgstr "Roaming Wi-Fi (usteer)"
+
+msgid "ADS-B Aircraft Radar (dump1090 Start/Stop)"
+msgstr "Radar samolotów ADS-B (dump1090 Start/Stop)"
+
+msgid "ADS-B Radar"
+msgstr "Radar ADS-B"
+
+msgid "ADS-B radar (dump1090) started."
+msgstr "Radar ADS-B (dump1090) uruchomiony."
+
+msgid "ADS-B radar (dump1090) stopped."
+msgstr "Radar ADS-B (dump1090) zatrzymany."
+
+msgid "Action executed."
+msgstr "Akcja wykonana."
+
+msgid "All Wi-Fi"
+msgstr "Całe Wi-Fi"
+
+msgid "All Wi-Fi Radios On/Off (5 GHz + 2.4 GHz)"
+msgstr "Wszystkie radia Wi-Fi Wł./Wył. (5 GHz + 2.4 GHz)"
+
+msgid "All Wi-Fi radios disabled."
+msgstr "Wszystkie radia Wi-Fi wyłączone."
+
+msgid "All Wi-Fi radios enabled."
+msgstr "Wszystkie radia Wi-Fi włączone."
+
+msgid "Are you sure you want to reboot Netgear Nighthawk X10 R9000 now? Active network and NAS connections will briefly disconnect."
+msgstr "Czy na pewno chcesz teraz zrestartować router Netgear Nighthawk X10 R9000? Aktywne połączenia sieciowe i NAS zostaną na chwilę przerwane."
+
+msgid "Button action failed: "
+msgstr "Błąd wykonania akcji przycisku: "
+
+msgid "Cancel"
+msgstr "Anuluj"
+
+msgid "Click the fan for Fan Tuning, antennas/Wi-Fi for Wi-Fi Repair, or front/rear buttons to trigger actions directly."
+msgstr "Kliknij wentylator (Regulacja), anteny/Wi-Fi (Diagnostyka Wi-Fi) albo przyciski na obudowie, aby wywołać akcję."
+
+msgid "Click to run now"
+msgstr "Kliknij, aby uruchomić"
+
+msgid "Disabled (no action)"
+msgstr "Wyłączony (brak akcji)"
+
+msgid "Duration (s)"
+msgstr "Czas (s)"
+
+msgid "Fan Turbo"
+msgstr "Turbo went."
+
+msgid "Fan Turbo Boost (start / cancel high RPM)"
+msgstr "Turbo chłodzenie wentylatora (start / anuluj wysokie RPM)"
+
+msgid "Fan Turbo Boost parameters"
+msgstr "Parametry Turbo chłodzenia"
+
+msgid "Fan turbo boost cancelled."
+msgstr "Turbo chłodzenie wentylatora anulowane."
+
+msgid "Fan turbo boost started"
+msgstr "Turbo chłodzenie wentylatora uruchomione"
+
+msgid "Front panel LEDs restored."
+msgstr "Diody panelu przedniego przywrócone."
+
+msgid "Hardware Buttons (Physical & Diagram)"
+msgstr "Przyciski obudowy (Fizyczne i na grafice)"
+
+msgid "LED Night"
+msgstr "Tryb nocny"
+
+msgid "LED Night Mode (toggle all front LEDs)"
+msgstr "Tryb nocny LED (wyłącz / przywróć diody)"
+
+msgid "LED night mode enabled."
+msgstr "Tryb nocny LED włączony."
+
+msgid "REBOOT"
+msgstr "REBOOT"
+
+msgid "Ready"
+msgstr "Gotowy"
+
+msgid "Reboot Router"
+msgstr "Restart routera"
+
+msgid "Reboot now"
+msgstr "Restartuj teraz"
+
+msgid "Reboot router (opens confirmation dialog)"
+msgstr "Restartuj router (otwiera okno potwierdzenia)"
+
+msgid "Rebooting…"
+msgstr "Restartowanie…"
+
+msgid "Run now"
+msgstr "Uruchom"
+
+msgid "Safely Unmount USB Drives (/mnt/*)"
+msgstr "Bezpiecznie odmontuj dyski USB (/mnt/*)"
+
+msgid "Save button actions"
+msgstr "Zapisz akcje przycisków"
+
+msgid "Save failed."
+msgstr "Błąd zapisu."
+
+msgid "Saved (active for both SVG & physical buttons)."
+msgstr "Zapisano (działa na grafice i na fizycznych przyciskach)."
+
+msgid "Saving…"
+msgstr "Zapisywanie…"
+
+msgid "Sleep USB Drives (immediate HDD standby)"
+msgstr "Uśpij dyski USB (natychmiastowy stan czuwania HDD)"
+
+msgid "Standard WPS Push-Button Pairing"
+msgstr "Standardowe parowanie WPS"
+
+msgid "Target RPM"
+msgstr "Docelowe RPM"
+
+msgid "USB Eject"
+msgstr "Odmontuj USB"
+
+msgid "USB Sleep"
+msgstr "Uśpij USB"
+
+msgid "USB drives sent to standby."
+msgstr "Dyski USB wprowadzone w stan uśpienia."
+
+msgid "USB safe unmount completed."
+msgstr "Bezpieczne odmontowanie USB zakończone."
+
+msgid "WPS Button (Front-Left / GPIO4_0)"
+msgstr "Przycisk WPS (Lewy przód / GPIO4_0)"
+
+msgid "WPS pairing started."
+msgstr "Parowanie WPS uruchomione."
+
+msgid "Waiting for device to restart…"
+msgstr "Oczekiwanie na ponowne uruchomienie routera…"
+
+msgid "Wi-Fi 5 GHz On/Off (keeps 2.4 GHz untouched)"
+msgstr "Wi-Fi 5 GHz Wł./Wył. (nie rusza pasma 2.4 GHz)"
+
+msgid "Wi-Fi 5 GHz disabled."
+msgstr "Wi-Fi 5 GHz wyłączone."
+
+msgid "Wi-Fi 5 GHz enabled."
+msgstr "Wi-Fi 5 GHz włączone."
+
+msgid "Wi-Fi Button (Front-Right / GPIO0_5)"
+msgstr "Przycisk Wi-Fi (Prawy przód / GPIO0_5)"
+
+msgid "mounted"
+msgstr "zamont."

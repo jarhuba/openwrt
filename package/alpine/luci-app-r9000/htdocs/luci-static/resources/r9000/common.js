@@ -30,6 +30,26 @@ var callTestFan = rpc.declare({
 	expect: {}
 });
 
+var callTriggerButton = rpc.declare({
+	object: 'luci.r9000',
+	method: 'trigger_button',
+	params: [ 'button', 'action' ],
+	expect: {}
+});
+
+var callSetButtonsConfig = rpc.declare({
+	object: 'luci.r9000',
+	method: 'set_buttons_config',
+	params: [ 'wps_action', 'wifi_action', 'fan_boost_rpm', 'fan_boost_duration' ],
+	expect: {}
+});
+
+var callSystemReboot = rpc.declare({
+	object: 'system',
+	method: 'reboot',
+	expect: {}
+});
+
 var callServiceList = rpc.declare({
 	object: 'service',
 	method: 'list',
@@ -203,7 +223,7 @@ function tempAccent(mc) {
 	return '#f87171';
 }
 
-function renderRouterSVG(status, fanRunning) {
+function renderRouterSVG(status, fanRunning, callbacks) {
 	var ports = status.ports || {};
 	var leds = status.leds || {};
 	var usb = status.usb || {};
@@ -543,13 +563,13 @@ function renderRouterSVG(status, fanRunning) {
 		ventNodes.push(S('line', { x1: 716 - i * 3, y1: vy + 1.8, x2: 660 - i * 2, y2: vy + 16.8, stroke: 'rgba(148,163,184,0.14)', 'stroke-width': 0.8, 'stroke-linecap': 'round' }));
 	}
 	for (i = 0; i < 4; i++) {
-		var lvy = 294 + i * 11;
+		var lvy = 296 + i * 11;
 		// Left lower louver
-		ventNodes.push(S('line', { x1: 202 + i * 3, y1: lvy + 14, x2: 252 + i * 4, y2: lvy, stroke: '#04060b', 'stroke-width': 3.4, 'stroke-linecap': 'round' }));
-		ventNodes.push(S('line', { x1: 202 + i * 3, y1: lvy + 15.6, x2: 252 + i * 4, y2: lvy + 1.6, stroke: 'rgba(148,163,184,0.13)', 'stroke-width': 0.8, 'stroke-linecap': 'round' }));
+		ventNodes.push(S('line', { x1: 196 + i * 3, y1: lvy + 12, x2: 234 + i * 2, y2: lvy, stroke: '#04060b', 'stroke-width': 3.4, 'stroke-linecap': 'round' }));
+		ventNodes.push(S('line', { x1: 196 + i * 3, y1: lvy + 13.6, x2: 234 + i * 2, y2: lvy + 1.6, stroke: 'rgba(148,163,184,0.13)', 'stroke-width': 0.8, 'stroke-linecap': 'round' }));
 		// Right lower louver (mirror)
-		ventNodes.push(S('line', { x1: 718 - i * 3, y1: lvy + 14, x2: 668 - i * 4, y2: lvy, stroke: '#04060b', 'stroke-width': 3.4, 'stroke-linecap': 'round' }));
-		ventNodes.push(S('line', { x1: 718 - i * 3, y1: lvy + 15.6, x2: 668 - i * 4, y2: lvy + 1.6, stroke: 'rgba(148,163,184,0.13)', 'stroke-width': 0.8, 'stroke-linecap': 'round' }));
+		ventNodes.push(S('line', { x1: 724 - i * 3, y1: lvy + 12, x2: 686 - i * 2, y2: lvy, stroke: '#04060b', 'stroke-width': 3.4, 'stroke-linecap': 'round' }));
+		ventNodes.push(S('line', { x1: 724 - i * 3, y1: lvy + 13.6, x2: 686 - i * 2, y2: lvy + 1.6, stroke: 'rgba(148,163,184,0.13)', 'stroke-width': 0.8, 'stroke-linecap': 'round' }));
 	}
 	elements.push(S('g', {}, ventNodes));
 
@@ -581,14 +601,14 @@ function renderRouterSVG(status, fanRunning) {
 	}));
 
 	var rearPorts = [
-		{ key: 'wan',  label: 'WAN',  x: 230, w: 48, isWan: true,  isSfp: false },
-		{ key: 'lan1', label: 'LAN1', x: 286, w: 48, isWan: false, isSfp: false },
-		{ key: 'lan2', label: 'LAN2', x: 340, w: 48, isWan: false, isSfp: false },
-		{ key: 'lan3', label: 'LAN3', x: 394, w: 48, isWan: false, isSfp: false },
-		{ key: 'lan4', label: 'LAN4', x: 448, w: 48, isWan: false, isSfp: false },
-		{ key: 'lan5', label: 'LAN5', x: 502, w: 48, isWan: false, isSfp: false },
-		{ key: 'lan6', label: 'LAN6', x: 556, w: 48, isWan: false, isSfp: false },
-		{ key: 'sfp',  label: 'SFP+', x: 614, w: 76, isWan: false, isSfp: true }
+		{ key: 'wan',  label: 'WAN',  x: 229, w: 44, isWan: true,  isSfp: false },
+		{ key: 'lan1', label: 'LAN1', x: 277, w: 44, isWan: false, isSfp: false },
+		{ key: 'lan2', label: 'LAN2', x: 325, w: 44, isWan: false, isSfp: false },
+		{ key: 'lan3', label: 'LAN3', x: 373, w: 44, isWan: false, isSfp: false },
+		{ key: 'lan4', label: 'LAN4', x: 421, w: 44, isWan: false, isSfp: false },
+		{ key: 'lan5', label: 'LAN5', x: 469, w: 44, isWan: false, isSfp: false },
+		{ key: 'lan6', label: 'LAN6', x: 517, w: 44, isWan: false, isSfp: false },
+		{ key: 'sfp',  label: 'SFP+', x: 568, w: 68, isWan: false, isSfp: true }
 	];
 
 	for (i = 0; i < rearPorts.length; i++) {
@@ -665,8 +685,8 @@ function renderRouterSVG(status, fanRunning) {
 			// 8 gold contact pins inside bottom of RJ-45 socket
 			for (var pin = 0; pin < 8; pin++) {
 				portNodes.push(S('line', {
-					x1: rx0 + 4 + pin * 3.7, y1: 93,
-					x2: rx0 + 4 + pin * 3.7, y2: 97,
+					x1: rx0 + 3 + pin * 3.4, y1: 93,
+					x2: rx0 + 3 + pin * 3.4, y2: 97,
 					stroke: pinfo.link ? pc.text : '#92400e',
 					'stroke-width': 1.2,
 					opacity: pinfo.link ? '0.9' : '0.55'
@@ -695,6 +715,57 @@ function renderRouterSVG(status, fanRunning) {
 
 		elements.push(S('g', { 'class': 'r9000-svg-hover' }, portNodes));
 	}
+
+	// Recessed Rear Reboot Button (opens confirmation dialog)
+	var rebootNodes = [
+		S('title', {}, _('Reboot router (opens confirmation dialog)')),
+		S('text', {
+			x: 667, y: 71,
+			'text-anchor': 'middle',
+			fill: '#f87171',
+			'font-size': 7.8,
+			'font-weight': '700',
+			'letter-spacing': '0.05em'
+		}, _('REBOOT')),
+		S('rect', {
+			x: 644, y: 75, width: 46, height: 26, rx: 4,
+			fill: '#130b12',
+			stroke: 'rgba(248,113,113,0.55)',
+			'stroke-width': 1.3
+		}),
+		S('circle', {
+			cx: 667, cy: 88, r: 9,
+			fill: 'rgba(239,68,68,0.12)',
+			stroke: 'rgba(248,113,113,0.45)',
+			'stroke-width': 0.9
+		}),
+		S('path', {
+			d: 'M 663.2 84.5 A 5.2 5.2 0 1 0 670.8 84.5',
+			fill: 'none',
+			stroke: '#fca5a5',
+			'stroke-width': 1.6,
+			'stroke-linecap': 'round'
+		}),
+		S('line', {
+			x1: 667, y1: 82.2, x2: 667, y2: 87.6,
+			stroke: '#fca5a5',
+			'stroke-width': 1.6,
+			'stroke-linecap': 'round'
+		}),
+		S('text', {
+			x: 667, y: 112,
+			'text-anchor': 'middle',
+			fill: '#94a3b8',
+			'font-size': 7.6,
+			'font-weight': '600'
+		}, 'RST')
+	];
+	var rebootGroup = S('g', { 'class': 'r9000-clickable r9000-svg-btn' }, rebootNodes);
+	rebootGroup.addEventListener('click', function() {
+		if (callbacks && typeof callbacks.onRebootClick === 'function')
+			callbacks.onRebootClick();
+	});
+	elements.push(rebootGroup);
 
 	// Left side HUD — 2x USB 3.0 SuperSpeed ports
 	elements.push(S('text', {
@@ -888,28 +959,195 @@ function renderRouterSVG(status, fanRunning) {
 	elements.push(S('g', {}, [
 		// Left HUD: CPU thermal readout
 		S('rect', {
-			x: 244, y: 206, width: 126, height: 76, rx: 8,
+			x: 244, y: 198, width: 126, height: 74, rx: 8,
 			fill: 'rgba(6,10,19,0.72)', stroke: 'rgba(71,85,105,0.55)', 'stroke-width': 1
 		}),
-		S('text', { x: 307, y: 223, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': 8.5, 'font-weight': '700', 'letter-spacing': '0.08em' }, _('CPU TEMP')),
-		S('text', { x: 307, y: 246, 'text-anchor': 'middle', fill: cpuColor, 'font-size': 16.5, 'font-weight': '800' }, formatTemp(status.cpu_temp_mc)),
-		S('rect', { x: 262, y: 254, width: 90, height: 4, rx: 2, fill: '#1e293b' }),
-		S('rect', { x: 262, y: 254, width: (cpuPct * 0.9).toFixed(1), height: 4, rx: 2, fill: cpuColor }),
-		S('text', { x: 307, y: 273, 'text-anchor': 'middle', fill: fanRunning ? '#34d399' : '#f87171', 'font-size': 8.5, 'font-weight': '600' },
+		S('text', { x: 307, y: 214, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': 8.5, 'font-weight': '700', 'letter-spacing': '0.08em' }, _('CPU TEMP')),
+		S('text', { x: 307, y: 237, 'text-anchor': 'middle', fill: cpuColor, 'font-size': 16.5, 'font-weight': '800' }, formatTemp(status.cpu_temp_mc)),
+		S('rect', { x: 262, y: 245, width: 90, height: 4, rx: 2, fill: '#1e293b' }),
+		S('rect', { x: 262, y: 245, width: (cpuPct * 0.9).toFixed(1), height: 4, rx: 2, fill: cpuColor }),
+		S('text', { x: 307, y: 263, 'text-anchor': 'middle', fill: fanRunning ? '#34d399' : '#f87171', 'font-size': 8.5, 'font-weight': '600' },
 			fanRunning ? _('Fan daemon ON') : _('Fan daemon OFF')),
 
 		// Right HUD: Fan speed readout
 		S('rect', {
-			x: 550, y: 206, width: 126, height: 76, rx: 8,
+			x: 550, y: 198, width: 126, height: 74, rx: 8,
 			fill: 'rgba(6,10,19,0.72)', stroke: 'rgba(71,85,105,0.55)', 'stroke-width': 1
 		}),
-		S('text', { x: 613, y: 223, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': 8.5, 'font-weight': '700', 'letter-spacing': '0.08em' }, _('FAN SPEED')),
-		S('text', { x: 613, y: 246, 'text-anchor': 'middle', fill: fan.test_active ? '#fbbf24' : '#38bdf8', 'font-size': 16.5, 'font-weight': '800' }, formatRpm(fan.rpm)),
-		S('rect', { x: 568, y: 254, width: 90, height: 4, rx: 2, fill: '#1e293b' }),
-		S('rect', { x: 568, y: 254, width: (fanPct * 0.9).toFixed(1), height: 4, rx: 2, fill: fan.test_active ? '#f59e0b' : '#38bdf8' }),
-		S('text', { x: 613, y: 273, 'text-anchor': 'middle', fill: fan.test_active ? '#fbbf24' : '#94a3b8', 'font-size': 8.5, 'font-weight': fan.test_active ? '700' : '500' },
+		S('text', { x: 613, y: 214, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': 8.5, 'font-weight': '700', 'letter-spacing': '0.08em' }, _('FAN SPEED')),
+		S('text', { x: 613, y: 237, 'text-anchor': 'middle', fill: fan.test_active ? '#fbbf24' : '#38bdf8', 'font-size': 16.5, 'font-weight': '800' }, formatRpm(fan.rpm)),
+		S('rect', { x: 568, y: 245, width: 90, height: 4, rx: 2, fill: '#1e293b' }),
+		S('rect', { x: 568, y: 245, width: (fanPct * 0.9).toFixed(1), height: 4, rx: 2, fill: fan.test_active ? '#f59e0b' : '#38bdf8' }),
+		S('text', { x: 613, y: 263, 'text-anchor': 'middle', fill: fan.test_active ? '#fbbf24' : '#94a3b8', 'font-size': 8.5, 'font-weight': fan.test_active ? '700' : '500' },
 			fan.test_active ? _('Fan test active') : (_('Target') + ': ' + formatRpm(fan.target_rpm)))
 	]));
+
+	// 2 Tactile Clickable Hardware Buttons on the Stealth Deck (synced with physical WPS & Wi-Fi buttons)
+	var btnCfg = status.buttons || {};
+	var hwButtons = [
+		{
+			key: 'wps',
+			hwLabel: 'WPS',
+			action: btnCfg.wps_action || 'led_night',
+			x: 244, y: 284, w: 126, h: 46
+		},
+		{
+			key: 'wifi',
+			hwLabel: 'WI-FI',
+			action: btnCfg.wifi_action || 'fan_boost',
+			x: 550, y: 284, w: 126, h: 46
+		}
+	];
+
+	function evalButtonState(actionId) {
+		var svcs = status.services || {};
+		var mnts = status.mounts || [];
+		switch (actionId) {
+		case 'led_night':
+			return {
+				shortName: _('LED Night'),
+				stateText: status.leds_night_mode ? _('ON') : _('OFF'),
+				active: !!status.leds_night_mode,
+				color: '#818cf8',
+				bg: 'rgba(99,102,241,0.16)'
+			};
+		case 'fan_boost':
+			return {
+				shortName: _('Fan Turbo'),
+				stateText: fan.test_active ? ((btnCfg.fan_boost_rpm || 3000) + ' RPM') : _('Ready'),
+				active: !!fan.test_active,
+				color: '#fbbf24',
+				bg: 'rgba(245,158,11,0.16)'
+			};
+		case 'wifi_5g':
+			return {
+				shortName: 'Wi-Fi 5 GHz',
+				stateText: (r5 && r5.up && !r5.disabled) ? _('ON') : _('OFF'),
+				active: !!(r5 && r5.up && !r5.disabled),
+				color: '#38bdf8',
+				bg: 'rgba(14,165,233,0.16)'
+			};
+		case 'wifi_all':
+			var anyWifi = !!((r5 && r5.up && !r5.disabled) || (r2 && r2.up && !r2.disabled));
+			return {
+				shortName: _('All Wi-Fi'),
+				stateText: anyWifi ? _('ON') : _('OFF'),
+				active: anyWifi,
+				color: '#38bdf8',
+				bg: 'rgba(14,165,233,0.16)'
+			};
+		case 'dump1090':
+			var dRun = !!(svcs.dump1090 && svcs.dump1090.running);
+			return {
+				shortName: _('ADS-B Radar'),
+				stateText: dRun ? _('Active') : _('Stopped'),
+				active: dRun,
+				color: '#34d399',
+				bg: 'rgba(16,185,129,0.16)'
+			};
+		case 'usb_standby':
+			return {
+				shortName: _('USB Sleep'),
+				stateText: ((usb.usb1 && usb.usb1.connected) || (usb.usb2 && usb.usb2.connected)) ? _('Ready') : _('Empty'),
+				active: false,
+				color: '#60a5fa',
+				bg: 'rgba(59,130,246,0.14)'
+			};
+		case 'usb_umount':
+			return {
+				shortName: _('USB Eject'),
+				stateText: mnts.length ? (mnts.length + ' ' + _('mounted')) : _('Empty'),
+				active: mnts.length > 0,
+				color: '#60a5fa',
+				bg: 'rgba(59,130,246,0.14)'
+			};
+		case 'wps':
+			return {
+				shortName: 'WPS PBC',
+				stateText: _('Ready'),
+				active: false,
+				color: '#38bdf8',
+				bg: 'rgba(14,165,233,0.14)'
+			};
+		default:
+			return {
+				shortName: _('Disabled'),
+				stateText: '\u2014',
+				active: false,
+				color: '#64748b',
+				bg: 'rgba(15,23,42,0.7)'
+			};
+		}
+	}
+
+	for (i = 0; i < hwButtons.length; i++) {
+		(function(hb) {
+			var bs = evalButtonState(hb.action);
+			var disabledBtn = (hb.action === 'none');
+			var strokeCol = disabledBtn ? '#334155' : (bs.active ? bs.color : 'rgba(148,163,184,0.45)');
+			var fillCol = bs.active ? bs.bg : 'rgba(9,14,26,0.86)';
+			var dotCol = disabledBtn ? '#334155' : (bs.active ? bs.color : '#475569');
+			var tip = hb.hwLabel + ': ' + bs.shortName + ' (' + bs.stateText + ')' +
+				(disabledBtn ? '' : (' \u2014 ' + _('Click to run now')));
+
+			var bNodes = [
+				S('title', {}, tip),
+				S('rect', {
+					x: hb.x, y: hb.y, width: hb.w, height: hb.h, rx: 8,
+					fill: fillCol,
+					stroke: strokeCol,
+					'stroke-width': bs.active ? 1.5 : 1.1
+				}),
+				S('line', {
+					x1: hb.x + 10, y1: hb.y + 1.5, x2: hb.x + hb.w - 10, y2: hb.y + 1.5,
+					stroke: bs.active ? bs.color : 'rgba(226,232,240,0.18)',
+					'stroke-opacity': bs.active ? 0.6 : 1,
+					'stroke-width': 1
+				}),
+				S('circle', {
+					cx: hb.x + 18, cy: hb.y + 23, r: 9.5,
+					fill: '#070b13',
+					stroke: bs.active ? bs.color : '#334155',
+					'stroke-width': 1.2
+				}),
+				S('circle', {
+					cx: hb.x + 18, cy: hb.y + 23, r: 4.5,
+					fill: dotCol
+				}),
+				S('text', {
+					x: hb.x + 34, y: hb.y + 16,
+					fill: '#94a3b8',
+					'font-size': 7.5,
+					'font-weight': '700',
+					'letter-spacing': '0.07em'
+				}, hb.hwLabel),
+				S('text', {
+					x: hb.x + hb.w - 9, y: hb.y + 16,
+					'text-anchor': 'end',
+					fill: bs.active ? bs.color : '#64748b',
+					'font-size': 7.8,
+					'font-weight': '700'
+				}, bs.stateText),
+				S('text', {
+					x: hb.x + 34, y: hb.y + 34,
+					fill: disabledBtn ? '#64748b' : '#f1f5f9',
+					'font-size': 10.2,
+					'font-weight': '700'
+				}, bs.shortName)
+			];
+
+			var g = S('g', {
+				'class': disabledBtn ? '' : 'r9000-clickable r9000-svg-btn'
+			}, bNodes);
+			if (!disabledBtn) {
+				g.addEventListener('click', function() {
+					if (callbacks && typeof callbacks.onButtonClick === 'function')
+						callbacks.onButtonClick(hb.key, hb.action);
+				});
+			}
+			elements.push(g);
+		})(hwButtons[i]);
+	}
 
 	// Front Piano-Black Sloped LED Strip — 8 real GPIO LEDs updated live every 1s
 	elements.push(S('polygon', {
@@ -1015,6 +1253,37 @@ function testFan(rpm, duration) {
 	return L.resolveDefault(callTestFan(rpm || 3000, duration || 5), { ok: false });
 }
 
+function triggerButton(button, action) {
+	return L.resolveDefault(callTriggerButton(button || '', action || ''), { ok: false });
+}
+
+function setButtonsConfig(wpsAction, wifiAction, fanBoostRpm, fanBoostDuration) {
+	return L.resolveDefault(callSetButtonsConfig(
+		wpsAction || 'led_night',
+		wifiAction || 'fan_boost',
+		fanBoostRpm || 3000,
+		fanBoostDuration || 60
+	), { ok: false });
+}
+
+function rebootDevice() {
+	return L.resolveDefault(callSystemReboot(), {});
+}
+
+function getButtonActions() {
+	return [
+		{ id: 'led_night',   label: _('LED Night Mode (toggle all front LEDs)') },
+		{ id: 'fan_boost',   label: _('Fan Turbo Boost (start / cancel high RPM)') },
+		{ id: 'wifi_5g',     label: _('Wi-Fi 5 GHz On/Off (keeps 2.4 GHz untouched)') },
+		{ id: 'wifi_all',    label: _('All Wi-Fi Radios On/Off (5 GHz + 2.4 GHz)') },
+		{ id: 'dump1090',    label: _('ADS-B Aircraft Radar (dump1090 Start/Stop)') },
+		{ id: 'usb_standby', label: _('Sleep USB Drives (immediate HDD standby)') },
+		{ id: 'usb_umount',  label: _('Safely Unmount USB Drives (/mnt/*)') },
+		{ id: 'wps',         label: _('Standard WPS Push-Button Pairing') },
+		{ id: 'none',        label: _('Disabled (no action)') }
+	];
+}
+
 return baseclass.extend({
 	S: S,
 	loadCSS: loadCSS,
@@ -1022,6 +1291,10 @@ return baseclass.extend({
 	fetchStorage: fetchStorage,
 	setLedsMode: setLedsMode,
 	testFan: testFan,
+	triggerButton: triggerButton,
+	setButtonsConfig: setButtonsConfig,
+	rebootDevice: rebootDevice,
+	getButtonActions: getButtonActions,
 	getFanDaemonRunning: getFanDaemonRunning,
 	formatTemp: formatTemp,
 	formatRpm: formatRpm,

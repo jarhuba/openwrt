@@ -1,0 +1,5 @@
+config buttons 'buttons'
+	option wps_action 'led_night'
+	option wifi_action 'fan_boost'
+	option fan_boost_rpm '3000'
+	option fan_boost_duration '60'

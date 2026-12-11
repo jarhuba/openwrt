@@ -1,18 +1,19 @@
 {
 	"luci-app-r9000": {
-		"description": "Grant access to Netgear R9000 hardware status, storage/SMART, LED night mode, fan tuning, and Wi-Fi antenna repair",
+		"description": "Grant access to Netgear R9000 hardware status, storage/SMART, LED night mode, hardware buttons, fan tuning, and Wi-Fi antenna repair",
 		"read": {
 			"ubus": {
 				"luci.r9000": [ "get_status", "get_storage" ],
 				"service": [ "list" ]
 			},
-			"uci": [ "alpine-fan-control", "wireless" ]
+			"uci": [ "alpine-fan-control", "wireless", "r9000" ]
 		},
 		"write": {
 			"ubus": {
-				"luci.r9000": [ "set_leds_mode", "test_fan" ]
+				"luci.r9000": [ "set_leds_mode", "test_fan", "trigger_button", "set_buttons_config" ],
+				"system": [ "reboot" ]
 			},
-			"uci": [ "alpine-fan-control", "wireless" ]
+			"uci": [ "alpine-fan-control", "wireless", "r9000" ]
 		}
 	}
 }
