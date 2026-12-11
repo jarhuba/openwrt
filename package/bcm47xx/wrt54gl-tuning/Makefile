@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=wrt54gl-tuning
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=6
+PKG_RELEASE:=7
 PKG_LICENSE:=GPL-2.0-only
 
 include $(INCLUDE_DIR)/package.mk
@@ -46,7 +46,8 @@ rm -f \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/mounts.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/include/40_dhcp.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/include/50_dsl.js" \
-	"$${IPKG_INSTROOT}/www/luci-static/resources/firewall.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/tools/dnsrecordhandlers.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/repokeys.js.o" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/icons/tunnel.svg" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/icons/tunnel_disabled.svg" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/icons/wireguard.svg" \
