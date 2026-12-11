@@ -33,7 +33,7 @@ concurrency:
 
 env:
   ARGON_REPO: https://github.com/jerrykuku/luci-theme-argon.git
-  ARGON_TAG: v3.2.0
+  ARGON_TAG: v3.2.1
   DIFFCONFIG: configs/r9000.diffconfig
   TARGET_BIN_DIR: bin/targets/alpine/al31400
 
