@@ -10,63 +10,103 @@ var STBC_BF_OPTS = [ 'tx_stbc', 'tx_stbc_2by1', 'su_beamformer', 'mu_beamformer'
 
 function renderAntennaPickerSVG(activeChains, isDisabled, onSelectChains) {
 	var S = r9000.S;
-	var nodes = [];
-
-	// Compact Nighthawk X10 silhouette
-	nodes.push(S('polygon', {
-		points: '115,62 325,62 355,98 345,174 308,192 132,192 95,174 85,98',
-		fill: '#111827',
-		stroke: '#475569',
-		'stroke-width': 1.8
-	}));
-	nodes.push(S('circle', {
-		cx: 220, cy: 126, r: 24,
-		fill: '#0b1120', stroke: '#334155', 'stroke-width': 2
-	}));
-	nodes.push(S('text', {
-		x: 220, y: 130, 'text-anchor': 'middle',
-		fill: isDisabled ? '#f87171' : '#38bdf8',
-		'font-size': 11, 'font-weight': '700'
-	}, isDisabled ? _('OFF') : (activeChains + '\u00d7' + activeChains)));
+	var uid = 'r9kw-' + Math.random().toString(36).slice(2, 7);
+	var nodes = [
+		S('defs', {}, [
+			S('linearGradient', { id: uid + '-hull', x1: '50%', y1: '0%', x2: '50%', y2: '100%' }, [
+				S('stop', { offset: '0%', 'stop-color': '#20293a' }),
+				S('stop', { offset: '55%', 'stop-color': '#111723' }),
+				S('stop', { offset: '100%', 'stop-color': '#070b13' })
+			]),
+			S('linearGradient', { id: uid + '-deck', x1: '50%', y1: '0%', x2: '50%', y2: '100%' }, [
+				S('stop', { offset: '0%', 'stop-color': '#1b2434' }),
+				S('stop', { offset: '100%', 'stop-color': '#0b101a' })
+			]),
+			S('radialGradient', { id: uid + '-glow', cx: '50%', cy: '50%', r: '50%' }, [
+				S('stop', { offset: '0%', 'stop-color': '#7dd3fc', 'stop-opacity': '0.95' }),
+				S('stop', { offset: '50%', 'stop-color': '#0ea5e9', 'stop-opacity': '0.4' }),
+				S('stop', { offset: '100%', 'stop-color': '#0ea5e9', 'stop-opacity': '0' })
+			])
+		])
+	];
 
 	var ants = [
-		{ idx: 1, x1: 124, y1: 68,  x2: 88,  y2: 22,  lx: 68,  ly: 18 },
-		{ idx: 2, x1: 92,  y1: 126, x2: 40,  y2: 102, lx: 22,  ly: 96 },
-		{ idx: 3, x1: 348, y1: 126, x2: 400, y2: 102, lx: 418, ly: 96 },
-		{ idx: 4, x1: 316, y1: 68,  x2: 352, y2: 22,  lx: 372, ly: 18 }
+		{
+			idx: 1,
+			bladeDark: '126,68 136,62 96,16 88,20',
+			bladeLit: '126,68 118,64 81,24 88,20',
+			tip: '86,23 95,18 99,22 90,27',
+			gx: 92, gy: 22,
+			lx: 58, ly: 22
+		},
+		{
+			idx: 2,
+			bladeDark: '90,118 90,128 38,98 41,90',
+			bladeLit: '90,118 91,110 44,82 41,90',
+			tip: '42,87 48,90 45,98 39,95',
+			gx: 43, gy: 92,
+			lx: 24, ly: 70
+		},
+		{
+			idx: 3,
+			bladeDark: '350,118 350,128 402,98 399,90',
+			bladeLit: '350,118 349,110 396,82 399,90',
+			tip: '398,87 392,90 395,98 401,95',
+			gx: 397, gy: 92,
+			lx: 416, ly: 70
+		},
+		{
+			idx: 4,
+			bladeDark: '314,68 304,62 344,16 352,20',
+			bladeLit: '314,68 322,64 359,24 352,20',
+			tip: '354,23 345,18 341,22 350,27',
+			gx: 348, gy: 22,
+			lx: 382, ly: 22
+		}
 	];
 
 	for (var i = 0; i < ants.length; i++) {
 		(function(a) {
 			var on = (!isDisabled && a.idx <= activeChains);
-			var g = S('g', { 'class': 'r9000-ant-click' }, [
+			var gKids = [
 				S('title', {}, _('Click to enable %d\u00d7%d (Antennas 1\u2013%d)').format(a.idx, a.idx, a.idx)),
-				S('line', {
-					x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2,
-					stroke: on ? '#38bdf8' : '#334155',
-					'stroke-width': 14,
-					'stroke-linecap': 'round',
-					opacity: on ? '0.26' : '0.35'
+				S('polygon', {
+					points: a.bladeDark,
+					fill: on ? '#1e293b' : '#111722',
+					stroke: on ? '#475569' : '#263042',
+					'stroke-width': 1
 				}),
-				S('line', {
-					x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2,
-					stroke: on ? '#e2e8f0' : '#475569',
-					'stroke-width': 5,
-					'stroke-linecap': 'round',
-					'stroke-dasharray': on ? null : '4,4'
-				}),
-				S('circle', {
-					cx: a.x2, cy: a.y2, r: 5,
-					fill: on ? '#38bdf8' : '#475569'
-				}),
-				S('text', {
-					x: a.lx, y: a.ly,
-					'text-anchor': 'middle',
-					fill: on ? '#7dd3fc' : '#64748b',
-					'font-size': 10,
-					'font-weight': '700'
-				}, 'ANT ' + a.idx)
-			]);
+				S('polygon', {
+					points: a.bladeLit,
+					fill: on ? '#334155' : '#18202e',
+					stroke: on ? '#64748b' : '#263042',
+					'stroke-width': 0.8
+				})
+			];
+			if (on) {
+				gKids.push(S('circle', { cx: a.gx, cy: a.gy, r: 12, fill: 'url(#' + uid + '-glow)' }));
+			}
+			gKids.push(S('polygon', {
+				points: a.tip,
+				fill: on ? '#7dd3fc' : '#334155',
+				stroke: on ? '#e0f2fe' : '#1e293b',
+				'stroke-width': 0.6
+			}));
+			gKids.push(S('rect', {
+				x: a.lx - 20, y: a.ly - 9, width: 40, height: 15, rx: 7.5,
+				fill: on ? 'rgba(14,165,233,0.18)' : 'rgba(30,41,59,0.75)',
+				stroke: on ? 'rgba(56,189,248,0.55)' : '#334155',
+				'stroke-width': 0.9
+			}));
+			gKids.push(S('text', {
+				x: a.lx, y: a.ly + 1.5,
+				'text-anchor': 'middle',
+				fill: on ? '#7dd3fc' : '#64748b',
+				'font-size': 8.5,
+				'font-weight': '700'
+			}, 'ANT ' + a.idx));
+
+			var g = S('g', { 'class': 'r9000-ant-click' }, gKids);
 			g.addEventListener('click', function() {
 				onSelectChains(a.idx);
 			});
@@ -74,7 +114,64 @@ function renderAntennaPickerSVG(activeChains, isDisabled, onSelectChains) {
 		})(ants[i]);
 	}
 
-	return S('svg', { viewBox: '0 0 440 205', role: 'img', 'aria-label': 'Interactive 4-antenna selector' }, nodes);
+	// Compact sculpted Nighthawk X10 stealth chassis
+	nodes.push(S('polygon', {
+		points: '116,64 324,64 354,96 346,174 308,194 132,194 94,174 86,96',
+		fill: 'rgba(2,6,23,0.55)',
+		transform: 'translate(0,4)'
+	}));
+	nodes.push(S('polygon', {
+		points: '116,64 324,64 354,96 346,174 308,194 132,194 94,174 86,96',
+		fill: 'url(#' + uid + '-hull)',
+		stroke: '#475569',
+		'stroke-width': 1.5
+	}));
+	nodes.push(S('polygon', {
+		points: '164,72 276,72 292,126 276,162 164,162 148,126',
+		fill: 'url(#' + uid + '-deck)',
+		stroke: 'rgba(148,163,184,0.18)',
+		'stroke-width': 0.9
+	}));
+	nodes.push(S('line', { x1: 116, y1: 64, x2: 164, y2: 72, stroke: 'rgba(203,213,225,0.18)', 'stroke-width': 0.9 }));
+	nodes.push(S('line', { x1: 324, y1: 64, x2: 276, y2: 72, stroke: 'rgba(203,213,225,0.18)', 'stroke-width': 0.9 }));
+	nodes.push(S('line', { x1: 86, y1: 96, x2: 148, y2: 126, stroke: 'rgba(203,213,225,0.16)', 'stroke-width': 0.9 }));
+	nodes.push(S('line', { x1: 354, y1: 96, x2: 292, y2: 126, stroke: 'rgba(203,213,225,0.16)', 'stroke-width': 0.9 }));
+	nodes.push(S('line', { x1: 132, y1: 194, x2: 164, y2: 162, stroke: 'rgba(203,213,225,0.14)', 'stroke-width': 0.9 }));
+	nodes.push(S('line', { x1: 308, y1: 194, x2: 276, y2: 162, stroke: 'rgba(203,213,225,0.14)', 'stroke-width': 0.9 }));
+
+	// Mini front LED bar
+	nodes.push(S('rect', {
+		x: 152, y: 170, width: 136, height: 12, rx: 4,
+		fill: '#04070d', stroke: '#1e293b', 'stroke-width': 0.9
+	}));
+	for (var l = 0; l < 6; l++) {
+		nodes.push(S('circle', {
+			cx: 172 + l * 19, cy: 176, r: 2,
+			fill: isDisabled ? '#334155' : (l < activeChains ? '#e0f2fe' : '#334155')
+		}));
+	}
+
+	// Center turbine badge with MIMO mode
+	nodes.push(S('circle', {
+		cx: 220, cy: 118, r: 27,
+		fill: '#060a13',
+		stroke: isDisabled ? '#7f1d1d' : '#38bdf8',
+		'stroke-width': 2
+	}));
+	nodes.push(S('circle', {
+		cx: 220, cy: 118, r: 22,
+		fill: 'none',
+		stroke: 'rgba(148,163,184,0.18)',
+		'stroke-width': 1,
+		'stroke-dasharray': '3,3'
+	}));
+	nodes.push(S('text', {
+		x: 220, y: 122, 'text-anchor': 'middle',
+		fill: isDisabled ? '#f87171' : '#7dd3fc',
+		'font-size': 12, 'font-weight': '800'
+	}, isDisabled ? _('OFF') : (activeChains + '\u00d7' + activeChains)));
+
+	return S('svg', { viewBox: '0 0 440 206', role: 'img', 'aria-label': 'Interactive 4-antenna selector' }, nodes);
 }
 
 function classifyRadioHealth(r) {
