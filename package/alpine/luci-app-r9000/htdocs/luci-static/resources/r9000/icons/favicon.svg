@@ -1,82 +1,68 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#13223b"/>
-      <stop offset="100%" stop-color="#070d19"/>
+      <stop offset="0%" stop-color="#111d33"/>
+      <stop offset="100%" stop-color="#060b16"/>
     </linearGradient>
-    <linearGradient id="hull" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#334155"/>
-      <stop offset="50%" stop-color="#1e293b"/>
-      <stop offset="100%" stop-color="#0f172a"/>
+    <linearGradient id="topPlate" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#4b5563"/>
+      <stop offset="100%" stop-color="#1f2937"/>
     </linearGradient>
-    <linearGradient id="deck" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#273549"/>
-      <stop offset="100%" stop-color="#0f172a"/>
+    <linearGradient id="frontPlate" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#3f4b5e"/>
+      <stop offset="100%" stop-color="#111827"/>
     </linearGradient>
-    <radialGradient id="core" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#bae6fd"/>
-      <stop offset="50%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="tip" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#e0f2fe"/>
-      <stop offset="55%" stop-color="#38bdf8"/>
+    <radialGradient id="antGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.75"/>
       <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ledGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
     </radialGradient>
   </defs>
 
-  <!-- Rounded dark studio badge (high contrast on light & dark browser tabs) -->
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="2.2"/>
+  <!-- Rounded studio badge matching AX6000 sibling family -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#38bdf8" stroke-opacity="0.62" stroke-width="2.2"/>
 
-  <!-- 4 Iconic Nighthawk X10 Active Blade Antennas (tucked cleanly inside badge) -->
-  <!-- Top-left (ANT 1) -->
-  <polygon points="22.5,27 26.5,24 18,10.5 13.5,13" fill="#475569" stroke="#94a3b8" stroke-width="0.9" stroke-linejoin="round"/>
-  <circle cx="15.8" cy="12" r="4.6" fill="url(#tip)"/>
-  <circle cx="15.8" cy="12" r="2.1" fill="#e0f2fe"/>
+  <!-- 4 Real Nighthawk X10 Upright Slightly-Splayed Paddle Antennas with Blue LED Edges -->
+  <!-- Outer-left (ANT 1) -->
+  <polygon points="10.5,41 14,40 10.5,14 6.8,15" fill="#1f2937" stroke="#64748b" stroke-width="0.9" stroke-linejoin="round"/>
+  <ellipse cx="8.4" cy="21" rx="3.4" ry="7.5" fill="url(#antGlow)"/>
+  <line x1="7.8" y1="15.2" x2="9.6" y2="27.5" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+  <line x1="7.2" y1="14.5" x2="10.4" y2="14" stroke="#bae6fd" stroke-width="1.6" stroke-linecap="round"/>
 
-  <!-- Top-right (ANT 4) -->
-  <polygon points="41.5,27 37.5,24 46,10.5 50.5,13" fill="#475569" stroke="#94a3b8" stroke-width="0.9" stroke-linejoin="round"/>
-  <circle cx="48.2" cy="12" r="4.6" fill="url(#tip)"/>
-  <circle cx="48.2" cy="12" r="2.1" fill="#e0f2fe"/>
+  <!-- Inner-left (ANT 2) -->
+  <polygon points="22.5,35 26.2,34.5 23.2,9.5 19.2,10.2" fill="#1f2937" stroke="#64748b" stroke-width="0.9" stroke-linejoin="round"/>
+  <ellipse cx="20.6" cy="17" rx="3.4" ry="7.5" fill="url(#antGlow)"/>
+  <line x1="20.2" y1="10.8" x2="21.7" y2="23.5" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+  <line x1="19.6" y1="10" x2="23" y2="9.5" stroke="#bae6fd" stroke-width="1.6" stroke-linecap="round"/>
 
-  <!-- Mid-left (ANT 2) -->
-  <polygon points="17.5,39 17.5,34 9.5,26 7.2,30.2" fill="#475569" stroke="#94a3b8" stroke-width="0.9" stroke-linejoin="round"/>
-  <circle cx="9.2" cy="28.2" r="4.4" fill="url(#tip)"/>
-  <circle cx="9.2" cy="28.2" r="1.95" fill="#e0f2fe"/>
+  <!-- Inner-right (ANT 3) -->
+  <polygon points="41.5,35 37.8,34.5 40.8,9.5 44.8,10.2" fill="#1f2937" stroke="#64748b" stroke-width="0.9" stroke-linejoin="round"/>
+  <ellipse cx="43.4" cy="17" rx="3.4" ry="7.5" fill="url(#antGlow)"/>
+  <line x1="43.8" y1="10.8" x2="42.3" y2="23.5" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+  <line x1="44.4" y1="10" x2="41" y2="9.5" stroke="#bae6fd" stroke-width="1.6" stroke-linecap="round"/>
 
-  <!-- Mid-right (ANT 3) -->
-  <polygon points="46.5,39 46.5,34 54.5,26 56.8,30.2" fill="#475569" stroke="#94a3b8" stroke-width="0.9" stroke-linejoin="round"/>
-  <circle cx="54.8" cy="28.2" r="4.4" fill="url(#tip)"/>
-  <circle cx="54.8" cy="28.2" r="1.95" fill="#e0f2fe"/>
+  <!-- Outer-right (ANT 4) -->
+  <polygon points="53.5,41 50,40 53.5,14 57.2,15" fill="#1f2937" stroke="#64748b" stroke-width="0.9" stroke-linejoin="round"/>
+  <ellipse cx="55.6" cy="21" rx="3.4" ry="7.5" fill="url(#antGlow)"/>
+  <line x1="56.2" y1="15.2" x2="54.4" y2="27.5" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+  <line x1="56.8" y1="14.5" x2="53.6" y2="14" stroke="#bae6fd" stroke-width="1.6" stroke-linecap="round"/>
 
-  <!-- Nighthawk X10 Angular Stealth Chassis -->
-  <polygon points="18.5,24 45.5,24 51.5,33.5 48.5,49 41.5,54.5 22.5,54.5 15.5,49 12.5,33.5"
-           fill="url(#hull)" stroke="#94a3b8" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- Wide Nighthawk X10 "X" Stealth Chassis -->
+  <path d="M 13 33 Q 32 29.5 51 33 L 57.5 52 Q 58 54.5 55.5 54.5 Q 32 52 8.5 54.5 Q 6 54.5 6.5 52 Z"
+        fill="#070a12" stroke="#94a3b8" stroke-width="1.3" stroke-linejoin="round"/>
 
-  <!-- Sculpted inner stealth deck facets -->
-  <polygon points="24,26.8 40,26.8 43,37.5 39.5,46 24.5,46 21,37.5"
-           fill="url(#deck)" stroke="#64748b" stroke-opacity="0.45" stroke-width="0.9"/>
-  <line x1="12.5" y1="33.5" x2="21" y2="37.5" stroke="#cbd5e1" stroke-opacity="0.35" stroke-width="0.9"/>
-  <line x1="51.5" y1="33.5" x2="43" y2="37.5" stroke="#cbd5e1" stroke-opacity="0.35" stroke-width="0.9"/>
-  <line x1="15.5" y1="49" x2="24.5" y2="46" stroke="#cbd5e1" stroke-opacity="0.25" stroke-width="0.9"/>
-  <line x1="48.5" y1="49" x2="39.5" y2="46" stroke="#cbd5e1" stroke-opacity="0.25" stroke-width="0.9"/>
+  <!-- Top matte gunmetal X-triangle -->
+  <path d="M 13 33 Q 32 29.5 51 33 L 32 41.5 Z"
+        fill="url(#topPlate)" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="0.8"/>
 
-  <!-- Central glowing cyan fan turbine -->
-  <circle cx="32" cy="37" r="9.6" fill="url(#core)" fill-opacity="0.5"/>
-  <circle cx="32" cy="37" r="7.8" fill="#070d19" stroke="#38bdf8" stroke-width="2.1"/>
-  <g fill="#38bdf8">
-    <polygon points="32,37 30.2,30.2 33.8,30.2"/>
-    <polygon points="32,37 37.6,32.7 38.6,36"/>
-    <polygon points="32,37 38.6,38 35.8,42.2"/>
-    <polygon points="32,37 33.8,43.8 30.2,43.8"/>
-    <polygon points="32,37 26.2,41.3 25.4,38"/>
-    <polygon points="32,37 25.4,36 28.2,31.8"/>
-  </g>
-  <circle cx="32" cy="37" r="2.5" fill="#e0f2fe"/>
+  <!-- Front matte gunmetal X-triangle -->
+  <path d="M 32 41.5 L 56.5 53.5 Q 32 51.5 7.5 53.5 Z"
+        fill="url(#frontPlate)" stroke="#cbd5e1" stroke-opacity="0.48" stroke-width="0.85"/>
 
-  <!-- Front LED bar -->
-  <rect x="22" y="48.5" width="20" height="3.8" rx="1.9" fill="#04070e" stroke="#475569" stroke-width="0.7"/>
-  <circle cx="26.5" cy="50.4" r="1.35" fill="#ffffff"/>
-  <circle cx="32" cy="50.4" r="1.35" fill="#38bdf8"/>
-  <circle cx="37.5" cy="50.4" r="1.35" fill="#ffffff"/>
+  <!-- Iconic slim white front LED strip -->
+  <ellipse cx="32" cy="49.5" rx="16" ry="3.2" fill="url(#ledGlow)" fill-opacity="0.6"/>
+  <line x1="19" y1="49.5" x2="45" y2="49.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
 </svg>
