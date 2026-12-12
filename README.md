@@ -1,3 +1,17 @@
+## Netgear Nighthawk X10 R9000 (`alpine/al31400`) — OpenWrt Main
+
+Custom OpenWrt `main` (Linux 6.18) firmware for **Netgear Nighthawk X10 R9000** on the `alpine/al31400` subtarget with `luci-app-r9000`, fan control, 10G SFP+, Argon v3.2.1, and full OpenSSL stack.
+
+☕ **Support this project:** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
+
+<p>
+  <a href="https://buycoffee.to/jaroslaw-huba" target="_blank" rel="noopener noreferrer">
+    <img src="docs/buycoffee-qr.png" alt="BuyCoffee.to QR — Jaroslaw Huba" width="180" />
+  </a>
+</p>
+
+---
+
 ![OpenWrt logo](include/logo.png)
 
 OpenWrt Project is a Linux operating system targeting embedded devices. Instead
