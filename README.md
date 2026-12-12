@@ -1,10 +1,10 @@
 ## Banana Pi BPI-R4 — OpenWrt Main
 
-☕ **Wesprzyj projekt / Support this project:** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
+☕ **Support this project:** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
 
 <p>
   <a href="https://buycoffee.to/jaroslaw-huba" target="_blank" rel="noopener noreferrer">
-    <img src="docs/buycoffee-qr.png" alt="BuyCoffee.to QR — Jarosław Huba" width="180" />
+    <img src="docs/buycoffee-qr.png" alt="BuyCoffee.to QR — Jaroslaw Huba" width="180" />
   </a>
 </p>
 
