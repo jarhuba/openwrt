@@ -1,4 +1,4 @@
-## Xiaomi Redmi AX6000 — OpenWrt Main
+## Xiaomi AX6000 (RA72 / IPQ5018) — OpenWrt Main
 
 ☕ **Support this project:** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
 
