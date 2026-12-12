@@ -1,3 +1,37 @@
+# OpenWrt Custom Router Builds (`jarhuba/openwrt`)
+
+Custom, hardware-tuned OpenWrt firmware branches with automated GitHub Actions builds, custom LuCI hardware dashboards, and verified releases for multiple routers.
+
+## Supported Routers & Branches (Alphabetical)
+
+| Router | Branch | Target / SoC | OpenWrt / Kernel | Key Highlights |
+| --- | --- | --- | --- | --- |
+| **Banana Pi BPI-R4** | [`bananapi-bpi-r4-main`](https://github.com/jarhuba/openwrt/tree/bananapi-bpi-r4-main) | `mediatek/filogic` (MT7988A, 4 GiB RAM) | `main` / Linux 6.18 | Wi-Fi 7 BE14, 2× 10G SFP+, 4× GbE, NVMe & Docker ready, Argon v3.2.1, 100% OpenSSL |
+| **Linksys WRT54GL v1.0/v1.1** | [`linksys-wrt54gl-24.10`](https://github.com/jarhuba/openwrt/tree/linksys-wrt54gl-24.10) | `bcm47xx/legacy` (BCM5352E, 4 MiB Flash / 16 MiB RAM) | `24.10` / Linux 6.6.164 | WPA2/WPA3-SAE + 802.11r/v/w, tuned `zsmalloc` + 8 MiB ZRAM, 64 KiB SquashFS + 320 KiB JFFS2, Argon Tiny, PL/EN, live Web Console, interactive Front/Back SVG + CFE `clkfreq` CPU OC, [Hardware Mods Guide](https://github.com/jarhuba/openwrt/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md) |
+| **Netgear Nighthawk X10 R9000** *(25.12)* | [`netgear-r9000-25.12`](https://github.com/jarhuba/openwrt/tree/netgear-r9000-25.12) | `alpine/generic` (AL31400) | `25.12.6` / Linux 6.12 | `luci-app-r9000` interactive X-chassis dashboard, PWM fan hysteresis control, LED night mode, 10G SFP+, USB NAS & RTL-SDR, Argon v3.2.1, full OpenSSL |
+| **Netgear Nighthawk X10 R9000** *(main)* | [`netgear-r9000-main`](https://github.com/jarhuba/openwrt/tree/netgear-r9000-main) | `alpine/generic` (AL31400) | `main` / Linux 6.18 | Latest OpenWrt `main` tracking branch with `luci-app-r9000`, Argon v3.2.1, full OpenSSL |
+| **Netgear Nighthawk X10 R9000** *(al31400)* | [`netgear-r9000-main-al31400`](https://github.com/jarhuba/openwrt/tree/netgear-r9000-main-al31400) | `alpine/al31400` (AL31400) | `main` / Linux 6.18 | Next-gen `alpine/al31400` subtarget port for R9000 with `luci-app-r9000`, Argon v3.2.1, full OpenSSL |
+| **Xiaomi AX6000 (RA72)** | [`xiaomi-ax6000-main`](https://github.com/jarhuba/openwrt/tree/xiaomi-ax6000-main) | `qualcommax/ipq50xx` (IPQ5018) | `main` / Linux 6.18 | Custom `ipq50xx` build with LuCI (PL/EN), 100% OpenSSL stack |
+
+## Downloads & Documentation
+
+- 📦 **Firmware Releases:** [GitHub Releases](https://github.com/jarhuba/openwrt/releases)
+- 🔧 **Linksys WRT54GL v1.1 Hardware Upgrade & Modding Guide:** [docs/WRT54GL-HARDWARE-MODS.md](https://github.com/jarhuba/openwrt/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md)
+
+## Support This Project
+
+If these builds or hardware guides helped revive or supercharge your router, you can buy me a coffee:
+
+☕ **[buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)** *(Visa/Mastercard, Apple Pay, Google Pay, BLIK)*
+
+<p>
+  <a href="https://buycoffee.to/jaroslaw-huba" target="_blank" rel="noopener noreferrer">
+    <img src="docs/buycoffee-qr.png" alt="BuyCoffee.to QR — Jaroslaw Huba" width="180" />
+  </a>
+</p>
+
+---
+
 ![OpenWrt logo](include/logo.png)
 
 OpenWrt Project is a Linux operating system targeting embedded devices. Instead
