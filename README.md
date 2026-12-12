@@ -1,7 +1,7 @@
 ## Xiaomi AX6000 (RA72 / IPQ5018) — OpenWrt Main
 
 <p align="center">
-  <img src="docs/img/ax6000.svg" alt="Xiaomi AX6000 (RA72) LuCI Hardware Panel" width="780" />
+  <img src="docs/img/ax6000-card.svg" alt="Xiaomi AX6000 (RA72) LuCI Hardware Panel" width="780" />
 </p>
 
 ### Credits & Upstream Attribution
