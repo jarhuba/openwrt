@@ -9,5 +9,16 @@
 		"depends": {
 			"acl": [ "luci-app-wrt54gl" ]
 		}
+	},
+	"admin/status/console": {
+		"title": "Console",
+		"order": 5,
+		"action": {
+			"type": "view",
+			"path": "wrt54gl/console"
+		},
+		"depends": {
+			"acl": [ "luci-app-wrt54gl" ]
+		}
 	}
 }

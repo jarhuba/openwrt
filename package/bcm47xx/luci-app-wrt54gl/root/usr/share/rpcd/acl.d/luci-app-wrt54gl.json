@@ -1,14 +1,14 @@
 {
 	"luci-app-wrt54gl": {
-		"description": "Grant access to Linksys WRT54GL hardware status and LED control",
+		"description": "Grant access to Linksys WRT54GL hardware status, LED control, live logs, and web console",
 		"read": {
 			"ubus": {
-				"luci.wrt54gl": [ "get_status" ]
+				"luci.wrt54gl": [ "get_status", "get_logs" ]
 			}
 		},
 		"write": {
 			"ubus": {
-				"luci.wrt54gl": [ "set_led" ]
+				"luci.wrt54gl": [ "set_led", "exec_cmd" ]
 			}
 		}
 	}

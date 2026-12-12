@@ -72,7 +72,7 @@ CONFIG_KERNEL_SWAP=y
 # CONFIG_PACKAGE_kmod-pppox is not set
 # CONFIG_PACKAGE_kmod-slhc is not set
 # CONFIG_PACKAGE_kmod-lib-crc-ccitt is not set
-# CONFIG_PACKAGE_logd is not set
+CONFIG_PACKAGE_logd=y
 # CONFIG_PACKAGE_uclient-fetch is not set
 # CONFIG_PACKAGE_libuclient is not set
 # CONFIG_PACKAGE_libustream-mbedtls is not set

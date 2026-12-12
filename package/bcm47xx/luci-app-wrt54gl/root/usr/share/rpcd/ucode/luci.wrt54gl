@@ -178,6 +178,53 @@ const methods = {
 			}
 			return { ok: false, error: 'invalid state' };
 		}
+	},
+	get_logs: {
+		args: { source: '', lines: 120 },
+		call: function(req) {
+			let src = req.args?.source || 'syslog';
+			let n = +(req.args?.lines || 120);
+			if (n < 10) n = 10;
+			if (n > 250) n = 250;
+			let cmd = (src == 'dmesg')
+				? `dmesg 2>&1 | tail -n ${n}`
+				: `if [ -x /sbin/logread ]; then /sbin/logread -l ${n} 2>&1; else echo 'logread not available'; fi`;
+			let fd = popen(cmd);
+			if (!fd) return { ok: false, out: 'popen failed' };
+			let out = fd.read(32768) || '';
+			let trunc = (length(out) >= 32768);
+			fd.close();
+			return { ok: true, source: src, out, truncated: trunc };
+		}
+	},
+	exec_cmd: {
+		args: { cmd: '' },
+		call: function(req) {
+			let raw = trim(req.args?.cmd || '');
+			if (!length(raw))
+				return { ok: false, code: 1, out: '' };
+			if (length(raw) > 512)
+				return { ok: false, code: 1, out: 'Command too long (max 512 chars)' };
+			let sq = "'" + replace(raw, "'", "'\\''") + "'";
+			let wrapped =
+				`sh -c ${sq} </dev/null 2>&1 & ` +
+				`p=$!; ` +
+				`( sleep 8 & s=$!; trap 'kill $s 2>/dev/null; exit 0' TERM; wait $s; ` +
+				`kill -TERM $(pgrep -P $p 2>/dev/null) $p 2>/dev/null; sleep 1; ` +
+				`kill -KILL $(pgrep -P $p 2>/dev/null) $p 2>/dev/null ) </dev/null >/dev/null 2>&1 & ` +
+				`w=$!; wait $p; rc=$?; kill -TERM $w 2>/dev/null; exit $rc`;
+			let fd = popen(wrapped);
+			if (!fd)
+				return { ok: false, code: 127, out: 'Failed to start command' };
+			let out = '';
+			let chunk;
+			while (length(out) < 32768 && (chunk = fd.read(4096)) != null && length(chunk) > 0)
+				out += chunk;
+			let trunc = (length(out) >= 32768);
+			let code = fd.close();
+			if (code == null) code = 0;
+			return { ok: (code == 0), code, out, truncated: trunc };
+		}
 	}
 };
 
