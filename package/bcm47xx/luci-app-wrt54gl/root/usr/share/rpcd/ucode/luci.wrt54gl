@@ -40,6 +40,40 @@ let cache_overlay = null;
 let cache_overlay_ts = -999;
 let cache_ports = null;
 let cache_ports_ts = -999;
+let cache_cpu = null;
+let cache_cpu_ts = -999;
+
+function get_cpu(now) {
+	if (cache_cpu != null && (now - cache_cpu_ts) < 60)
+		return cache_cpu;
+	let ci = readfile('/proc/cpuinfo') || '';
+	let bm = match(ci, /BogoMIPS[ \t]*:[ \t]*([0-9.]+)/);
+	let bogomips = bm ? +bm[1] : 0;
+	let clkfreq = null;
+	let sdram_ncdl = null;
+	let fd = popen('nvram get clkfreq 2>/dev/null; echo "---"; nvram get sdram_ncdl 2>/dev/null');
+	if (fd) {
+		let parts = split(fd.read('all') || '', '---');
+		fd.close();
+		let cf = trim(parts[0] || '');
+		let m = match(cf, /^([0-9]+)/);
+		if (m) clkfreq = +m[1];
+		let nd = trim(parts[1] || '');
+		if (length(nd)) sdram_ncdl = nd;
+	}
+	// On BCM5352E (BMIPS3300), BogoMIPS tracks real PLL CPU MHz closely (~199.1 @ 200 MHz)
+	let actual_mhz = bogomips > 100 ? int(bogomips + 1.5) : (clkfreq || 200);
+	// Snap actual_mhz to known BCM5352E CFE steps when within +-3 MHz
+	for (let step in [200, 212, 216, 225, 238, 250]) {
+		if (actual_mhz >= step - 3 && actual_mhz <= step + 3) {
+			actual_mhz = step;
+			break;
+		}
+	}
+	cache_cpu = { bogomips, actual_mhz, clkfreq: clkfreq || actual_mhz, sdram_ncdl };
+	cache_cpu_ts = now;
+	return cache_cpu;
+}
 
 function get_overlay(now) {
 	if (cache_overlay != null && (now - cache_overlay_ts) < 60)
@@ -183,8 +217,32 @@ const methods = {
 				ports: get_switch_ports(now),
 				wifi: get_wifi(),
 				wifi_disabled: get_wifi_disabled(),
-				temps: get_temps()
+				temps: get_temps(),
+				cpu: get_cpu(now)
 			};
+		}
+	},
+	set_clkfreq: {
+		args: { mhz: 200, reboot: false },
+		call: function(req) {
+			let mhz = +(req.args?.mhz || 0);
+			let allowed = [200, 216, 225, 238, 250];
+			if (index(allowed, mhz) < 0)
+				return { ok: false, error: 'Unsupported frequency (allowed: 200, 216, 225, 238, 250 MHz)' };
+			let fd = popen(`nvram set clkfreq=${mhz} && nvram set sdram_ncdl=0x0 && nvram commit 2>&1`);
+			if (!fd)
+				return { ok: false, error: 'Failed to invoke nvram' };
+			let out = fd.read(4096) || '';
+			let rc = fd.close();
+			if (rc != 0)
+				return { ok: false, error: trim(out) || ('nvram exit ' + rc) };
+			cache_cpu_ts = -999;
+			let do_reboot = (req.args?.reboot === true || req.args?.reboot === 1 || req.args?.reboot === '1');
+			if (do_reboot) {
+				let rfd = popen('( sleep 1; /sbin/reboot ) </dev/null >/dev/null 2>&1 &');
+				if (rfd) rfd.close();
+			}
+			return { ok: true, clkfreq: mhz, sdram_ncdl: '0x0', rebooting: do_reboot };
 		}
 	},
 	toggle_wifi: {

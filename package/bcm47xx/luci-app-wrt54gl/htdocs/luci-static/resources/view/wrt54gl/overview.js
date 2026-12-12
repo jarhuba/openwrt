@@ -21,6 +21,20 @@ var callReboot = rpc.declare({
 	method: 'reboot'
 });
 
+var callSetClkfreq = rpc.declare({
+	object: 'luci.wrt54gl',
+	method: 'set_clkfreq',
+	params: [ 'mhz', 'reboot' ]
+});
+
+var OC_STEPS = [
+	{ mhz: 200, tag: 'Fabryczne (stock)', desc: '100 MHz SDRAM — domyślne taktowanie' },
+	{ mhz: 216, tag: '+8% (bezpieczne)', desc: '108 MHz SDRAM — stabilne bez radiatora' },
+	{ mhz: 225, tag: '+12,5% (łagodne OC)', desc: '112,5 MHz SDRAM — zwykle stabilne bez radiatora' },
+	{ mhz: 238, tag: '+19% (mocne OC)', desc: '119 MHz SDRAM — wyższe grzanie, testuj ostrożnie' },
+	{ mhz: 250, tag: '+25% (maks. CFE)', desc: '125 MHz SDRAM — zalecany radiator na BCM5352E' }
+];
+
 function fmtUptime(s) {
 	var d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
 	return (d ? d + 'd ' : '') + h + 'h ' + m + 'm';
@@ -178,12 +192,21 @@ function buildFrontSvg(st, wifiBusy) {
 		? ('WLAN: ' + (st.wifi[0].ssid || 'AP') + ' (ch ' + st.wifi[0].channel + ', klientów: ' + st.wifi[0].clients + ') — kliknij, aby wyłączyć')
 		: 'WLAN: wyłączone — kliknij, aby włączyć Wi-Fi';
 
-	var tempBadge = '';
-	if (st.temps && st.temps.length) {
-		var tStr = st.temps.map(function(t) { return Math.round(t.c) + '°C'; }).join(' / ');
-		tempBadge = '<g><rect x="276" y="135" width="88" height="16" rx="8" fill="#0f172a" fill-opacity="0.72" stroke="#38bdf8" stroke-width="0.8"/>' +
-			'<text x="320" y="146" text-anchor="middle" font-size="9" font-weight="700" font-family="system-ui,sans-serif" fill="#7dd3fc">' + tStr + '</text></g>';
-	}
+	var cpu = st.cpu || {};
+	var actMhz = cpu.actual_mhz || 200;
+	var cfgMhz = cpu.clkfreq || actMhz;
+	var ocPending = (cfgMhz !== actMhz);
+	var clkStroke = actMhz >= 238 ? '#f59e0b' : (actMhz > 200 ? '#10b981' : '#38bdf8');
+	var clkTextColor = actMhz >= 238 ? '#fcd34d' : (actMhz > 200 ? '#6ee7b7' : '#7dd3fc');
+	var clkLabel = '⚡ ' + actMhz + ' MHz' + (ocPending ? (' → ' + cfgMhz + '*') : '');
+	if (st.temps && st.temps.length)
+		clkLabel += ' · ' + Math.round(st.temps[0].c) + '°C';
+	var clkW = Math.max(96, clkLabel.length * 6.4 + 20);
+	var clkBadge = '<g class="wrt-btn" data-act="open-oc">' +
+		'<title>Taktowanie CPU BCM5352E: ' + actMhz + ' MHz (' + (cpu.bogomips ? cpu.bogomips.toFixed(1) + ' BogoMIPS, ' : '') + 'NVRAM clkfreq=' + cfgMhz + ') — kliknij, aby zmienić częstotliwość</title>' +
+		'<rect x="' + (320 - clkW / 2) + '" y="135" width="' + clkW + '" height="18" rx="9" fill="#0b1222" fill-opacity="0.82" stroke="' + clkStroke + '" stroke-width="1"/>' +
+		'<text x="320" y="147" text-anchor="middle" font-size="9.2" font-weight="700" font-family="system-ui,sans-serif" fill="' + clkTextColor + '">' + clkLabel + '</text>' +
+	'</g>';
 
 	return '<svg viewBox="0 0 640 258" style="max-width:640px;width:100%;height:auto;display:block;margin:0 auto;user-select:none">' +
 		svgDefs() +
@@ -193,7 +216,7 @@ function buildFrontSvg(st, wifiBusy) {
 		'<text x="92" y="149" font-size="15" font-weight="800" letter-spacing="0.8" font-family="system-ui,sans-serif" fill="#f8fafc">LINKSYS<tspan font-size="8" baseline-shift="super">®</tspan></text>' +
 		'<text x="548" y="146" text-anchor="end" font-size="11.5" font-weight="700" letter-spacing="0.4" font-family="system-ui,sans-serif" fill="#dbeafe">WRT54GL</text>' +
 		'<text x="548" y="155" text-anchor="end" font-size="7.2" font-family="system-ui,sans-serif" fill="#93c5fd">Wireless-G Broadband Router</text>' +
-		tempBadge +
+		clkBadge +
 		// Glossy black recessed front faceplate
 		'<rect x="86" y="158" width="468" height="58" rx="9" fill="url(#wrt-face)" stroke="#334155" stroke-width="1"/>' +
 		'<rect x="90" y="162" width="460" height="50" rx="6" fill="none" stroke="#1e293b" stroke-width="0.8"/>' +
@@ -341,6 +364,76 @@ return view.extend({
 		]);
 	},
 
+	openOverclockModal: function(st) {
+		var self = this;
+		var cpu = (st && st.cpu) || {};
+		var actMhz = cpu.actual_mhz || 200;
+		var selected = cpu.clkfreq || actMhz;
+		var stepEls = [];
+
+		var updateSelection = function(mhz) {
+			selected = mhz;
+			stepEls.forEach(function(item) {
+				var active = (item.mhz === selected);
+				item.el.style.borderColor = active ? '#2563eb' : 'var(--border-color,#cbd5e1)';
+				item.el.style.background = active ? 'rgba(37,99,235,0.12)' : 'transparent';
+			});
+		};
+
+		var list = E('div', { style: 'display:flex;flex-direction:column;gap:6px;margin:10px 0' }, OC_STEPS.map(function(s) {
+			var row = E('div', {
+				style: 'display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border-color,#cbd5e1);cursor:pointer',
+				click: function() { updateSelection(s.mhz); }
+			}, [
+				E('div', {}, [
+					E('strong', { style: 'font-size:14px' }, s.mhz + ' MHz'),
+					E('span', { style: 'margin-left:8px;font-size:12px;opacity:.85' }, s.tag),
+					E('div', { style: 'font-size:11px;opacity:.7;margin-top:2px' }, s.desc)
+				]),
+				E('span', { style: 'font-size:11px;font-weight:700;opacity:.8' },
+					s.mhz === actMhz ? 'AKTYWNE' : '')
+			]);
+			stepEls.push({ mhz: s.mhz, el: row });
+			return row;
+		}));
+		updateSelection(selected);
+
+		var apply = function(doReboot) {
+			ui.hideModal();
+			callSetClkfreq(selected, doReboot).then(function(res) {
+				if (res && res.ok) {
+					ui.addNotification(null, E('p', {},
+						doReboot
+							? ('Zapisano clkfreq=' + selected + ' i sdram_ncdl=0x0 w NVRAM. Router restartuje się (ok. 45 s)...')
+							: ('Zapisano clkfreq=' + selected + ' i sdram_ncdl=0x0 w NVRAM. Nowe taktowanie zadziała po restarcie.')),
+						'info');
+					if (!doReboot)
+						callStatus().then(function(next) { self.redraw(next); });
+				} else {
+					ui.addNotification(null, E('p', {}, 'Błąd zapisu NVRAM: ' + (res && res.error ? res.error : 'nieznany błąd')), 'danger');
+				}
+			}).catch(function(e) {
+				ui.addNotification(null, E('p', {}, 'Błąd RPC: ' + (e.message || e)), 'danger');
+			});
+		};
+
+		ui.showModal('Taktowanie CPU — Broadcom BCM5352E (CFE NVRAM)', [
+			E('div', { style: 'font-size:12.5px;margin-bottom:6px' },
+				'Aktualny zegar: ' + actMhz + ' MHz' +
+				(cpu.bogomips ? (' (' + cpu.bogomips.toFixed(2) + ' BogoMIPS)') : '') +
+				' · NVRAM clkfreq=' + (cpu.clkfreq || actMhz) +
+				(cpu.sdram_ncdl ? (' · sdram_ncdl=' + cpu.sdram_ncdl) : '')),
+			list,
+			E('div', { style: 'font-size:11.5px;padding:8px 10px;border-radius:6px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);margin-bottom:12px' },
+				'Bezpieczeństwo: przy zapisie automatycznie ustawiane jest sdram_ncdl=0x0, aby bootloader CFE bezpiecznie przekalibrował opóźnienia SDRAM po restarcie. Podnoś taktowanie stopniowo (200 → 216 → 225 → 238 → 250 MHz).'),
+			E('div', { 'class': 'right', style: 'display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end' }, [
+				E('button', { 'class': 'btn cbi-button-neutral', click: ui.hideModal }, 'Anuluj'),
+				E('button', { 'class': 'btn cbi-button-neutral', click: function() { apply(false); } }, 'Zapisz w NVRAM'),
+				E('button', { 'class': 'btn cbi-button-action', click: function() { apply(true); } }, 'Zapisz i restartuj')
+			])
+		]);
+	},
+
 	handleSvgClick: function(ev) {
 		var el = ev.target;
 		while (el && el !== ev.currentTarget) {
@@ -348,6 +441,8 @@ return view.extend({
 			if (act) {
 				if (act === 'toggle-wifi' && this.lastStatus)
 					this.triggerWifiToggle(this.lastStatus);
+				else if (act === 'open-oc' && this.lastStatus)
+					this.openOverclockModal(this.lastStatus);
 				else if (act === 'reboot')
 					this.confirmReboot();
 				else if (act === 'open-wifi')
@@ -379,6 +474,9 @@ return view.extend({
 		var upPorts = (st.ports || []).filter(function(p) { return p.up; }).length;
 		var wifiUp = (st.wifi || []).length > 0;
 		var temps = st.temps || [];
+		var cpu = st.cpu || {};
+		var actMhz = cpu.actual_mhz || 200;
+		var cfgMhz = cpu.clkfreq || actMhz;
 
 		var sideBar = E('div', { style: 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px' }, [
 			E('div', { style: 'display:flex;gap:6px' }, [
@@ -397,8 +495,12 @@ return view.extend({
 					disabled: this.wifiBusy ? 'disabled' : null,
 					click: function() { self.triggerWifiToggle(st); }
 				}, this.wifiBusy ? 'Wi-Fi: przełączanie...' : (wifiUp ? 'Wi-Fi: WŁĄCZONE' : 'Wi-Fi: WYŁĄCZONE')),
+				E('button', {
+					'class': 'btn ' + (actMhz > 200 ? 'cbi-button-action' : 'cbi-button-neutral'),
+					click: function() { self.openOverclockModal(st); }
+				}, '⚡ CPU: ' + actMhz + ' MHz' + (cfgMhz !== actMhz ? (' → ' + cfgMhz + '*') : '')),
 				E('span', { style: 'font-size:12px;opacity:.75;padding:0 4px' },
-					'LAN: ' + upPorts + '/5 UP · RAM wolne: ' + fmtKB(m.avail || m.free || 0))
+					'LAN: ' + upPorts + '/5 UP · RAM: ' + fmtKB(m.avail || m.free || 0))
 			])
 		]);
 
@@ -410,8 +512,8 @@ return view.extend({
 
 		var hint = E('div', { style: 'text-align:center;font-size:12px;opacity:.7;margin-bottom:10px' },
 			this.side === 'front'
-				? 'Kliknij przycisk Cisco (SES) lub diodę WLAN, aby przełączyć Wi-Fi · Kliknij diody 1–4/INTERNET → Switch · Kliknij anteny → Wireless'
-				: 'Kliknij przycisk RESET (po lewej), aby zrestartować router · Kliknij port RJ-45 → Switch · Kliknij anteny → Wireless');
+				? 'Kliknij przycisk Cisco (SES) lub WLAN → przełącz Wi-Fi · Kliknij ⚡ MHz → taktowanie CPU · Kliknij 1–4/INTERNET → Switch'
+				: 'Kliknij przycisk RESET (po lewej) → bezpieczny Reboot · Kliknij port RJ-45 → Switch · Kliknij anteny → Wireless');
 
 		var portRows = (st.ports || []).map(function(p) {
 			var name = p.port === 4 ? 'Internet / WAN (Port 4)' : 'LAN ' + (4 - p.port) + ' (Port ' + p.port + ')';
@@ -439,7 +541,7 @@ return view.extend({
 				svgWrap,
 				hint,
 				E('table', { 'class': 'table' }, [
-					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left', width: '33%' }, 'Model / CPU'), E('td', { 'class': 'td left' }, (st.model || 'Linksys WRT54GL') + ' — BCM5352E @ 200 MHz (BMIPS3300)') ]),
+					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left', width: '33%' }, 'Model / CPU'), E('td', { 'class': 'td left' }, (st.model || 'Linksys WRT54GL') + ' — BCM5352E @ ' + actMhz + ' MHz' + (cpu.bogomips ? (' (' + cpu.bogomips.toFixed(1) + ' BogoMIPS)') : '') + (cfgMhz !== actMhz ? (' [po restarcie: ' + cfgMhz + ' MHz]') : '')) ]),
 					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, 'Kernel / Uptime'), E('td', { 'class': 'td left' }, 'Linux ' + st.kernel + ' | Uptime: ' + fmtUptime(st.uptime || 0) + ' | Load: ' + (st.load || []).join(', ')) ]),
 					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, 'Temperatura'), E('td', { 'class': 'td left' }, tempText) ]),
 					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, 'RAM (16 MiB)'), E('td', { 'class': 'td left' }, [ fmtKB(used) + ' / ' + fmtKB(m.total || 0) + ' (dostępne: ' + fmtKB(m.avail || m.free || 0) + ')', bar(ramPct, ramPct > 85 ? '#dc2626' : '#2563eb') ]) ]),

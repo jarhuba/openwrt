@@ -75,8 +75,13 @@
 	<style>{{ css }}</style>
 	{% endif -%}
 	{% if (!is_login): %}
+	{%
+		const ov_st = stat('/www/luci-static/resources/view/wrt54gl/overview.js');
+		const cn_st = stat('/www/luci-static/resources/view/wrt54gl/console.js');
+		const js_ver = ov_st ? sprintf('%d-%d-%d', ov_st.mtime, ov_st.size, cn_st ? cn_st.size : 0) : trim(readfile('/www' + media + '/js-version', 16) ?? '1');
+	%}
 	<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}?v={{ version.luciversion }}"></script>
 	<script src="{{ resource }}/cbi.js?v={{ version.luciversion }}"></script>
-	<script src="{{ resource }}/luci.js?v={{ version.luciversion }}-argon-{{ readfile('/www' + media + '/js-version', 16) }}"></script>
+	<script src="{{ resource }}/luci.js?v={{ version.luciversion }}-{{ js_ver }}"></script>
 	{% endif %}
 </head>
