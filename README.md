@@ -4,13 +4,26 @@ Custom, heavily tuned OpenWrt 24.10 branch for stock **Linksys WRT54GL v1.1** fe
 
 - 📖 **Build & Tuning Reference:** [AGENTS.md](AGENTS.md)
 - 🔧 **Hardware Upgrade & Modding Guide:** [docs/WRT54GL-HARDWARE-MODS.md](docs/WRT54GL-HARDWARE-MODS.md)
-- ☕ **Support this project:** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
+- ❤️ **GitHub Sponsors:** [github.com/sponsors/jarhuba](https://github.com/sponsors/jarhuba)
+- ☕ **Buy Me a Coffee (International — USD / Cards / Apple & Google Pay):** [buymeacoffee.com/jarhuba](https://buymeacoffee.com/jarhuba)
+- ☕ **BuyCoffee.to (Poland — BLIK / PLN / Cards):** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
 
-<p>
-  <a href="https://buycoffee.to/jaroslaw-huba" target="_blank" rel="noopener noreferrer">
-    <img src="docs/buycoffee-qr.png" alt="BuyCoffee.to QR — Jaroslaw Huba" width="180" />
-  </a>
-</p>
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://buymeacoffee.com/jarhuba" target="_blank" rel="noopener noreferrer">
+        <img src="docs/buymeacoffee-qr.png" alt="Buy Me a Coffee QR — jarhuba" width="160" />
+      </a><br />
+      <sub><strong>Buy Me a Coffee</strong> (International)</sub>
+    </td>
+    <td align="center">
+      <a href="https://buycoffee.to/jaroslaw-huba" target="_blank" rel="noopener noreferrer">
+        <img src="docs/buycoffee-qr.png" alt="BuyCoffee.to QR — Jaroslaw Huba" width="140" />
+      </a><br />
+      <sub><strong>BuyCoffee.to</strong> (Poland / BLIK)</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 

@@ -177,12 +177,25 @@ The stock board uses a 16-bit parallel **CFI NOR Flash (`4 MiB`)** in a **TSOP-4
 
 ## ☕ Support this project
 
-If this firmware build and hardware guide helped breathe new life into your classic WRT54GL (or another router from this repository), consider buying me a coffee:
+If this firmware build and hardware guide helped breathe new life into your classic WRT54GL (or another router from this repository), consider supporting my work:
 
-👉 **[buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)**
+- ❤️ **GitHub Sponsors:** [github.com/sponsors/jarhuba](https://github.com/sponsors/jarhuba)
+- ☕ **Buy Me a Coffee (International — USD / Cards / Apple & Google Pay):** [buymeacoffee.com/jarhuba](https://buymeacoffee.com/jarhuba)
+- ☕ **BuyCoffee.to (Poland — BLIK / PLN / Cards):** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
 
-<p align="left">
-  <a href="https://buycoffee.to/jaroslaw-huba" target="_blank" rel="noopener noreferrer">
-    <img src="buycoffee-qr.png" alt="BuyCoffee.to QR — Jaroslaw Huba" width="220" />
-  </a>
-</p>
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://buymeacoffee.com/jarhuba" target="_blank" rel="noopener noreferrer">
+        <img src="buymeacoffee-qr.png" alt="Buy Me a Coffee QR — jarhuba" width="180" />
+      </a><br />
+      <sub><strong>Buy Me a Coffee</strong> (International)</sub>
+    </td>
+    <td align="center">
+      <a href="https://buycoffee.to/jaroslaw-huba" target="_blank" rel="noopener noreferrer">
+        <img src="buycoffee-qr.png" alt="BuyCoffee.to QR — Jaroslaw Huba" width="160" />
+      </a><br />
+      <sub><strong>BuyCoffee.to</strong> (Poland / BLIK)</sub>
+    </td>
+  </tr>
+</table>
