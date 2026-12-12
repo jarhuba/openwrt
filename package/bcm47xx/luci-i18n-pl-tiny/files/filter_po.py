@@ -76,12 +76,23 @@ def unquote(lines, key):
     return "".join(out).replace("\\n", "\n").replace('\\"', '"').replace("\\\\", "\\")
 
 
+# Skip strings belonging solely to uninstalled protocols/subsystems on IPv4 Dumb AP
+ABSENT_RE = re.compile(
+    r"\b(IPv6|DHCPv6|SLAAC|6in4|6to4|6rd|DS-Lite|MAP-E|MAP-T|PPPoE|PPP|L2TP|PPTP|"
+    r"WireGuard|OpenVPN|IPsec|NCM|QMI|MBIM|UMTS|GPRS|EV-DO|LTE|3G|4G|5G|modem|"
+    r"RADIUS|EAP|PEAP|TTLS|802\.1X|802\.11s|Mesh|IBSS|OCB|VRF|VXLAN|GRE|Bonding|"
+    r"LACP|nftables|iptables|conntrack|TFTP|DNSSEC|Fstab|opkg|DSL|ATM|PTM)\b",
+    re.I,
+)
+
 kept = [blocks[0]]
 for b in blocks[1:]:
     lines = b.splitlines()
     mid = unquote(lines, "msgid")
     mid_pl = unquote(lines, "msgid_plural")
     if not mid:
+        continue
+    if ABSENT_RE.search(mid):
         continue
     if mid in used or (mid_pl and mid_pl in used):
         kept.append(b)

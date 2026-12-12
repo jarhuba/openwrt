@@ -111,7 +111,7 @@ jobs:
           make defconfig
           make prereq
           echo "=== Verified key config options ==="
-          grep -E "^(CONFIG_TARGET_bcm47xx_legacy_DEVICE_linksys_wrt54gl|CONFIG_PACKAGE_kmod-b43|CONFIG_PACKAGE_hostapd-basic-mbedtls|# CONFIG_PACKAGE_libmbedtls|CONFIG_PACKAGE_luci-base|CONFIG_PACKAGE_luci-app-wrt54gl|CONFIG_PACKAGE_wrt54gl-tuning|# CONFIG_IPV6)=" .config || true
+          grep -E "^(CONFIG_TARGET_bcm47xx_legacy_DEVICE_linksys_wrt54gl|CONFIG_TARGET_SQUASHFS_BLOCK_SIZE|CONFIG_PACKAGE_kmod-b43|CONFIG_PACKAGE_hostapd-basic-mbedtls|# CONFIG_PACKAGE_libmbedtls|CONFIG_PACKAGE_luci-base|CONFIG_PACKAGE_luci-theme-argon-tiny|CONFIG_PACKAGE_luci-i18n-pl-tiny|CONFIG_PACKAGE_luci-app-wrt54gl|CONFIG_PACKAGE_logd|CONFIG_PACKAGE_wrt54gl-tuning|# CONFIG_IPV6)=" .config || true
 
       - name: Download OpenWrt sources
         run: |
@@ -153,13 +153,14 @@ jobs:
           TRX="${TARGET_BIN_DIR}/openwrt-bcm47xx-legacy-linksys_wrt54gl-squashfs.trx"
           BIN="${TARGET_BIN_DIR}/openwrt-bcm47xx-legacy-linksys_wrt54gl-squashfs.bin"
           if [ ! -f "${TRX}" ] || [ ! -f "${BIN}" ]; then
-            echo "::error::Expected WRT54GL images missing in ${TARGET_BIN_DIR} (check IMAGE_SIZE 3457k budget!)"
+            echo "::error::Expected WRT54GL images missing in ${TARGET_BIN_DIR} (check IMAGE_SIZE 3461k budget!)"
             ls -la "${TARGET_BIN_DIR}" || true
             exit 1
           fi
 
           TRX_SIZE="$(stat -c%s "${TRX}")"
           echo "WRT54GL TRX size: ${TRX_SIZE} bytes (max 3544064 bytes to preserve >=320 KiB JFFS2 overlay)"
+          staging_dir/host/bin/otrx check "${TRX}"
           [ "${TRX_SIZE}" -le 3544064 ]
 
           cp -v "${TRX}" "${BIN}" release-assets/
@@ -200,12 +201,14 @@ jobs:
           {
             echo "## Linksys WRT54GL v1.0/v1.1 (4 MiB Flash / 16 MiB RAM) — OpenWrt ${OPENWRT_VERSION}"
             echo ""
-            echo "- **OpenWrt:** \`${OPENWRT_VERSION}\` (\`${OPENWRT_REV}\`)"
-            echo "- **Linux kernel:** \`${LINUX_VERSION}\` (diet \`-Os\`, \`SLUB_TINY\`, \`BASE_SMALL\`, built-in 8 MiB \`ZRAM\` LZO-RLE)"
-            echo "- **BMIPS3300/SSB stability fixes:** VIPT cache-alias workaround, post-DMA L1 + RAC flush, \`b44\`/\`b43\` RX SKB tailroom + \`b44\` copybreak & 64-slot RX ring, \`gpio-wdt\` guard"
-            echo "- **Wi-Fi 802.11b/g:** \`kmod-b43\` (SSB + G-PHY + rev 9 microcode only) + \`hostapd-basic-mbedtls\` with static GC-linked \`libmbedcrypto.a\` (**WPA2-PSK + WPA3-SAE + 802.11r + 802.11v + 802.11w**, zero \`libmbedtls.so\` in flash!)"
-            echo "- **Web UI:** Modern client-side LuCI HTTP (\`uhttpd\` no-TLS + \`rpcd\` + \`luci-base\`/\`status\`/\`network\`/\`system\`) + \`luci-app-wrt54gl\` (blue/black dual-antenna SVG, favicon, RAM/ZRAM/JFFS2/switch/Wi-Fi telemetry, LED controls)"
-            echo "- **Role:** 5-port 10/100 Dumb AP + Switch"
+            echo "- **OpenWrt:** \`${OPENWRT_VERSION}\` (\`${OPENWRT_REV}\`), 64 KiB SquashFS + full **320 KiB** writable JFFS2 \`/overlay\`"
+            echo "- **Linux kernel:** \`${LINUX_VERSION}\` (\`-Os\`, \`SLUB_TINY\`, \`BASE_SMALL\`, \`CRC32_SARWATE\`, tuned \`zsmalloc\` 128B classes + built-in 8 MiB \`ZRAM\` LZO-RLE)"
+            echo "- **BMIPS3300/SSB stability fixes:** VIPT cache-alias workaround, post-DMA L1 + RAC flush, \`b44\`/\`b43\` RX SKB tailroom, \`b44\` copybreak & 64-slot RX ring, \`b43\` 64-slot TX ring, \`gpio-wdt\` guard"
+            echo "- **Wi-Fi 802.11b/g:** \`kmod-b43\` (SSB + G-PHY + rev 9 microcode only) + \`hostapd-basic-mbedtls\` with static GC-linked \`libmbedcrypto.a\` (**WPA2-PSK + WPA3-SAE + 802.11r + 802.11v + 802.11w**, zero \`libmbedtls.so\` in flash)"
+            echo "- **Web UI & Localization:** Resident \`uhttpd-mod-ucode\` + **Argon Tiny** (Light/Dark/Auto, 24h static caching + automatic JS/translation cache-busting) + **Full Polish & English** (\`luci-i18n-pl-tiny\`) + \`logd\` (\`-S 16\`)"
+            echo "- **WRT54GL Panel & Console (\`luci-app-wrt54gl\`):** Interactive side-by-side Front/Back WRT54GL vector SVG, clickable Cisco SES & WLAN Wi-Fi toggle, clickable \`⚡ MHz\` CFE \`clkfreq\` CPU overclock modal (200/216/225/238/250 MHz with automatic \`sdram_ncdl=0x0\`), clickable rear Reset reboot modal, live RJ-45 port plugs, plus **Status → Console** live \`logread\`/\`dmesg\` viewer & zero-daemon shell console"
+            echo "- **Hardware Upgrade Guide:** [docs/WRT54GL-HARDWARE-MODS.md](https://github.com/jarhuba/openwrt-r9000/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md)"
+            echo "- **Support this project:** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)"
             echo ""
             echo "### Artifacts & SHA-256 Checksums"
             echo ""
@@ -249,6 +252,7 @@ jobs:
           else
             gh release create "${RELEASE_TAG}" release-assets/* \
               --target "${GITHUB_SHA}" \
+              --latest=false \
               --title "Linksys WRT54GL OpenWrt ${OPENWRT_VERSION} (${RELEASE_TAG})" \
               --notes-file release-notes.md
           fi
