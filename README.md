@@ -1,7 +1,7 @@
 ## Linksys WRT54GL v1.1 — OpenWrt 24.10 (Linux 6.6.164, 4 MiB Flash / 16 MiB RAM)
 
 <p align="center">
-  <img src="docs/img/wrt54gl-dual.svg" alt="Linksys WRT54GL v1.1 Front &amp; Back LuCI Hardware Panel" width="880" />
+  <img src="docs/img/wrt54gl-dual-card.svg" alt="Linksys WRT54GL v1.1 Front &amp; Back LuCI Hardware Panel" width="880" />
 </p>
 
 Custom, heavily tuned OpenWrt 24.10 branch for stock **Linksys WRT54GL v1.1** featuring Linux `6.6.164`, full **WPA2/WPA3-SAE + 802.11r/k/v/w** Wi-Fi (`b43` + `hostapd-basic-mbedtls`), `zsmalloc` 16 MiB RAM tuning, 64 KiB SquashFS + 320 KiB JFFS2, **Argon Tiny** theme, full **PL/EN** localization, live **Web Console & Logs**, and an interactive Front/Back WRT54GL panel with safe CFE `clkfreq` CPU overclocking.
