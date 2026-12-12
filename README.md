@@ -1,5 +1,9 @@
 ## Netgear Nighthawk X10 R9000 (`alpine/al31400`) — OpenWrt Main
 
+<p align="center">
+  <img src="docs/img/r9000.svg" alt="Netgear Nighthawk X10 R9000 LuCI Hardware Panel" width="780" />
+</p>
+
 Custom OpenWrt `main` (Linux 6.18) firmware for **Netgear Nighthawk X10 R9000** on the `alpine/al31400` subtarget with `luci-app-r9000`, fan control, 10G SFP+, Argon v3.2.1, and full OpenSSL stack.
 
 ### Credits & Upstream Attribution
