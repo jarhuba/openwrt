@@ -1,5 +1,9 @@
 ## Netgear R9000 — OpenWrt Main
 
+<p align="center">
+  <img src="docs/img/r9000.svg" alt="Netgear Nighthawk X10 R9000 LuCI Hardware Panel" width="780" />
+</p>
+
 ### Credits & Upstream Attribution
 
 This branch builds upon **[OpenWrt (`openwrt/openwrt`)](https://github.com/openwrt/openwrt)** (`GPL-2.0`) and preserves original licenses, copyright headers, and git history from:
