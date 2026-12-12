@@ -4,6 +4,18 @@ Custom, heavily tuned OpenWrt 24.10 branch for stock **Linksys WRT54GL v1.1** fe
 
 - 📖 **Build & Tuning Reference:** [AGENTS.md](AGENTS.md)
 - 🔧 **Hardware Upgrade & Modding Guide:** [docs/WRT54GL-HARDWARE-MODS.md](docs/WRT54GL-HARDWARE-MODS.md)
+
+### Credits & Upstream Attribution
+
+This branch builds upon and preserves the original licenses, copyright headers, and git history of upstream open-source contributors:
+- **[OpenWrt Project](https://github.com/openwrt/openwrt)** (`GPL-2.0` / `Apache-2.0`) — base OS, LuCI core & Polish translations (`luci-i18n-pl-tiny` filters `feeds/luci` at build time), `hostapd`, `b43`, and kernel infrastructure.
+- **[Jerry KuKu (`jerrykuku/luci-theme-argon`)](https://github.com/jerrykuku/luci-theme-argon)** (`Apache-2.0`) — Argon v3.2.1 theme (base for the 4 MiB flash derivative `luci-theme-argon-tiny`; see `LICENSE` & `NOTICE` inside the package).
+- **Andy Boxer** — BMIPS3300 VIPT cache-alias, post-DMA L1/RAC flush, and `b44`/`b43` RX SKB tailroom stability patches (`From:` headers preserved in `target/linux/bcm47xx/patches-6.6/` and `package/kernel/mac80211/patches/brcm/`).
+
+### Support This Project
+
+Optional donations below support integration, custom LuCI dashboards, hardware testing, and documentation maintained here. To support upstream OpenWrt directly, please see [openwrt.org/donate](https://openwrt.org/donate).
+
 - ❤️ **GitHub Sponsors:** [github.com/sponsors/jarhuba](https://github.com/sponsors/jarhuba)
 - ☕ **Buy Me a Coffee (International — USD / Cards / Apple & Google Pay):** [buymeacoffee.com/jarhuba](https://buymeacoffee.com/jarhuba)
 - ☕ **BuyCoffee.to (Poland — BLIK / PLN / Cards):** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
