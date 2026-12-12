@@ -1,0 +1,82 @@
+{%
+	import { lsdir, lstat, readfile, stat } from 'fs';
+	http.prepare_content('text/html; charset=UTF-8');
+	const mode = 'normal';
+-%}
+<!DOCTYPE html>
+<html lang="{{ dispatcher.lang }}" data-argon-mode="{{ mode }}">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{ hostname }}{{ node?.title ? ` - ${striptags(node.title)}` : '' }} - LuCI</title>
+	<meta name="robots" content="noindex, nofollow">
+	<meta name="theme-color" media="(prefers-color-scheme: light)" content="#1d4ed8">
+	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1e3a8a">
+	<link rel="icon" type="image/svg+xml" href="{{ resource }}/wrt54gl/favicon.svg">
+	<script>(function(){try{var m=localStorage.getItem('argon_mode');if(m==='light'||m==='dark'||m==='normal')document.documentElement.dataset.argonMode=m;}catch(e){}})();</script>
+	{% if (!is_login): %}
+	{%
+		const icon_dir = '/www/luci-static/argon/icon/';
+		const menu_icons = filter(lsdir(icon_dir) ?? [], name =>
+			match(name, /^[a-zA-Z0-9_-]+\.svg$/) && lstat(icon_dir + name)?.type == 'file');
+	%}
+	<meta name="argon-menu-icons" content="{{ entityencode(join(' ', menu_icons), true) }}">
+	{% endif %}
+	{%
+		const stylesheets = is_login && !auth_html && !auth_plugin ? ['base'] : ['base', 'admin'];
+	%}
+	{% for (let sheet in stylesheets): %}
+	{%
+		const st = stat('/www' + media + '/css/' + sheet + '.css');
+		const ver = st ? sprintf('%d-%d', st.mtime, st.size) : '1';
+	%}
+	<link rel="stylesheet" href="{{ media }}/css/{{ sheet }}.css?v={{ ver }}">
+	{% endfor %}
+	<style>
+		:root {
+			--light-primary: #2563eb;
+			--light-on-primary: #ffffff;
+			--dark-primary: #3b82f6;
+			--dark-on-primary: #ffffff;
+			--dark-link-color: #93c5fd;
+			--dark-focus-ring: rgba(96, 165, 250, 0.45);
+			--dark-control-focus: #60a5fa;
+			--dark-progress-fill: #3b82f6;
+			--dark-control-ring: rgba(59, 130, 246, 0.35);
+			--dark-selected-bg: rgba(59, 130, 246, 0.22);
+			--dark-selected-hover-bg: rgba(59, 130, 246, 0.32);
+			--dark-accent-ring: rgba(59, 130, 246, 0.4);
+			--dark-accent-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+			--dark-checkmark-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3e%3cpath fill='%23ffffff' d='M6.564.75l-3.59 3.612-1.538-1.55L0 4.26 2.974 7.25 8 2.193z'/%3e%3c/svg%3e");
+			--blur-radius-light: 10px;
+			--blur-opacity-light: 0.5;
+			--blur-radius-dark: 10px;
+			--blur-opacity-dark: 0.5;
+			--font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+			--font-brand: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+		}
+		.login-page .main-bg {
+			position: fixed;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+			z-index: 0;
+			background: radial-gradient(circle at 25% 25%, #2563eb 0%, #1e3a8a 45%, #0f172a 100%) !important;
+		}
+		.login-page .login-form .brand .brand-text {
+			font-family: var(--font-brand);
+			letter-spacing: 0.02em;
+		}
+	</style>
+	{% if (node?.css): %}
+	<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">
+	{% endif -%}
+	{% if (css): %}
+	<style>{{ css }}</style>
+	{% endif -%}
+	{% if (!is_login): %}
+	<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}?v={{ version.luciversion }}"></script>
+	<script src="{{ resource }}/cbi.js?v={{ version.luciversion }}"></script>
+	<script src="{{ resource }}/luci.js?v={{ version.luciversion }}-argon-{{ readfile('/www' + media + '/js-version', 16) }}"></script>
+	{% endif %}
+</head>

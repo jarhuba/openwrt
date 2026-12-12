@@ -27,6 +27,7 @@ set system.led_wlan.name='WLAN'
 set system.led_wlan.sysfs='bcm47xx:green:wlan'
 set system.led_wlan.trigger='netdev'
 set system.led_wlan.dev='phy0-ap0'
+delete system.led_wlan.mode
 add_list system.led_wlan.mode='link'
 add_list system.led_wlan.mode='tx'
 add_list system.led_wlan.mode='rx'
@@ -55,10 +56,15 @@ commit uhttpd
 EOF
 fi
 
-# Relax LuCI UI polling from 5s to 15s to cut background RPC load on 200 MHz CPU
+# Relax LuCI UI polling from 5s to 15s and select Argon Tiny theme
 if uci -q get luci.main >/dev/null; then
 	uci -q batch <<'EOF'
 set luci.main.pollinterval='15'
+set luci.themes.Argon='/luci-static/argon'
+set luci.main.mediaurlbase='/luci-static/argon'
+delete luci.themes.Bootstrap
+delete luci.themes.BootstrapDark
+delete luci.themes.BootstrapLight
 commit luci
 EOF
 fi

@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=wrt54gl-tuning
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=7
+PKG_RELEASE:=8
 PKG_LICENSE:=GPL-2.0-only
 
 include $(INCLUDE_DIR)/package.mk
@@ -42,12 +42,11 @@ rm -f \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/network/dhcp.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/nftables.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/iptables.js" \
-	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/connections.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/mounts.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/repokeys.js.o" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/include/40_dhcp.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/include/50_dsl.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/tools/dnsrecordhandlers.js" \
-	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/repokeys.js.o" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/icons/tunnel.svg" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/icons/tunnel_disabled.svg" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/icons/wireguard.svg" \
@@ -71,7 +70,15 @@ rm -f \
 	"$${IPKG_INSTROOT}/etc/modules.d/09-crypto-sha3" \
 	"$${IPKG_INSTROOT}/etc/modules.d/09-crypto-sha512" \
 	"$${IPKG_INSTROOT}/etc/modules.d/09-crypto-cmac" \
-	"$${IPKG_INSTROOT}/etc/modules.d/60-leds-gpio" || true
+	"$${IPKG_INSTROOT}/etc/modules.d/60-leds-gpio" \
+	"$${IPKG_INSTROOT}/etc/modules-boot.d/60-leds-gpio" || true
+# Deduplicate byte-identical Ethernet/port SVG icons
+if [ -f "$${IPKG_INSTROOT}/www/luci-static/resources/icons/port_up.svg" ]; then
+	ln -sf port_up.svg "$${IPKG_INSTROOT}/www/luci-static/resources/icons/ethernet.svg"
+fi
+if [ -f "$${IPKG_INSTROOT}/www/luci-static/resources/icons/port_down.svg" ]; then
+	ln -sf port_down.svg "$${IPKG_INSTROOT}/www/luci-static/resources/icons/ethernet_disabled.svg"
+fi
 exit 0
 endef
 
