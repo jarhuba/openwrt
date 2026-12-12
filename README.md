@@ -1,5 +1,13 @@
 ## Banana Pi BPI-R4 — OpenWrt Main
 
+### Credits & Upstream Attribution
+
+This branch builds upon **[OpenWrt (`openwrt/openwrt`)](https://github.com/openwrt/openwrt)** (`GPL-2.0`), **[Jerry KuKu's `luci-theme-argon` v3.2.1](https://github.com/jerrykuku/luci-theme-argon)** (`Apache-2.0`), and community MediaTek Filogic / `mt76` / SFP+ backports (including Daniel Golle and upstream Linux/OpenWrt contributors — original `From:` and `Signed-off-by:` headers preserved on all patches).
+
+### Support This Project
+
+Optional donations support custom integration, LuCI hardware dashboards, and testing here. To support upstream OpenWrt directly, visit [openwrt.org/donate](https://openwrt.org/donate).
+
 - ❤️ **GitHub Sponsors:** [github.com/sponsors/jarhuba](https://github.com/sponsors/jarhuba)
 - ☕ **Buy Me a Coffee (International — USD / Cards / Apple & Google Pay):** [buymeacoffee.com/jarhuba](https://buymeacoffee.com/jarhuba)
 - ☕ **BuyCoffee.to (Poland — BLIK / PLN / Cards):** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
