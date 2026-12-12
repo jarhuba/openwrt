@@ -479,7 +479,7 @@ return view.extend({
 				}, '⚡ CPU: ' + actMhz + ' MHz' + (cfgMhz !== actMhz ? (' → ' + cfgMhz + '*') : '')),
 				E('a', {
 					'class': 'btn cbi-button-neutral',
-					href: 'https://github.com/jarhuba/openwrt-r9000/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md',
+					href: 'https://github.com/jarhuba/openwrt/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md',
 					target: '_blank',
 					rel: 'noopener noreferrer',
 					title: _('Open WRT54GL hardware upgrade & modding guide on GitHub')

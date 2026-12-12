@@ -207,7 +207,7 @@ jobs:
             echo "- **Wi-Fi 802.11b/g:** \`kmod-b43\` (SSB + G-PHY + rev 9 microcode only) + \`hostapd-basic-mbedtls\` with static GC-linked \`libmbedcrypto.a\` (**WPA2-PSK + WPA3-SAE + 802.11r + 802.11v + 802.11w**, zero \`libmbedtls.so\` in flash)"
             echo "- **Web UI & Localization:** Resident \`uhttpd-mod-ucode\` + **Argon Tiny** (Light/Dark/Auto, 24h static caching + automatic JS/translation cache-busting) + **Full Polish & English** (\`luci-i18n-pl-tiny\`) + \`logd\` (\`-S 16\`)"
             echo "- **WRT54GL Panel & Console (\`luci-app-wrt54gl\`):** Interactive side-by-side Front/Back WRT54GL vector SVG, clickable Cisco SES & WLAN Wi-Fi toggle, clickable \`⚡ MHz\` CFE \`clkfreq\` CPU overclock modal (200/216/225/238/250 MHz with automatic \`sdram_ncdl=0x0\`), clickable rear Reset reboot modal, live RJ-45 port plugs, plus **Status → Console** live \`logread\`/\`dmesg\` viewer & zero-daemon shell console"
-            echo "- **Hardware Upgrade Guide:** [docs/WRT54GL-HARDWARE-MODS.md](https://github.com/jarhuba/openwrt-r9000/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md)"
+            echo "- **Hardware Upgrade Guide:** [docs/WRT54GL-HARDWARE-MODS.md](https://github.com/jarhuba/openwrt/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md)"
             echo "- **Support this project:** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)"
             echo ""
             echo "### Artifacts & SHA-256 Checksums"
