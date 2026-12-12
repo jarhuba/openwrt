@@ -311,3 +311,9 @@ msgstr "Nawigacja"
 
 msgid "Toggle navigation"
 msgstr "Przełącz menu"
+
+msgid "Hardware Mods"
+msgstr "Modyfikacje sprzętu"
+
+msgid "Open WRT54GL hardware upgrade & modding guide on GitHub"
+msgstr "Otwórz poradnik modyfikacji sprzętowych WRT54GL na GitHubie"

@@ -476,7 +476,14 @@ return view.extend({
 				E('button', {
 					'class': 'btn ' + (actMhz > 200 ? 'cbi-button-action' : 'cbi-button-neutral'),
 					click: function() { self.openOverclockModal(st); }
-				}, '⚡ CPU: ' + actMhz + ' MHz' + (cfgMhz !== actMhz ? (' → ' + cfgMhz + '*') : ''))
+				}, '⚡ CPU: ' + actMhz + ' MHz' + (cfgMhz !== actMhz ? (' → ' + cfgMhz + '*') : '')),
+				E('a', {
+					'class': 'btn cbi-button-neutral',
+					href: 'https://github.com/jarhuba/openwrt-r9000/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md',
+					target: '_blank',
+					rel: 'noopener noreferrer',
+					title: _('Open WRT54GL hardware upgrade & modding guide on GitHub')
+				}, '🔧 ' + _('Hardware Mods') + ' ↗')
 			]),
 			E('span', { style: 'font-size:12px;opacity:.75' },
 				'LAN: ' + upPorts + '/5 UP · ' + _('Free RAM') + ': ' + fmtKB(m.avail || m.free || 0))

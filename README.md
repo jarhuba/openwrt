@@ -1,3 +1,19 @@
+## Linksys WRT54GL v1.1 — OpenWrt 24.10 (Linux 6.6.164, 4 MiB Flash / 16 MiB RAM)
+
+Custom, heavily tuned OpenWrt 24.10 branch for stock **Linksys WRT54GL v1.1** featuring Linux `6.6.164`, full **WPA2/WPA3-SAE + 802.11r/k/v/w** Wi-Fi (`b43` + `hostapd-basic-mbedtls`), `zsmalloc` 16 MiB RAM tuning, 64 KiB SquashFS + 320 KiB JFFS2, **Argon Tiny** theme, full **PL/EN** localization, live **Web Console & Logs**, and an interactive Front/Back WRT54GL panel with safe CFE `clkfreq` CPU overclocking.
+
+- 📖 **Build & Tuning Reference:** [AGENTS.md](AGENTS.md)
+- 🔧 **Hardware Upgrade & Modding Guide (PL):** [docs/WRT54GL-HARDWARE-MODS.md](docs/WRT54GL-HARDWARE-MODS.md)
+- ☕ **Support / Wesprzyj projekt:** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
+
+<p>
+  <a href="https://buycoffee.to/jaroslaw-huba" target="_blank" rel="noopener noreferrer">
+    <img src="docs/buycoffee-qr.png" alt="BuyCoffee.to QR — Jarosław Huba" width="180" />
+  </a>
+</p>
+
+---
+
 ![OpenWrt logo](include/logo.png)
 
 OpenWrt Project is a Linux operating system targeting embedded devices. Instead

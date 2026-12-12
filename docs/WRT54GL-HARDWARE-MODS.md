@@ -172,3 +172,18 @@ Fabrycznie płyta korzysta z 16-bitowej równoległej pamięci **CFI NOR Flash `
 1. **Na dziś (bez ryzyka):** mały radiator na BCM5352E + OC **`216–225 MHz`** (lub `250 MHz` z radiatorem) przez panel **Status → WRT54GL Info** + świeży zasilacz 12V.
 2. **Dla majsterkowicza (lutownica kolbowa):** goldpiny UART `JP2` + ewentualna wymiana kondensatorów Low-ESR.
 3. **Pełny „Ultimate WRT54GL” (hot-air):** wymiana RAM na **`32 MiB`** (`HY57V561620`/`K4S561632`) + Flash na **`8 MiB`** (`S29GL064N`) — taki WRT54GL bez trudu udźwignie pełnoprawny OpenWrt 24.10 z routowaniem, NAT, DHCP, firewallem, LuCI Argon i Wi-Fi WPA3.
+
+---
+
+## ☕ Wesprzyj projekt / Support this project
+
+Jeśli ten projekt i poradnik pomogły tchnąć nowe życie w Twojego klasycznego WRT54GL (albo inny router z tego repozytorium), możesz postawić mi kawę:
+
+👉 **[buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)**
+
+<p align="left">
+  <a href="https://buycoffee.to/jaroslaw-huba" target="_blank" rel="noopener noreferrer">
+    <img src="buycoffee-qr.png" alt="BuyCoffee.to QR — Jarosław Huba" width="220" />
+  </a>
+</p>
+
