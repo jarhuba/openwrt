@@ -1,7 +1,7 @@
 ## Netgear R9000 — OpenWrt Main
 
 <p align="center">
-  <img src="docs/img/r9000.svg" alt="Netgear Nighthawk X10 R9000 LuCI Hardware Panel" width="780" />
+  <img src="docs/img/r9000-card.svg" alt="Netgear Nighthawk X10 R9000 LuCI Hardware Panel" width="780" />
 </p>
 
 ### Credits & Upstream Attribution
