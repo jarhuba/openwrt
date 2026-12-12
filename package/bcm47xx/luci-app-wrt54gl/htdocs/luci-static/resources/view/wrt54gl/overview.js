@@ -208,8 +208,7 @@ function buildFrontSvg(st, wifiBusy) {
 		'<text x="320" y="147" text-anchor="middle" font-size="9.2" font-weight="700" font-family="system-ui,sans-serif" fill="' + clkTextColor + '">' + clkLabel + '</text>' +
 	'</g>';
 
-	return '<svg viewBox="0 0 640 258" style="max-width:640px;width:100%;height:auto;display:block;margin:0 auto;user-select:none">' +
-		svgDefs() +
+	return '<svg viewBox="0 0 640 258" style="max-width:600px;width:100%;height:auto;display:block;margin:0 auto;user-select:none">' +
 		buildAntennas(wifiActive, false) +
 		buildChassisBase() +
 		// Upper blue silkscreen branding
@@ -271,8 +270,7 @@ function buildBackSvg(st) {
 		'</g>';
 	};
 
-	return '<svg viewBox="0 0 640 258" style="max-width:640px;width:100%;height:auto;display:block;margin:0 auto;user-select:none">' +
-		svgDefs() +
+	return '<svg viewBox="0 0 640 258" style="max-width:600px;width:100%;height:auto;display:block;margin:0 auto;user-select:none">' +
 		buildAntennas(wifiUp, true) +
 		buildChassisBase() +
 		'<text x="92" y="148" font-size="11" font-weight="700" letter-spacing="0.5" font-family="system-ui,sans-serif" fill="#dbeafe">PANEL TYLNY — WRT54GL v1.1</text>' +
@@ -308,7 +306,6 @@ function buildBackSvg(st) {
 }
 
 return view.extend({
-	side: 'front',
 	wifiBusy: false,
 	lastStatus: null,
 
@@ -429,7 +426,7 @@ return view.extend({
 			E('div', { 'class': 'right', style: 'display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end' }, [
 				E('button', { 'class': 'btn cbi-button-neutral', click: ui.hideModal }, 'Anuluj'),
 				E('button', { 'class': 'btn cbi-button-neutral', click: function() { apply(false); } }, 'Zapisz w NVRAM'),
-				E('button', { 'class': 'btn cbi-button-action', click: function() { apply(true); } }, 'Zapisz i restartuj')
+				E('button', { 'class': 'btn cbi-button-action', click: function() { apply(true); } }, 'Zapisz w NVRAM i restartuj')
 			])
 		]);
 	},
@@ -478,17 +475,7 @@ return view.extend({
 		var actMhz = cpu.actual_mhz || 200;
 		var cfgMhz = cpu.clkfreq || actMhz;
 
-		var sideBar = E('div', { style: 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px' }, [
-			E('div', { style: 'display:flex;gap:6px' }, [
-				E('button', {
-					'class': 'btn ' + (this.side === 'front' ? 'cbi-button-action' : 'cbi-button-neutral'),
-					click: function() { self.side = 'front'; self.redraw(st); }
-				}, 'Przód (LED & SES)'),
-				E('button', {
-					'class': 'btn ' + (this.side === 'back' ? 'cbi-button-action' : 'cbi-button-neutral'),
-					click: function() { self.side = 'back'; self.redraw(st); }
-				}, 'Tył (Porty & Reset)')
-			]),
+		var topBar = E('div', { style: 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px' }, [
 			E('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;align-items:center' }, [
 				E('button', {
 					'class': 'btn ' + (this.wifiBusy ? 'cbi-button-neutral' : (wifiUp ? 'cbi-button-positive' : 'cbi-button-neutral')),
@@ -498,22 +485,33 @@ return view.extend({
 				E('button', {
 					'class': 'btn ' + (actMhz > 200 ? 'cbi-button-action' : 'cbi-button-neutral'),
 					click: function() { self.openOverclockModal(st); }
-				}, '⚡ CPU: ' + actMhz + ' MHz' + (cfgMhz !== actMhz ? (' → ' + cfgMhz + '*') : '')),
-				E('span', { style: 'font-size:12px;opacity:.75;padding:0 4px' },
-					'LAN: ' + upPorts + '/5 UP · RAM: ' + fmtKB(m.avail || m.free || 0))
-			])
+				}, '⚡ CPU: ' + actMhz + ' MHz' + (cfgMhz !== actMhz ? (' → ' + cfgMhz + '*') : ''))
+			]),
+			E('span', { style: 'font-size:12px;opacity:.75' },
+				'LAN: ' + upPorts + '/5 UP · RAM wolne: ' + fmtKB(m.avail || m.free || 0))
 		]);
 
-		var svgWrap = E('div', {
-			style: 'padding:4px 0 8px',
-			click: function(ev) { self.handleSvgClick(ev); }
-		});
-		svgWrap.innerHTML = (this.side === 'back') ? buildBackSvg(st) : buildFrontSvg(st, this.wifiBusy);
+		var sharedDefs = E('div', { style: 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none' });
+		sharedDefs.innerHTML = '<svg width="0" height="0" aria-hidden="true">' + svgDefs() + '</svg>';
 
-		var hint = E('div', { style: 'text-align:center;font-size:12px;opacity:.7;margin-bottom:10px' },
-			this.side === 'front'
-				? 'Kliknij przycisk Cisco (SES) lub WLAN → przełącz Wi-Fi · Kliknij ⚡ MHz → taktowanie CPU · Kliknij 1–4/INTERNET → Switch'
-				: 'Kliknij przycisk RESET (po lewej) → bezpieczny Reboot · Kliknij port RJ-45 → Switch · Kliknij anteny → Wireless');
+		var frontBox = E('div', { style: 'min-width:0' });
+		frontBox.innerHTML = buildFrontSvg(st, this.wifiBusy);
+		var backBox = E('div', { style: 'min-width:0' });
+		backBox.innerHTML = buildBackSvg(st);
+
+		var svgGrid = E('div', {
+			style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:start;padding:4px 0 8px',
+			click: function(ev) { self.handleSvgClick(ev); }
+		}, [
+			E('div', { style: 'text-align:center' }, [
+				frontBox,
+				E('div', { style: 'font-size:11.5px;opacity:.72;margin-top:2px' }, 'Przód — kliknij Cisco (SES) / WLAN → Wi-Fi · ⚡ MHz → CPU OC')
+			]),
+			E('div', { style: 'text-align:center' }, [
+				backBox,
+				E('div', { style: 'font-size:11.5px;opacity:.72;margin-top:2px' }, 'Tył — kliknij RESET → bezpieczny Reboot · porty RJ-45 → Switch')
+			])
+		]);
 
 		var portRows = (st.ports || []).map(function(p) {
 			var name = p.port === 4 ? 'Internet / WAN (Port 4)' : 'LAN ' + (4 - p.port) + ' (Port ' + p.port + ')';
@@ -537,10 +535,10 @@ return view.extend({
 
 		return E('div', {}, [
 			E('div', { 'class': 'cbi-section', style: 'padding:14px' }, [
-				sideBar,
-				svgWrap,
-				hint,
-				E('table', { 'class': 'table' }, [
+				sharedDefs,
+				topBar,
+				svgGrid,
+				E('table', { 'class': 'table', style: 'margin-top:8px' }, [
 					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left', width: '33%' }, 'Model / CPU'), E('td', { 'class': 'td left' }, (st.model || 'Linksys WRT54GL') + ' — BCM5352E @ ' + actMhz + ' MHz' + (cpu.bogomips ? (' (' + cpu.bogomips.toFixed(1) + ' BogoMIPS)') : '') + (cfgMhz !== actMhz ? (' [po restarcie: ' + cfgMhz + ' MHz]') : '')) ]),
 					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, 'Kernel / Uptime'), E('td', { 'class': 'td left' }, 'Linux ' + st.kernel + ' | Uptime: ' + fmtUptime(st.uptime || 0) + ' | Load: ' + (st.load || []).join(', ')) ]),
 					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, 'Temperatura'), E('td', { 'class': 'td left' }, tempText) ]),
