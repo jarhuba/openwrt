@@ -1,5 +1,9 @@
 ## Xiaomi AX6000 (RA72 / IPQ5018) — OpenWrt Main
 
+<p align="center">
+  <img src="docs/img/ax6000.svg" alt="Xiaomi AX6000 (RA72) LuCI Hardware Panel" width="780" />
+</p>
+
 ### Credits & Upstream Attribution
 
 This branch builds upon **[OpenWrt (`openwrt/openwrt`)](https://github.com/openwrt/openwrt)** (`GPL-2.0`), **[Jerry KuKu's `luci-theme-argon` v3.2.1](https://github.com/jerrykuku/luci-theme-argon)** (`Apache-2.0`), and upstream QualcommMAX (`ipq50xx`) / `ath10k` / `hostapd` community patches (original `From:` and `Signed-off-by:` headers preserved on all patches).
