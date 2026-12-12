@@ -18,7 +18,7 @@ Custom, hardware-tuned OpenWrt firmware branches with automated GitHub Actions b
     <tr>
       <td align="center" width="260">
         <a href="https://github.com/jarhuba/openwrt/tree/bananapi-bpi-r4-main">
-          <img src="docs/img/bpi-r4.svg" alt="Banana Pi BPI-R4" width="245" />
+          <img src="docs/img/bpi-r4-card.svg" alt="Banana Pi BPI-R4" width="245" />
         </a><br />
         <strong>Banana Pi BPI-R4</strong>
       </td>
@@ -30,7 +30,7 @@ Custom, hardware-tuned OpenWrt firmware branches with automated GitHub Actions b
     <tr>
       <td align="center" width="260">
         <a href="https://github.com/jarhuba/openwrt/tree/linksys-wrt54gl-24.10">
-          <img src="docs/img/wrt54gl.svg" alt="Linksys WRT54GL v1.1" width="245" />
+          <img src="docs/img/wrt54gl-card.svg" alt="Linksys WRT54GL v1.1" width="245" />
         </a><br />
         <strong>Linksys WRT54GL v1.0/v1.1</strong>
       </td>
@@ -42,7 +42,7 @@ Custom, hardware-tuned OpenWrt firmware branches with automated GitHub Actions b
     <tr>
       <td align="center" width="260" rowspan="3">
         <a href="https://github.com/jarhuba/openwrt/tree/netgear-r9000-25.12">
-          <img src="docs/img/r9000.svg" alt="Netgear Nighthawk X10 R9000" width="245" />
+          <img src="docs/img/r9000-card.svg" alt="Netgear Nighthawk X10 R9000" width="245" />
         </a><br />
         <strong>Netgear Nighthawk X10 R9000</strong>
       </td>
@@ -66,7 +66,7 @@ Custom, hardware-tuned OpenWrt firmware branches with automated GitHub Actions b
     <tr>
       <td align="center" width="260">
         <a href="https://github.com/jarhuba/openwrt/tree/xiaomi-ax6000-main">
-          <img src="docs/img/ax6000.svg" alt="Xiaomi AX6000 RA72" width="245" />
+          <img src="docs/img/ax6000-card.svg" alt="Xiaomi AX6000 RA72" width="245" />
         </a><br />
         <strong>Xiaomi AX6000 (RA72)</strong>
       </td>
