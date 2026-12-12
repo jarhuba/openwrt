@@ -124,6 +124,46 @@ function get_wifi() {
 	return res;
 }
 
+function get_wifi_disabled() {
+	let cfg = readfile('/etc/config/wireless') || '';
+	let in_radio = false;
+	for (let line in split(cfg, '\n')) {
+		let l = trim(line);
+		if (match(l, /^config[ \t]+wifi-device[ \t]+/)) {
+			in_radio = true;
+		} else if (match(l, /^config[ \t]+/)) {
+			in_radio = false;
+		} else if (in_radio && match(l, /^option[ \t]+disabled[ \t]+['"]?1['"]?$/)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function get_temps() {
+	let res = [];
+	for (let z in (lsdir('/sys/class/thermal') || [])) {
+		if (!match(z, /^thermal_zone[0-9]+$/)) continue;
+		let t = rint(`/sys/class/thermal/${z}/temp`);
+		if (t != null) {
+			let lbl = rtrim(`/sys/class/thermal/${z}/type`) || z;
+			push(res, { name: lbl, c: t > 1000 ? (t / 1000.0) : t });
+		}
+	}
+	for (let h in (lsdir('/sys/class/hwmon') || [])) {
+		if (!match(h, /^hwmon[0-9]+$/)) continue;
+		let d = `/sys/class/hwmon/${h}`;
+		let base = rtrim(`${d}/name`) || h;
+		for (let f in (lsdir(d) || [])) {
+			if (!match(f, /^temp[0-9]+_input$/)) continue;
+			let t = rint(`${d}/${f}`);
+			if (t != null)
+				push(res, { name: base, c: t > 1000 ? (t / 1000.0) : t });
+		}
+	}
+	return res;
+}
+
 const SAFE_LED = /^[a-zA-Z0-9._:-]+$/;
 
 const methods = {
@@ -141,8 +181,29 @@ const methods = {
 				overlay: get_overlay(now),
 				leds: get_leds(),
 				ports: get_switch_ports(now),
-				wifi: get_wifi()
+				wifi: get_wifi(),
+				wifi_disabled: get_wifi_disabled(),
+				temps: get_temps()
 			};
+		}
+	},
+	toggle_wifi: {
+		args: { enable: true },
+		call: function(req) {
+			let en = (req.args?.enable === true || req.args?.enable === 1 || req.args?.enable === '1');
+			let cmd = en
+				? "( uci set wireless.radio0.disabled='0'; uci commit wireless; ubus call network reload; ubus call network.wireless up '{\"device\":\"radio0\"}' ) </dev/null >/dev/null 2>&1 &"
+				: "( uci set wireless.radio0.disabled='1'; uci commit wireless; ubus call network reload; ubus call network.wireless down '{\"device\":\"radio0\"}'; sleep 3; [ \"$(uci -q get wireless.radio0.disabled)\" = '1' ] && iw dev phy0-ap0 del 2>/dev/null; true ) </dev/null >/dev/null 2>&1 &";
+			let fd = popen(cmd);
+			if (fd) fd.close();
+			return { ok: true, enabled: en };
+		}
+	},
+	reboot: {
+		call: function() {
+			let fd = popen("( sleep 1; /sbin/reboot ) </dev/null >/dev/null 2>&1 &");
+			if (fd) fd.close();
+			return { ok: true };
 		}
 	},
 	set_led: {
