@@ -1,5 +1,9 @@
 ## Banana Pi BPI-R4 — OpenWrt Main
 
+<p align="center">
+  <img src="docs/img/bpi-r4.svg" alt="Banana Pi BPI-R4 LuCI Hardware Panel" width="860" />
+</p>
+
 ### Credits & Upstream Attribution
 
 This branch builds upon **[OpenWrt (`openwrt/openwrt`)](https://github.com/openwrt/openwrt)** (`GPL-2.0`), **[Jerry KuKu's `luci-theme-argon` v3.2.1](https://github.com/jerrykuku/luci-theme-argon)** (`Apache-2.0`), and community MediaTek Filogic / `mt76` / SFP+ backports (including Daniel Golle and upstream Linux/OpenWrt contributors — original `From:` and `Signed-off-by:` headers preserved on all patches).
