@@ -1,5 +1,16 @@
 ## Netgear R9000 — OpenWrt 25.12
 
+### Credits & Upstream Attribution
+
+This branch builds upon **[OpenWrt (`openwrt/openwrt`)](https://github.com/openwrt/openwrt)** (`GPL-2.0`) and preserves original licenses, copyright headers, and git history from:
+- **[Alexander Egorenkov (`egorenar/openwrt`)](https://github.com/egorenar/openwrt)** — Netgear R9000 / Annapurna Labs Alpine (`alpine/generic`) target & kernel patches.
+- **Kenneth Kasilag** (`GPL-3.0`) — original `alpine-fan-control` daemon & R9000 GPIO LED/button DTS work.
+- **[Jerry KuKu (`jerrykuku/luci-theme-argon`)](https://github.com/jerrykuku/luci-theme-argon)** (`Apache-2.0`) — Argon v3.2.1 LuCI theme.
+
+### Support This Project
+
+Optional donations support custom integration, `luci-app-r9000`, and testing here. To support upstream OpenWrt directly, visit [openwrt.org/donate](https://openwrt.org/donate).
+
 - ❤️ **GitHub Sponsors:** [github.com/sponsors/jarhuba](https://github.com/sponsors/jarhuba)
 - ☕ **Buy Me a Coffee (International — USD / Cards / Apple & Google Pay):** [buymeacoffee.com/jarhuba](https://buymeacoffee.com/jarhuba)
 - ☕ **BuyCoffee.to (Poland — BLIK / PLN / Cards):** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
