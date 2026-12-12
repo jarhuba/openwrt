@@ -18,9 +18,21 @@ Custom, hardware-tuned OpenWrt firmware branches with automated GitHub Actions b
 - 📦 **Firmware Releases:** [GitHub Releases](https://github.com/jarhuba/openwrt/releases)
 - 🔧 **Linksys WRT54GL v1.1 Hardware Upgrade & Modding Guide:** [docs/WRT54GL-HARDWARE-MODS.md](https://github.com/jarhuba/openwrt/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md)
 
+## Credits, Upstream Projects & Licensing
+
+This repository is a fork of **[OpenWrt (`openwrt/openwrt`)](https://github.com/openwrt/openwrt)** (`GPL-2.0`) and preserves all upstream git history, original `LICENSE` files, copyright notices, and patch `From:` / `Signed-off-by:` attribution headers. Significant third-party open-source work used across these router branches includes:
+
+- **[OpenWrt Project & Contributors](https://github.com/openwrt/openwrt)** (`GPL-2.0` / `Apache-2.0`) — core OS, LuCI web framework & translations, buildsystem, and feeds (`openwrt/packages`, `openwrt/luci`).
+- **[Jerry KuKu (`jerrykuku/luci-theme-argon`)](https://github.com/jerrykuku/luci-theme-argon)** (`Apache-2.0`) — Argon v3.2.1 LuCI theme (used in R9000, BPI-R4, and AX6000 builds, and as the base for the 4 MiB flash derivative `luci-theme-argon-tiny` with full Apache-2.0 `LICENSE` & `NOTICE` preserved).
+- **[Alexander Egorenkov (`egorenar/openwrt`)](https://github.com/egorenar/openwrt)** (`GPL-2.0`) — foundational Netgear Nighthawk X10 R9000 / Annapurna Labs Alpine (`alpine/generic`) target, DTS, and kernel patches.
+- **[Sander van Deijck (`sanderpqr/openwrt`)](https://github.com/sanderpqr/openwrt)** (`GPL-2.0`) — `alpine/al31400` subtarget and Check Point L-71/L-72 platform support (base for `netgear-r9000-main-al31400`).
+- **Kenneth Kasilag** (`GPL-3.0`) — original `alpine-fan-control` daemon and Netgear R9000 GPIO LED/button DTS definitions.
+- **Andy Boxer** — BMIPS3300 VIPT cache-alias, post-DMA L1/RAC flush, and `b44`/`b43` RX SKB tailroom stability patches for Linksys WRT54GL.
+- **Linux kernel, `mt76`, `ath10k`/`ath11k`, `hostapd`, and OpenWrt community patch authors** (including Daniel Golle, Manikanta Pubbisetty, and others — every backported patch retains its original `From:` and `Signed-off-by:` lines).
+
 ## Support This Project
 
-If these builds or hardware guides helped revive or supercharge your router, you can buy me a coffee:
+Optional donations support integration, custom LuCI dashboards, hardware testing, and documentation maintained here. To support upstream OpenWrt directly, please see [openwrt.org/donate](https://openwrt.org/donate).
 
 - ❤️ **GitHub Sponsors:** [github.com/sponsors/jarhuba](https://github.com/sponsors/jarhuba)
 - ☕ **Buy Me a Coffee (International — USD / Cards / Apple & Google Pay):** [buymeacoffee.com/jarhuba](https://buymeacoffee.com/jarhuba)
