@@ -1,7 +1,7 @@
 ## Banana Pi BPI-R4 — OpenWrt Main
 
 <p align="center">
-  <img src="docs/img/bpi-r4.svg" alt="Banana Pi BPI-R4 LuCI Hardware Panel" width="860" />
+  <img src="docs/img/bpi-r4-card.svg" alt="Banana Pi BPI-R4 LuCI Hardware Panel" width="860" />
 </p>
 
 ### Credits & Upstream Attribution
