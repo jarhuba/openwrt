@@ -294,7 +294,7 @@ Signed-off-by: Jakub Kicinski <kuba@kernel.org>
  static int qca808x_phy_fast_retrain_config(struct phy_device *phydev)
  {
  	int ret;
-@@ -2599,53 +2414,6 @@ static struct phy_driver at803x_driver[]
+@@ -2599,54 +2414,6 @@ static struct phy_driver at803x_driver[]
  	.soft_reset		= genphy_soft_reset,
  	.config_aneg		= at803x_config_aneg,
  }, {
@@ -307,6 +307,7 @@ Signed-off-by: Jakub Kicinski <kuba@kernel.org>
 -	.flags			= PHY_IS_INTERNAL,
 -	.config_init		= qca83xx_config_init,
 -	.soft_reset		= genphy_soft_reset,
+-	.read_status		= qca8337_read_status,
 -	.get_sset_count		= qca83xx_get_sset_count,
 -	.get_strings		= qca83xx_get_strings,
 -	.get_stats		= qca83xx_get_stats,
