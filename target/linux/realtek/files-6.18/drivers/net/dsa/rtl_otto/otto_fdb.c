@@ -4,6 +4,8 @@
 #include <linux/cleanup.h>
 #include <linux/debugfs.h>
 #include <linux/etherdevice.h>
+#include <linux/hash.h>
+#include <linux/hashtable.h>
 #include <linux/seq_file.h>
 #include <linux/slab.h>
 #include <linux/string.h>
@@ -16,15 +18,19 @@
 #include "otto_dsa.h"
 
 /* What keeps an L2 entry in the table besides the switch: the bridge that
- * added it, and the routes forwarding through it. The record of an L2 index
- * stands for the key it was made for only. Once the row holds another key, the
- * switch has dropped the entry and reused the row, and the holds went with it:
- * the record starts over under a new generation, which no next hop of the old
- * entry carries. Records change under reg_mutex.
+ * added it, and the routes forwarding through it. A key has one record at
+ * most, at the L2 index it was last claimed at, and is found by that index or
+ * by its key. When the row goes to another key, or the key to another row, the
+ * switch has dropped the entry, and its holds went with it: the record of the
+ * row starts over under a new generation, which no next hop of the old entry
+ * carries, and the record the key left is freed. Records change under
+ * reg_mutex.
  */
 struct otto_l2_hold {
+	struct hlist_node node;
 	u64 seed;
 	u64 gen;
+	int row;
 	unsigned int routes;
 	bool fdb;
 };
@@ -44,30 +50,51 @@ static void otto_fdb_holds_free(void *data)
 int otto_fdb_init(struct device *dev, struct otto_dsa_priv *priv)
 {
 	xa_init(&priv->l2_holds);
+	hash_init(priv->l2_hold_keys);
 
 	return devm_add_action_or_reset(dev, otto_fdb_holds_free, priv);
 }
 
-/* The record of the entry at @idx, if it stands for @seed */
-static struct otto_l2_hold *otto_fdb_hold_find(struct otto_dsa_priv *priv,
-					       int idx, u64 seed)
+/* hash_min() keeps only the low 32 bits of a u64 key on a 32-bit kernel, and
+ * the seed of some families has the VID above them
+ */
+static u32 otto_fdb_hold_hash(u64 seed)
+{
+	return hash_64(seed, 32);
+}
+
+/* The record of @seed, at the row its entry is at or was at last */
+static struct otto_l2_hold *otto_fdb_hold_lookup(struct otto_dsa_priv *priv,
+						 u64 seed)
 {
 	struct otto_l2_hold *h;
 
 	lockdep_assert_held(&priv->reg_mutex);
 
-	h = xa_load(&priv->l2_holds, idx);
+	hash_for_each_possible(priv->l2_hold_keys, h, node,
+			       otto_fdb_hold_hash(seed))
+		if (h->seed == seed)
+			return h;
 
-	return h && h->seed == seed ? h : NULL;
+	return NULL;
+}
+
+static void otto_fdb_hold_free(struct otto_dsa_priv *priv,
+			       struct otto_l2_hold *h)
+{
+	hash_del(&h->node);
+	xa_erase(&priv->l2_holds, h->row);
+	kfree(h);
 }
 
 /* The record of the entry at @idx, which holds @seed or is about to. One that
- * stands for another key is left from an entry the switch dropped.
+ * stands for another key is left from an entry the switch dropped, as is one
+ * of @seed at another row.
  */
 static struct otto_l2_hold *otto_fdb_hold_claim(struct otto_dsa_priv *priv,
 						int idx, u64 seed)
 {
-	struct otto_l2_hold *h;
+	struct otto_l2_hold *h, *left;
 	int err;
 
 	lockdep_assert_held(&priv->reg_mutex);
@@ -76,7 +103,9 @@ static struct otto_l2_hold *otto_fdb_hold_claim(struct otto_dsa_priv *priv,
 	if (h && h->seed == seed)
 		return h;
 
-	if (!h) {
+	if (h) {
+		hash_del(&h->node);
+	} else {
 		h = kzalloc(sizeof(*h), GFP_KERNEL);
 		if (!h)
 			return ERR_PTR(-ENOMEM);
@@ -88,19 +117,25 @@ static struct otto_l2_hold *otto_fdb_hold_claim(struct otto_dsa_priv *priv,
 		}
 	}
 
-	*h = (struct otto_l2_hold){ .seed = seed, .gen = ++priv->l2_hold_gen };
+	left = otto_fdb_hold_lookup(priv, seed);
+	if (left)
+		otto_fdb_hold_free(priv, left);
+
+	*h = (struct otto_l2_hold){
+		.seed = seed,
+		.gen = ++priv->l2_hold_gen,
+		.row = idx,
+	};
+	hash_add(priv->l2_hold_keys, &h->node, otto_fdb_hold_hash(seed));
 
 	return h;
 }
 
-static void otto_fdb_hold_put(struct otto_dsa_priv *priv, int idx,
+static void otto_fdb_hold_put(struct otto_dsa_priv *priv,
 			      struct otto_l2_hold *h)
 {
-	if (h->routes || h->fdb)
-		return;
-
-	xa_erase(&priv->l2_holds, idx);
-	kfree(h);
+	if (!h->routes && !h->fdb)
+		otto_fdb_hold_free(priv, h);
 }
 
 /* The record a next hop holds its entry by, while that hold still counts */
@@ -133,11 +168,13 @@ static void otto_fdb_nexthop_release(struct otto_dsa_priv *priv,
 		return;
 
 	/* The switch may have dropped the entry, and the row is not ours then */
-	if (otto_l2_find(priv, h->seed, &e) == nh->l2_id && e.next_hop) {
-		/* The bridge put this address here as well, so the entry
-		 * stays; it just stops being a next hop.
+	if (otto_l2_holds(priv, nh->l2_id, h->seed, &e) && e.next_hop) {
+		/* Unless the bridge holds the entry or the switch learnt it
+		 * on a port, it goes with its last route; otherwise it just
+		 * stops being a next hop.
 		 */
-		if (e.is_static && !h->fdb)
+		if (!h->fdb &&
+		    (e.is_static || e.port == priv->r->port_ignore))
 			e.valid = false;
 		e.next_hop = false;
 		/* A DMAC entry or a route id takes that field on the families
@@ -149,7 +186,7 @@ static void otto_fdb_nexthop_release(struct otto_dsa_priv *priv,
 		otto_l2_write(priv, nh->l2_id, &e);
 	}
 
-	otto_fdb_hold_put(priv, nh->l2_id, h);
+	otto_fdb_hold_put(priv, h);
 }
 
 /* Add an L2 nexthop entry for the L3 routing system / PIE forwarding in the SoC
@@ -227,15 +264,30 @@ int otto_fdb_nexthop_add(struct otto_dsa_priv *priv, struct otto_l3_nexthop *nh)
 	return 0;
 }
 
+/* Whether the row of @nh still holds the entry it took, as a next hop */
+static bool otto_fdb_nexthop_entry(struct otto_dsa_priv *priv, struct otto_l3_nexthop *nh,
+				   struct otto_l2_entry *e)
+{
+	return otto_fdb_nexthop_hold(priv, nh) &&
+	       otto_l2_holds(priv, nh->l2_id, nh->l2_seed, e) && e->next_hop;
+}
+
+bool otto_fdb_nexthop_present(struct otto_dsa_priv *priv, struct otto_l3_nexthop *nh)
+{
+	struct otto_l2_entry e = {};
+
+	guard(mutex)(&priv->reg_mutex);
+
+	return otto_fdb_nexthop_entry(priv, nh, &e);
+}
+
 bool otto_fdb_nexthop_current(struct otto_dsa_priv *priv, struct otto_l3_nexthop *nh)
 {
 	struct otto_l2_entry e = {};
 
 	guard(mutex)(&priv->reg_mutex);
 
-	return otto_fdb_nexthop_hold(priv, nh) &&
-	       otto_l2_find(priv, nh->l2_seed, &e) == nh->l2_id &&
-	       e.next_hop && e.port == nh->port;
+	return otto_fdb_nexthop_entry(priv, nh, &e) && e.port == nh->port;
 }
 
 void otto_fdb_nexthop_del(struct otto_dsa_priv *priv, struct otto_l3_nexthop *nh)
@@ -330,27 +382,34 @@ int otto_fdb_port_del(struct dsa_switch *ds, int port,
 
 	guard(mutex)(&priv->reg_mutex);
 
-	idx = otto_l2_find(priv, seed, &e);
-	if (idx < 0)
-		return idx;
+	h = otto_fdb_hold_lookup(priv, seed);
+	if (!h)
+		return 0;
+	h->fdb = false;
 
-	h = otto_fdb_hold_find(priv, idx, seed);
-	if (h)
-		h->fdb = false;
-
-	/* A route still forwarding through this address keeps it, as the next
-	 * hop it already is, reachable through no port of its own.
+	/* A flush that takes static entries may have dropped the entry the
+	 * bridge added, and the switch may have learnt the address again
+	 * since, at this row or another. That entry is not the bridge's.
 	 */
-	if (h && h->routes && e.next_hop) {
-		e.port = priv->r->port_ignore;
-		e.age = 0;
-	} else {
-		e.valid = false;
+	idx = otto_l2_find(priv, seed, &e);
+	if (idx == h->row && e.is_static) {
+		/* A route still forwarding through this address keeps it, as
+		 * the next hop it already is, reachable through no port of its
+		 * own. It turns dynamic, as a flush of the port leaves it, so
+		 * that the switch learns the address again where it shows up.
+		 */
+		if (h->routes && e.next_hop) {
+			e.port = priv->r->port_ignore;
+			e.age = 0;
+			e.is_static = false;
+		} else {
+			e.valid = false;
+		}
+
+		otto_l2_write(priv, idx, &e);
 	}
 
-	otto_l2_write(priv, idx, &e);
-	if (h)
-		otto_fdb_hold_put(priv, idx, h);
+	otto_fdb_hold_put(priv, h);
 
 	return 0;
 }
@@ -408,31 +467,31 @@ static int otto_fdb_mc_group_alloc(struct otto_dsa_priv *priv, int port)
 
 	set_bit(mc_group, priv->mc_group_bm);
 	portmask = BIT_ULL(port);
-	priv->r->write_mcast_pmask(mc_group, portmask);
+	priv->r->l2_write_mcast_pmask(mc_group, portmask);
 
 	return mc_group;
 }
 
 static u64 otto_fdb_mc_group_add_port(struct otto_dsa_priv *priv, int mc_group, int port)
 {
-	u64 portmask = priv->r->read_mcast_pmask(mc_group);
+	u64 portmask = priv->r->l2_read_mcast_pmask(mc_group);
 
 	pr_debug("%s: %d\n", __func__, port);
 
 	portmask |= BIT_ULL(port);
-	priv->r->write_mcast_pmask(mc_group, portmask);
+	priv->r->l2_write_mcast_pmask(mc_group, portmask);
 
 	return portmask;
 }
 
 static u64 otto_fdb_mc_group_del_port(struct otto_dsa_priv *priv, int mc_group, int port)
 {
-	u64 portmask = priv->r->read_mcast_pmask(mc_group);
+	u64 portmask = priv->r->l2_read_mcast_pmask(mc_group);
 
 	pr_debug("%s: %d\n", __func__, port);
 
 	portmask &= ~BIT_ULL(port);
-	priv->r->write_mcast_pmask(mc_group, portmask);
+	priv->r->l2_write_mcast_pmask(mc_group, portmask);
 	if (!portmask)
 		clear_bit(mc_group, priv->mc_group_bm);
 
@@ -471,6 +530,36 @@ static bool otto_fdb_mac_is_unsnoop(const unsigned char *addr)
 	return false;
 }
 
+/*
+ * A LAG is represented by its primary member in the group, but the bridge
+ * deletes an entry once per member. Only the last deletion of a LAG may drop
+ * the entry: a member that leaves the LAG (and the bridge) must not take the
+ * group of the remaining members with it. Caller must hold priv->reg_mutex.
+ */
+static u64 otto_fdb_mc_group_del_lag_port(struct otto_dsa_priv *priv,
+					  int mc_group, int port)
+{
+	int g;
+
+	for (g = 0; g < MAX_LAGS; g++) {
+		u64 members = priv->lags_port_members[g];
+
+		if (!(members & BIT_ULL(port)) || members == BIT_ULL(port))
+			continue;
+
+		priv->mc_lag_del[mc_group] |= BIT_ULL(port);
+		if ((priv->mc_lag_del[mc_group] & members) != members)
+			return priv->r->read_mcast_pmask(mc_group);
+
+		/* Only this LAG's bits: another LAG may share the group */
+		priv->mc_lag_del[mc_group] &= ~members;
+		port = priv->lag_primary[g];
+		break;
+	}
+
+	return otto_fdb_mc_group_del_port(priv, mc_group, port);
+}
+
 int otto_fdb_port_mdb_add(struct dsa_switch *ds, int port,
 			  const struct switchdev_obj_port_mdb *mdb,
 			  const struct dsa_db db)
@@ -487,7 +576,7 @@ int otto_fdb_port_mdb_add(struct dsa_switch *ds, int port,
 
 	if (priv->lag_non_primary & BIT_ULL(port)) {
 		pr_debug("%s: %d is lag slave. ignore\n", __func__, port);
-		return -EINVAL;
+		return 0;
 	}
 
 	if (otto_fdb_mac_is_unsnoop(mdb->addr)) {
@@ -532,11 +621,6 @@ int otto_fdb_port_mdb_del(struct dsa_switch *ds, int port,
 
 	pr_debug("In %s, port %d, mac %llx, vid: %d\n", __func__, port, mac, vid);
 
-	if (priv->lag_non_primary & BIT_ULL(port)) {
-		pr_info("%s: %d is lag slave. ignore\n", __func__, port);
-		return 0;
-	}
-
 	if (otto_fdb_mac_is_unsnoop(mdb->addr)) {
 		dev_dbg(priv->dev,
 			"%s: %pM might belong to an unsnoopable IP. ignore\n",
@@ -550,7 +634,7 @@ int otto_fdb_port_mdb_del(struct dsa_switch *ds, int port,
 	if (idx < 0)
 		return 0; /* TODO: Re-enable with a newer kernel: return idx; */
 
-	portmask = otto_fdb_mc_group_del_port(priv, e.mc_portmask_index, port);
+	portmask = otto_fdb_mc_group_del_lag_port(priv, e.mc_portmask_index, port);
 	if (!portmask) {
 		e.valid = false;
 		otto_l2_write(priv, idx, &e);
@@ -611,7 +695,7 @@ static void otto_fdb_dump_entry(struct seq_file *m, struct otto_dsa_priv *priv,
 				   e->mc_gip, e->mc_sip, e->vid, e->rvid);
 		}
 
-		portmask = priv->r->read_mcast_pmask(e->mc_portmask_index);
+		portmask = priv->r->l2_read_mcast_pmask(e->mc_portmask_index);
 		seq_printf(m, "  index %u ports", e->mc_portmask_index);
 		for (int i = 0; i < 64; i++) {
 			if (portmask & BIT_ULL(i))

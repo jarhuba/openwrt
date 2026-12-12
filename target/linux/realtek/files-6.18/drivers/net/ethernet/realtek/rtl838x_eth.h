@@ -38,8 +38,15 @@
 #define RTETH_838X_TAG1_PROTO			0x04
 /* TX CPU tag: bypass the egress spanning-tree port state and egress VLAN filtering */
 #define RTETH_838X_TAG1_BP_FLTR2		BIT(4)
+/* TX CPU tag: send to the port mask below, as physical ports, not through a trunk */
+#define RTETH_838X_TAG2_AS_DPM			BIT(9)
+#define RTETH_838X_TAG2_DPM_PHYSICAL		BIT(8)
 
 #define RTETH_839X_CPU_PORT			52
+/* TX CPU tag: send to the port mask below, as physical ports, not through a trunk */
+#define RTETH_839X_TAG1_DPM_PHYSICAL		BIT(7)
+/* TX CPU tag: bypass the egress spanning-tree port state and egress VLAN filtering */
+#define RTETH_839X_TAG1_BP_FLTR2		BIT(0)
 #define RTETH_839X_DMA_IF_CTRL			(0x786c)
 #define RTETH_839X_DMA_IF_INTR_MSK		(0x7864)
 #define RTETH_839X_DMA_IF_INTR_STS		(0x7868)
@@ -212,8 +219,8 @@
 #define RTETH_931X_MAX_FRAME			12288
 #define RTETH_SKB_FRAG_SIZE			1568
 #define RTETH_SKB_PAD				MAX(32, L1_CACHE_BYTES)
-#define RTETH_SKB_HEADROOM_FAST			(RTETH_SKB_PAD + NET_IP_ALIGN)
-#define RTETH_SKB_HEADROOM_SLOW			RTETH_SKB_PAD
+#define RTETH_SKB_HEADROOM_ALIGNED		(RTETH_SKB_PAD + NET_IP_ALIGN)
+#define RTETH_SKB_HEADROOM_UNALIGNED		RTETH_SKB_PAD
 
 /* Define page pool that holds 2KB fragments in 4KB pages and has 8 safety pages */
 #define RTETH_PPOOL_FRAG_SIZE			2048
@@ -226,8 +233,17 @@ struct rteth_dsa_tag {
 	u16			port;
 	u8			l2_offloaded;
 	u8			prio;
+	u8			sflow;
 	bool			crc_error;
 };
+
+struct rteth_skb_cb {
+	u8			sflow;
+	u16			port;
+};
+
+#define RTETH_SKB_CB(skb)	((struct rteth_skb_cb *)(skb)->cb)
+#define RTETH_93XX_SFLOW_RX	1
 
 struct rteth_frag {
 	/* hardware header part as required by SoC */
@@ -286,6 +302,9 @@ struct rteth_ctrl {
 	spinlock_t		rx_lock;
 	struct rteth_rx_info	rx_info[RTETH_RX_RINGS];
 	struct rteth_rx_data	*rx_data;
+	unsigned int		rx_headroom;
+	struct sk_buff		*(*create_skb)(struct rteth_rx_info *rx, struct page *page,
+					       unsigned int offset, unsigned int frag_len);
 	bool			napi_enabled;
 	/* transmit handling */
 	dma_addr_t		tx_dma;
@@ -316,13 +335,11 @@ struct rteth_cfg {
 	int dma_rx_base;
 	int dma_tx_base;
 	int rst_glb_ctrl;
-	int skb_headroom;
+	bool align_jumbo_frags;	/* split frames need aligned RX buffers */
 	bool tx_queue_from_priority;
 	u32 mac_reg[RTETH_MAX_MAC_REGS];
 	void (*confirm_disable_irqs)(struct rteth_ctrl *ctrl, unsigned long *rings);
 	void (*enable_rx_irq)(struct rteth_ctrl *ctrl, int ring);
-	struct sk_buff *(*create_skb)(struct rteth_rx_info *rx, struct page *page,
-				      unsigned int offset, unsigned int frag_len);
 	void (*create_tx_header)(struct rteth_frag *frag, unsigned int dest_port, int prio);
 	bool (*decode_tag)(struct rteth_frag *frag, struct rteth_dsa_tag *tag);
 	void (*hw_en_rxtx)(struct rteth_ctrl *ctrl);
