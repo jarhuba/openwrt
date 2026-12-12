@@ -1,0 +1,313 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: pl\n"
+
+msgid "WRT54GL Info"
+msgstr "WRT54GL — Informacje"
+
+msgid "Console"
+msgstr "Konsola"
+
+msgid "Linksys WRT54GL — Hardware Panel"
+msgstr "Linksys WRT54GL — Panel sprzętowy"
+
+msgid "Stock (default)"
+msgstr "Fabryczne (domyślne)"
+
+msgid "100 MHz SDRAM — factory clock"
+msgstr "100 MHz SDRAM — taktowanie fabryczne"
+
+msgid "+8% (safe)"
+msgstr "+8% (bezpieczne)"
+
+msgid "108 MHz SDRAM — stable without heatsink"
+msgstr "108 MHz SDRAM — stabilne bez radiatora"
+
+msgid "+12.5% (mild OC)"
+msgstr "+12,5% (łagodne OC)"
+
+msgid "112.5 MHz SDRAM — usually stable without heatsink"
+msgstr "112,5 MHz SDRAM — zwykle stabilne bez radiatora"
+
+msgid "+19% (high OC)"
+msgstr "+19% (mocne OC)"
+
+msgid "119 MHz SDRAM — warmer operation, test carefully"
+msgstr "119 MHz SDRAM — wyższe grzanie, testuj ostrożnie"
+
+msgid "+25% (CFE max)"
+msgstr "+25% (maks. CFE)"
+
+msgid "125 MHz SDRAM — heatsink recommended on BCM5352E"
+msgstr "125 MHz SDRAM — zalecany radiator na BCM5352E"
+
+msgid "RP-TNC 2.4 GHz antennas (b43) — click to open Wireless settings"
+msgstr "Anteny RP-TNC 2,4 GHz (b43) — kliknij, aby otworzyć ustawienia Wi-Fi"
+
+msgid "Switching Wi-Fi..."
+msgstr "Przełączanie Wi-Fi..."
+
+msgid "Cisco Systems (SES) button — Wi-Fi ON (click to turn off)"
+msgstr "Przycisk Cisco Systems (SES) — Wi-Fi WŁĄCZONE (kliknij, aby wyłączyć)"
+
+msgid "Cisco Systems (SES) button — Wi-Fi OFF (click to turn on)"
+msgstr "Przycisk Cisco Systems (SES) — Wi-Fi WYŁĄCZONE (kliknij, aby włączyć)"
+
+msgid "click → Switch"
+msgstr "kliknij → Switch"
+
+msgid "no link"
+msgstr "brak połączenia"
+
+msgid "clients"
+msgstr "klientów"
+
+msgid "click to turn off"
+msgstr "kliknij, aby wyłączyć"
+
+msgid "WLAN: disabled — click to turn Wi-Fi on"
+msgstr "WLAN: wyłączone — kliknij, aby włączyć Wi-Fi"
+
+msgid "BCM5352E CPU clock"
+msgstr "Taktowanie CPU BCM5352E"
+
+msgid "click to change frequency"
+msgstr "kliknij, aby zmienić częstotliwość"
+
+msgid "Power: OK (BCM5352E)"
+msgstr "Zasilanie: OK (BCM5352E)"
+
+msgid "unplugged"
+msgstr "niepodłączony"
+
+msgid "REAR PANEL — WRT54GL v1.1"
+msgstr "PANEL TYLNY — WRT54GL v1.1"
+
+msgid "RESET button — click to safely reboot the router (Soft Reboot)"
+msgstr "Przycisk RESET — kliknij, aby bezpiecznie zrestartować router"
+
+msgid "Reboot"
+msgstr "Restart"
+
+msgid "12V DC Power Input (1A)"
+msgstr "Zasilanie 12V DC (1A)"
+
+msgid "Failed to toggle Wi-Fi: "
+msgstr "Błąd przełączania Wi-Fi: "
+
+msgid "Reboot Linksys WRT54GL"
+msgstr "Restart Linksys WRT54GL"
+
+msgid "Are you sure you want to safely reboot the router (Soft Reboot)? Connection will resume in about 45 seconds."
+msgstr "Czy na pewno chcesz bezpiecznie zrestartować router? Połączenie zostanie przywrócone po ok. 45 sekundach."
+
+msgid "Cancel"
+msgstr "Anuluj"
+
+msgid "Sending reboot command to WRT54GL..."
+msgstr "Wysyłam polecenie restartu do WRT54GL..."
+
+msgid "Reboot now"
+msgstr "Restartuj teraz"
+
+msgid "ACTIVE"
+msgstr "AKTYWNE"
+
+msgid "Saved clkfreq=%d and sdram_ncdl=0x0 to NVRAM. Router is rebooting (~45 s)..."
+msgstr "Zapisano clkfreq=%d i sdram_ncdl=0x0 w NVRAM. Router restartuje się (ok. 45 s)..."
+
+msgid "Saved clkfreq=%d and sdram_ncdl=0x0 to NVRAM. New clock will apply after reboot."
+msgstr "Zapisano clkfreq=%d i sdram_ncdl=0x0 w NVRAM. Nowe taktowanie zadziała po restarcie."
+
+msgid "NVRAM write failed: "
+msgstr "Błąd zapisu NVRAM: "
+
+msgid "unknown error"
+msgstr "nieznany błąd"
+
+msgid "RPC error: "
+msgstr "Błąd RPC: "
+
+msgid "CPU Clock — Broadcom BCM5352E (CFE NVRAM)"
+msgstr "Taktowanie CPU — Broadcom BCM5352E (CFE NVRAM)"
+
+msgid "Current clock"
+msgstr "Aktualny zegar"
+
+msgid "Safety note: sdram_ncdl=0x0 is automatically set on save so CFE safely recalibrates SDRAM delays on reboot. Increase frequency step by step (200 → 216 → 225 → 238 → 250 MHz)."
+msgstr "Bezpieczeństwo: przy zapisie automatycznie ustawiane jest sdram_ncdl=0x0, aby bootloader CFE bezpiecznie przekalibrował opóźnienia SDRAM po restarcie. Podnoś taktowanie stopniowo (200 → 216 → 225 → 238 → 250 MHz)."
+
+msgid "Save to NVRAM"
+msgstr "Zapisz w NVRAM"
+
+msgid "Save to NVRAM & Reboot"
+msgstr "Zapisz w NVRAM i restartuj"
+
+msgid "Wi-Fi: switching..."
+msgstr "Wi-Fi: przełączanie..."
+
+msgid "Wi-Fi: ON"
+msgstr "Wi-Fi: WŁĄCZONE"
+
+msgid "Wi-Fi: OFF"
+msgstr "Wi-Fi: WYŁĄCZONE"
+
+msgid "Free RAM"
+msgstr "Wolny RAM"
+
+msgid "Front — click Cisco (SES) / WLAN → Wi-Fi · ⚡ MHz → CPU OC"
+msgstr "Przód — kliknij Cisco (SES) / WLAN → Wi-Fi · ⚡ MHz → OC CPU"
+
+msgid "Rear — click RESET → safe Reboot · RJ-45 ports → Switch"
+msgstr "Tył — kliknij RESET → bezpieczny Reboot · porty RJ-45 → Switch"
+
+msgid "no SSID"
+msgstr "brak SSID"
+
+msgid "Clients"
+msgstr "Klientów"
+
+msgid "No hardware thermal sensor in BCM5352E / G-PHY"
+msgstr "Brak czujnika temperatury w układzie BCM5352E / G-PHY"
+
+msgid "Model / CPU"
+msgstr "Model / CPU"
+
+msgid "after reboot"
+msgstr "po restarcie"
+
+msgid "Kernel / Uptime"
+msgstr "Jądro / Czas pracy"
+
+msgid "Uptime"
+msgstr "Czas pracy"
+
+msgid "Load"
+msgstr "Obciążenie"
+
+msgid "Temperature"
+msgstr "Temperatura"
+
+msgid "RAM (16 MiB)"
+msgstr "RAM (16 MiB)"
+
+msgid "available"
+msgstr "dostępne"
+
+msgid "ZRAM Swap (LZO-RLE)"
+msgstr "Swap ZRAM (LZO-RLE)"
+
+msgid "ratio"
+msgstr "kompresja"
+
+msgid "disabled"
+msgstr "wyłączony"
+
+msgid "Flash /overlay (JFFS2)"
+msgstr "Flash /overlay (JFFS2)"
+
+msgid "free"
+msgstr "wolne"
+
+msgid "read-only / tmpfs"
+msgstr "tylko do odczytu / tmpfs"
+
+msgid "BCM5325E Switch (5× 100M) & Wi-Fi 802.11b/g (b43)"
+msgstr "Switch BCM5325E (5× 100M) i Wi-Fi 802.11b/g (b43)"
+
+msgid "Disabled (click the Cisco SES button above to enable)"
+msgstr "Wyłączone (kliknij przycisk Cisco SES powyżej, aby włączyć)"
+
+msgid "Initializing..."
+msgstr "Inicjalizacja..."
+
+msgid "WRT54GL Console & Live Logs"
+msgstr "WRT54GL — Konsola i logi na żywo"
+
+msgid "System Log (logread)"
+msgstr "Log systemowy (logread)"
+
+msgid "Kernel Log (dmesg)"
+msgstr "Log jądra (dmesg)"
+
+msgid "Shell Console"
+msgstr "Konsola powłoki"
+
+msgid "Filter logs..."
+msgstr "Filtruj logi..."
+
+msgid "50 lines"
+msgstr "50 linii"
+
+msgid "120 lines"
+msgstr "120 linii"
+
+msgid "250 lines"
+msgstr "250 linii"
+
+msgid "Live: ON"
+msgstr "Na żywo: WŁ."
+
+msgid "Live: PAUSED"
+msgstr "Na żywo: PAUZA"
+
+msgid "Refresh"
+msgstr "Odśwież"
+
+msgid "Bottom"
+msgstr "Na dół"
+
+msgid "(no log entries)"
+msgstr "(brak wpisów w logach)"
+
+msgid "Running..."
+msgstr "Wykonywanie..."
+
+msgid "ready"
+msgstr "gotowy"
+
+msgid "WRT54GL Web Console (8s timeout, 32 KiB cap) — pick a preset or type any shell command."
+msgstr "Konsola Web WRT54GL (limit 8 s, maks. 32 KiB) — wybierz skrót lub wpisz dowolne polecenie."
+
+msgid "e.g. logread -l 40, free, iwinfo, swconfig dev switch0 show ..."
+msgstr "np. logread -l 40, free, iwinfo, swconfig dev switch0 show ..."
+
+msgid "Run"
+msgstr "Uruchom"
+
+msgid "Clear"
+msgstr "Wyczyść"
+
+msgid "Processes"
+msgstr "Procesy"
+
+msgid "Storage"
+msgstr "Pamięć flash"
+
+msgid "Light mode"
+msgstr "Tryb jasny"
+
+msgid "Dark mode"
+msgstr "Tryb ciemny"
+
+msgid "Follow system"
+msgstr "Jak w systemie"
+
+msgid "Theme mode"
+msgstr "Tryb motywu"
+
+msgid "Transmitted bytes"
+msgstr "Wysłane bajty"
+
+msgid "Received bytes"
+msgstr "Odebrane bajty"
+
+msgid "Skip to content"
+msgstr "Przejdź do treści"
+
+msgid "Navigation"
+msgstr "Nawigacja"
+
+msgid "Toggle navigation"
+msgstr "Przełącz menu"

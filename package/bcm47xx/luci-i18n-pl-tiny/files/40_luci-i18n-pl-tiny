@@ -1,0 +1,7 @@
+#!/bin/sh
+uci -q batch <<'EOF'
+set luci.languages.en='English'
+set luci.languages.pl='Polski (Polish)'
+commit luci
+EOF
+exit 0

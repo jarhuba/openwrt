@@ -27,13 +27,15 @@ var callSetClkfreq = rpc.declare({
 	params: [ 'mhz', 'reboot' ]
 });
 
-var OC_STEPS = [
-	{ mhz: 200, tag: 'Fabryczne (stock)', desc: '100 MHz SDRAM — domyślne taktowanie' },
-	{ mhz: 216, tag: '+8% (bezpieczne)', desc: '108 MHz SDRAM — stabilne bez radiatora' },
-	{ mhz: 225, tag: '+12,5% (łagodne OC)', desc: '112,5 MHz SDRAM — zwykle stabilne bez radiatora' },
-	{ mhz: 238, tag: '+19% (mocne OC)', desc: '119 MHz SDRAM — wyższe grzanie, testuj ostrożnie' },
-	{ mhz: 250, tag: '+25% (maks. CFE)', desc: '125 MHz SDRAM — zalecany radiator na BCM5352E' }
-];
+function getOcSteps() {
+	return [
+		{ mhz: 200, tag: _('Stock (default)'), desc: _('100 MHz SDRAM — factory clock') },
+		{ mhz: 216, tag: _('+8% (safe)'), desc: _('108 MHz SDRAM — stable without heatsink') },
+		{ mhz: 225, tag: _('+12.5% (mild OC)'), desc: _('112.5 MHz SDRAM — usually stable without heatsink') },
+		{ mhz: 238, tag: _('+19% (high OC)'), desc: _('119 MHz SDRAM — warmer operation, test carefully') },
+		{ mhz: 250, tag: _('+25% (CFE max)'), desc: _('125 MHz SDRAM — heatsink recommended on BCM5352E') }
+	];
+}
 
 function fmtUptime(s) {
 	var d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
@@ -48,6 +50,10 @@ function bar(pct, color) {
 	pct = Math.max(0, Math.min(100, Math.round(pct)));
 	return E('div', { style: 'background:var(--progress-bg,#e5e7eb);border-radius:999px;height:8px;width:100%;overflow:hidden;margin-top:5px' },
 		E('div', { style: 'height:100%;width:' + pct + '%;background:' + (color || '#2563eb') + ';transition:width .3s' }));
+}
+
+function escXml(s) {
+	return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function svgDefs() {
@@ -114,7 +120,7 @@ function buildAntennas(wifiOn, rear) {
 		  '<rect x="539" y="120" width="24" height="10" rx="2" fill="url(#wrt-brass)"/>'
 		: '';
 	return '<g class="wrt-btn" data-act="open-wifi">' +
-		'<title>Anteny RP-TNC 2.4 GHz (b43) — kliknij, aby otworzyć ustawienia Wi-Fi</title>' +
+		'<title>' + escXml(_('RP-TNC 2.4 GHz antennas (b43) — click to open Wireless settings')) + '</title>' +
 		waves +
 		'<path d="M84 12 C84 7 94 7 94 12 L96 96 L82 96 Z" fill="url(#wrt-ant)"/>' +
 		'<rect x="80" y="95" width="18" height="10" rx="3" fill="#1e2432" stroke="#0b0e14"/>' +
@@ -129,17 +135,12 @@ function buildAntennas(wifiOn, rear) {
 function buildChassisBase() {
 	return '<ellipse cx="320" cy="245" rx="276" ry="11" fill="#020617" opacity="0.24"/>' +
 		'<g filter="url(#wrt-shadow)">' +
-		// Top recessed black lid with side louver slots
 		'<path d="M98 112 L542 112 L572 132 L68 132 Z" fill="url(#wrt-top)" stroke="#334155" stroke-width="0.8"/>' +
 		'<path d="M126 118 L210 118 M230 118 L410 118 M430 118 L514 118" stroke="#0b0f17" stroke-width="2" stroke-linecap="round"/>' +
-		// Iconic sculpted Linksys Blue front/rear shell with corner pillars
 		'<path d="M62 130 L578 130 Q594 130 596 146 L604 224 Q605 236 590 236 L538 236 Q526 236 522 224 L518 214 L122 214 L118 224 Q114 236 102 236 L50 236 Q35 236 36 224 L44 146 Q46 130 62 130 Z" fill="url(#wrt-blue)"/>' +
-		// Subtle highlight bevel along top of blue shell
 		'<path d="M62 131 L578 131" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1.4"/>' +
-		// Sculpted dark blue corner feet accents
 		'<path d="M44 156 L82 156 L78 235 L49 235 Q36 235 37 224 Z" fill="url(#wrt-blue-foot)" opacity="0.55"/>' +
 		'<path d="M596 156 L558 156 L562 235 L591 235 Q604 235 603 224 Z" fill="url(#wrt-blue-foot)" opacity="0.55"/>' +
-		// Dark rubber foot pads
 		'<rect x="52" y="235" width="44" height="5" rx="2.5" fill="#0f172a"/>' +
 		'<rect x="544" y="235" width="44" height="5" rx="2.5" fill="#0f172a"/>' +
 		'</g>';
@@ -160,10 +161,9 @@ function buildFrontSvg(st, wifiBusy) {
 	var sesBarColor = transitioning ? '#78350f' : (wifiActive ? '#1d4ed8' : '#94a3b8');
 	var sesFilter = (wifiActive || transitioning) ? ' filter="url(#wrt-glow-w)"' : '';
 	var sesTitle = transitioning
-		? 'Przełączanie Wi-Fi...'
-		: (wifiActive ? 'Przycisk Cisco Systems (SES) — Wi-Fi WŁĄCZONE (kliknij, aby wyłączyć)' : 'Przycisk Cisco Systems (SES) — Wi-Fi WYŁĄCZONE (kliknij, aby włączyć)');
+		? _('Switching Wi-Fi...')
+		: (wifiActive ? _('Cisco Systems (SES) button — Wi-Fi ON (click to turn off)') : _('Cisco Systems (SES) button — Wi-Fi OFF (click to turn on)'));
 
-	// Cisco Golden-Gate 9-bar iconic silhouette inside left button
 	var ciscoBars = [4, 7, 12, 7, 5, 7, 12, 7, 4].map(function(h, i) {
 		var bx = 119 + i * 4.5;
 		return '<rect x="' + bx + '" y="' + (186 - h) + '" width="2.2" height="' + h + '" rx="1" fill="' + sesBarColor + '"/>';
@@ -174,7 +174,7 @@ function buildFrontSvg(st, wifiBusy) {
 		var glow = (isOn || amber) ? ' filter="url(#wrt-glow-g)"' : '';
 		var cls = act ? ' class="wrt-btn' + (amber ? ' wrt-pulse' : '') + '" data-act="' + act + '"' : (amber ? ' class="wrt-pulse"' : '');
 		return '<g' + cls + '>' +
-			'<title>' + title + '</title>' +
+			'<title>' + escXml(title) + '</title>' +
 			'<rect x="' + (x - 16) + '" y="164" width="32" height="44" fill="transparent"/>' +
 			'<rect x="' + (x - 6) + '" y="177" width="12" height="5.5" rx="2.5" fill="' + fill + '" stroke="#0f172a" stroke-width="0.6"' + glow + '/>' +
 			'<text x="' + x + '" y="199" text-anchor="middle" font-size="8.2" font-weight="600" font-family="system-ui,sans-serif" fill="' + (isOn ? '#e2e8f0' : '#64748b') + '">' + lbl + '</text>' +
@@ -184,13 +184,13 @@ function buildFrontSvg(st, wifiBusy) {
 	var pLed = function(portIdx, x, lbl, name) {
 		var p = pMap[portIdx];
 		var up = !!(p && p.up);
-		var tip = name + ': ' + (up ? ('LINK UP — ' + p.speed + 'M ' + p.duplex + '-duplex (kliknij → Switch)') : 'brak połączenia (kliknij → Switch)');
+		var tip = name + ': ' + (up ? ('LINK UP — ' + p.speed + 'M ' + p.duplex + '-duplex (' + _('click → Switch') + ')') : (_('no link') + ' (' + _('click → Switch') + ')'));
 		return led(x, up, lbl, tip, 'open-switch', false);
 	};
 
 	var wifiInfo = (st.wifi && st.wifi[0])
-		? ('WLAN: ' + (st.wifi[0].ssid || 'AP') + ' (ch ' + st.wifi[0].channel + ', klientów: ' + st.wifi[0].clients + ') — kliknij, aby wyłączyć')
-		: 'WLAN: wyłączone — kliknij, aby włączyć Wi-Fi';
+		? ('WLAN: ' + (st.wifi[0].ssid || 'AP') + ' (ch ' + st.wifi[0].channel + ', ' + _('clients') + ': ' + st.wifi[0].clients + ') — ' + _('click to turn off'))
+		: _('WLAN: disabled — click to turn Wi-Fi on');
 
 	var cpu = st.cpu || {};
 	var actMhz = cpu.actual_mhz || 200;
@@ -202,26 +202,24 @@ function buildFrontSvg(st, wifiBusy) {
 	if (st.temps && st.temps.length)
 		clkLabel += ' · ' + Math.round(st.temps[0].c) + '°C';
 	var clkW = Math.max(96, clkLabel.length * 6.4 + 20);
+	var clkTitle = _('BCM5352E CPU clock') + ': ' + actMhz + ' MHz (' + (cpu.bogomips ? cpu.bogomips.toFixed(1) + ' BogoMIPS, ' : '') + 'NVRAM clkfreq=' + cfgMhz + ') — ' + _('click to change frequency');
 	var clkBadge = '<g class="wrt-btn" data-act="open-oc">' +
-		'<title>Taktowanie CPU BCM5352E: ' + actMhz + ' MHz (' + (cpu.bogomips ? cpu.bogomips.toFixed(1) + ' BogoMIPS, ' : '') + 'NVRAM clkfreq=' + cfgMhz + ') — kliknij, aby zmienić częstotliwość</title>' +
+		'<title>' + escXml(clkTitle) + '</title>' +
 		'<rect x="' + (320 - clkW / 2) + '" y="135" width="' + clkW + '" height="18" rx="9" fill="#0b1222" fill-opacity="0.82" stroke="' + clkStroke + '" stroke-width="1"/>' +
-		'<text x="320" y="147" text-anchor="middle" font-size="9.2" font-weight="700" font-family="system-ui,sans-serif" fill="' + clkTextColor + '">' + clkLabel + '</text>' +
+		'<text x="320" y="147" text-anchor="middle" font-size="9.2" font-weight="700" font-family="system-ui,sans-serif" fill="' + clkTextColor + '">' + escXml(clkLabel) + '</text>' +
 	'</g>';
 
 	return '<svg viewBox="0 0 640 258" style="max-width:600px;width:100%;height:auto;display:block;margin:0 auto;user-select:none">' +
 		buildAntennas(wifiActive, false) +
 		buildChassisBase() +
-		// Upper blue silkscreen branding
 		'<text x="92" y="149" font-size="15" font-weight="800" letter-spacing="0.8" font-family="system-ui,sans-serif" fill="#f8fafc">LINKSYS<tspan font-size="8" baseline-shift="super">®</tspan></text>' +
 		'<text x="548" y="146" text-anchor="end" font-size="11.5" font-weight="700" letter-spacing="0.4" font-family="system-ui,sans-serif" fill="#dbeafe">WRT54GL</text>' +
 		'<text x="548" y="155" text-anchor="end" font-size="7.2" font-family="system-ui,sans-serif" fill="#93c5fd">Wireless-G Broadband Router</text>' +
 		clkBadge +
-		// Glossy black recessed front faceplate
 		'<rect x="86" y="158" width="468" height="58" rx="9" fill="url(#wrt-face)" stroke="#334155" stroke-width="1"/>' +
 		'<rect x="90" y="162" width="460" height="50" rx="6" fill="none" stroke="#1e293b" stroke-width="0.8"/>' +
-		// Interactive Cisco Systems (SES) button on LEFT side (authentic WRT54GL layout)
 		'<g class="wrt-btn' + (transitioning ? ' wrt-pulse' : '') + '" data-act="toggle-wifi">' +
-			'<title>' + sesTitle + '</title>' +
+			'<title>' + escXml(sesTitle) + '</title>' +
 			'<rect x="102" y="167" width="72" height="40" rx="14" fill="#060910" stroke="#334155" stroke-width="1"/>' +
 			'<rect x="107" y="171" width="62" height="32" rx="11" fill="' + sesFill + '" stroke="' + sesStroke + '" stroke-width="1.4"' + sesFilter + '/>' +
 			ciscoBars +
@@ -229,10 +227,8 @@ function buildFrontSvg(st, wifiBusy) {
 				(transitioning ? 'WAIT...' : (wifiActive ? 'WIFI ON' : 'WIFI OFF')) +
 			'</text>' +
 		'</g>' +
-		// Divider line between Cisco button and LED row
 		'<line x1="186" y1="168" x2="186" y2="206" stroke="#1e293b" stroke-width="1"/>' +
-		// Exact WRT54GL LED order: POWER, DMZ, WLAN, 1, 2, 3, 4, INTERNET
-		led(212, on('bcm47xx:green:power') || true, 'POWER', 'Power: zasilanie OK (BCM5352E @ 200 MHz)', null, false) +
+		led(212, on('bcm47xx:green:power') || true, 'POWER', _('Power: OK (BCM5352E)'), null, false) +
 		led(252, on('bcm47xx:green:dmz'), 'DMZ', 'DMZ LED', null, false) +
 		led(294, wifiActive, 'WLAN', wifiInfo, 'toggle-wifi', transitioning) +
 		pLed(3, 344, '1', 'LAN 1 (Port 3)') +
@@ -251,7 +247,7 @@ function buildBackSvg(st) {
 	var rj45 = function(portIdx, x, lbl, accent) {
 		var p = pMap[portIdx];
 		var up = !!(p && p.up);
-		var tip = lbl + ': ' + (up ? ('LINK UP — ' + p.speed + 'M ' + p.duplex + '-duplex (kliknij → Switch)') : 'niepodłączony (kliknij → Switch)');
+		var tip = lbl + ': ' + (up ? ('LINK UP — ' + p.speed + 'M ' + p.duplex + '-duplex (' + _('click → Switch') + ')') : (_('unplugged') + ' (' + _('click → Switch') + ')'));
 		var pins = '';
 		for (var i = 0; i < 6; i++)
 			pins += '<line x1="' + (x + 11 + i * 3.5) + '" y1="176" x2="' + (x + 11 + i * 3.5) + '" y2="181" stroke="#d97706" stroke-width="1.2"/>';
@@ -261,7 +257,7 @@ function buildBackSvg(st) {
 			  '<text x="' + (x + 20) + '" y="191" text-anchor="middle" font-size="7.5" font-weight="800" font-family="system-ui,sans-serif" fill="#ffffff">' + p.speed + 'M</text>'
 			: pins;
 		return '<g class="wrt-btn" data-act="open-switch">' +
-			'<title>' + tip + '</title>' +
+			'<title>' + escXml(tip) + '</title>' +
 			'<text x="' + (x + 20) + '" y="167" text-anchor="middle" font-size="8" font-weight="700" font-family="system-ui,sans-serif" fill="' + (up ? '#e2e8f0' : '#94a3b8') + '">' + lbl + '</text>' +
 			'<rect x="' + x + '" y="171" width="40" height="34" rx="4" fill="#060910" stroke="' + (up ? '#22c55e' : accent) + '" stroke-width="1.3"/>' +
 			'<path d="M' + (x + 6) + ' 175 L' + (x + 34) + ' 175 L' + (x + 34) + ' 197 L' + (x + 26) + ' 197 L' + (x + 26) + ' 201 L' + (x + 14) + ' 201 L' + (x + 14) + ' 197 L' + (x + 6) + ' 197 Z" fill="#111827"/>' +
@@ -273,29 +269,24 @@ function buildBackSvg(st) {
 	return '<svg viewBox="0 0 640 258" style="max-width:600px;width:100%;height:auto;display:block;margin:0 auto;user-select:none">' +
 		buildAntennas(wifiUp, true) +
 		buildChassisBase() +
-		'<text x="92" y="148" font-size="11" font-weight="700" letter-spacing="0.5" font-family="system-ui,sans-serif" fill="#dbeafe">PANEL TYLNY — WRT54GL v1.1</text>' +
+		'<text x="92" y="148" font-size="11" font-weight="700" letter-spacing="0.5" font-family="system-ui,sans-serif" fill="#dbeafe">' + escXml(_('REAR PANEL — WRT54GL v1.1')) + '</text>' +
 		'<text x="548" y="148" text-anchor="end" font-size="9" font-family="system-ui,sans-serif" fill="#93c5fd">BCM5325E 5× 100M Switch</text>' +
-		// Rear black I/O recess
 		'<rect x="86" y="154" width="468" height="62" rx="9" fill="url(#wrt-face)" stroke="#334155" stroke-width="1"/>' +
-		// Left: Recessed RESET button (clickable -> safe Reboot modal)
 		'<g class="wrt-btn" data-act="reboot">' +
-			'<title>Przycisk RESET — kliknij, aby bezpiecznie zrestartować router (Reboot)</title>' +
+			'<title>' + escXml(_('RESET button — click to safely reboot the router (Soft Reboot)')) + '</title>' +
 			'<text x="124" y="168" text-anchor="middle" font-size="8" font-weight="700" font-family="system-ui,sans-serif" fill="#fca5a5">RESET</text>' +
 			'<circle cx="124" cy="188" r="13" fill="#090d16" stroke="#475569" stroke-width="1.2"/>' +
 			'<circle cx="124" cy="188" r="7" fill="#dc2626" stroke="#fca5a5" stroke-width="1"/>' +
-			'<text x="124" y="210" text-anchor="middle" font-size="7" font-family="system-ui,sans-serif" fill="#94a3b8">Reboot</text>' +
+			'<text x="124" y="210" text-anchor="middle" font-size="7" font-family="system-ui,sans-serif" fill="#94a3b8">' + escXml(_('Reboot')) + '</text>' +
 		'</g>' +
-		// INTERNET port (Port 4)
 		rj45(4, 166, 'INTERNET', '#60a5fa') +
-		// Blue-framed 4x ETHERNET switch block (Ports 3, 2, 1, 0 = LAN 1..4)
 		'<rect x="234" y="157" width="204" height="55" rx="6" fill="none" stroke="#2563eb" stroke-width="1.2" stroke-opacity="0.75"/>' +
 		rj45(3, 242, 'LAN 1', '#3b82f6') +
 		rj45(2, 290, 'LAN 2', '#3b82f6') +
 		rj45(1, 338, 'LAN 3', '#3b82f6') +
 		rj45(0, 386, 'LAN 4', '#3b82f6') +
-		// Right: 12V DC Power jack
 		'<g>' +
-			'<title>Zasilanie 12V DC (1A)</title>' +
+			'<title>' + escXml(_('12V DC Power Input (1A)')) + '</title>' +
 			'<text x="498" y="168" text-anchor="middle" font-size="8" font-weight="700" font-family="system-ui,sans-serif" fill="#cbd5e1">12V DC</text>' +
 			'<circle cx="498" cy="188" r="13" fill="#05070c" stroke="#64748b" stroke-width="1.5"/>' +
 			'<circle cx="498" cy="188" r="8" fill="#1e293b"/>' +
@@ -339,24 +330,24 @@ return view.extend({
 			setTimeout(fastPoll, 3000);
 		}).catch(function(e) {
 			self.wifiBusy = false;
-			ui.addNotification(null, E('p', {}, 'Błąd przełączania Wi-Fi: ' + (e.message || e)));
+			ui.addNotification(null, E('p', {}, _('Failed to toggle Wi-Fi: ') + (e.message || e)));
 			self.redraw(st);
 		});
 	},
 
 	confirmReboot: function() {
-		ui.showModal('Restart Linksys WRT54GL', [
-			E('p', {}, 'Czy na pewno chcesz bezpiecznie zrestartować router (Soft Reboot)? Połączenie zostanie przywrócone po ok. 45 sekundach.'),
+		ui.showModal(_('Reboot Linksys WRT54GL'), [
+			E('p', {}, _('Are you sure you want to safely reboot the router (Soft Reboot)? Connection will resume in about 45 seconds.')),
 			E('div', { 'class': 'right', style: 'margin-top:14px;display:flex;gap:8px;justify-content:flex-end' }, [
-				E('button', { 'class': 'btn cbi-button-neutral', click: ui.hideModal }, 'Anuluj'),
+				E('button', { 'class': 'btn cbi-button-neutral', click: ui.hideModal }, _('Cancel')),
 				E('button', {
 					'class': 'btn cbi-button-negative',
 					click: function() {
 						ui.hideModal();
-						ui.addNotification(null, E('p', {}, 'Wysyłam polecenie restartu do WRT54GL...'), 'info');
+						ui.addNotification(null, E('p', {}, _('Sending reboot command to WRT54GL...')), 'info');
 						callReboot();
 					}
-				}, 'Restartuj teraz')
+				}, _('Reboot now'))
 			])
 		]);
 	},
@@ -377,7 +368,7 @@ return view.extend({
 			});
 		};
 
-		var list = E('div', { style: 'display:flex;flex-direction:column;gap:6px;margin:10px 0' }, OC_STEPS.map(function(s) {
+		var list = E('div', { style: 'display:flex;flex-direction:column;gap:6px;margin:10px 0' }, getOcSteps().map(function(s) {
 			var row = E('div', {
 				style: 'display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border-color,#cbd5e1);cursor:pointer',
 				click: function() { updateSelection(s.mhz); }
@@ -388,7 +379,7 @@ return view.extend({
 					E('div', { style: 'font-size:11px;opacity:.7;margin-top:2px' }, s.desc)
 				]),
 				E('span', { style: 'font-size:11px;font-weight:700;opacity:.8' },
-					s.mhz === actMhz ? 'AKTYWNE' : '')
+					s.mhz === actMhz ? _('ACTIVE') : '')
 			]);
 			stepEls.push({ mhz: s.mhz, el: row });
 			return row;
@@ -401,32 +392,32 @@ return view.extend({
 				if (res && res.ok) {
 					ui.addNotification(null, E('p', {},
 						doReboot
-							? ('Zapisano clkfreq=' + selected + ' i sdram_ncdl=0x0 w NVRAM. Router restartuje się (ok. 45 s)...')
-							: ('Zapisano clkfreq=' + selected + ' i sdram_ncdl=0x0 w NVRAM. Nowe taktowanie zadziała po restarcie.')),
+							? _('Saved clkfreq=%d and sdram_ncdl=0x0 to NVRAM. Router is rebooting (~45 s)...').format(selected)
+							: _('Saved clkfreq=%d and sdram_ncdl=0x0 to NVRAM. New clock will apply after reboot.').format(selected)),
 						'info');
 					if (!doReboot)
 						callStatus().then(function(next) { self.redraw(next); });
 				} else {
-					ui.addNotification(null, E('p', {}, 'Błąd zapisu NVRAM: ' + (res && res.error ? res.error : 'nieznany błąd')), 'danger');
+					ui.addNotification(null, E('p', {}, _('NVRAM write failed: ') + (res && res.error ? res.error : _('unknown error'))), 'danger');
 				}
 			}).catch(function(e) {
-				ui.addNotification(null, E('p', {}, 'Błąd RPC: ' + (e.message || e)), 'danger');
+				ui.addNotification(null, E('p', {}, _('RPC error: ') + (e.message || e)), 'danger');
 			});
 		};
 
-		ui.showModal('Taktowanie CPU — Broadcom BCM5352E (CFE NVRAM)', [
+		ui.showModal(_('CPU Clock — Broadcom BCM5352E (CFE NVRAM)'), [
 			E('div', { style: 'font-size:12.5px;margin-bottom:6px' },
-				'Aktualny zegar: ' + actMhz + ' MHz' +
+				_('Current clock') + ': ' + actMhz + ' MHz' +
 				(cpu.bogomips ? (' (' + cpu.bogomips.toFixed(2) + ' BogoMIPS)') : '') +
 				' · NVRAM clkfreq=' + (cpu.clkfreq || actMhz) +
 				(cpu.sdram_ncdl ? (' · sdram_ncdl=' + cpu.sdram_ncdl) : '')),
 			list,
 			E('div', { style: 'font-size:11.5px;padding:8px 10px;border-radius:6px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);margin-bottom:12px' },
-				'Bezpieczeństwo: przy zapisie automatycznie ustawiane jest sdram_ncdl=0x0, aby bootloader CFE bezpiecznie przekalibrował opóźnienia SDRAM po restarcie. Podnoś taktowanie stopniowo (200 → 216 → 225 → 238 → 250 MHz).'),
+				_('Safety note: sdram_ncdl=0x0 is automatically set on save so CFE safely recalibrates SDRAM delays on reboot. Increase frequency step by step (200 → 216 → 225 → 238 → 250 MHz).')),
 			E('div', { 'class': 'right', style: 'display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end' }, [
-				E('button', { 'class': 'btn cbi-button-neutral', click: ui.hideModal }, 'Anuluj'),
-				E('button', { 'class': 'btn cbi-button-neutral', click: function() { apply(false); } }, 'Zapisz w NVRAM'),
-				E('button', { 'class': 'btn cbi-button-action', click: function() { apply(true); } }, 'Zapisz w NVRAM i restartuj')
+				E('button', { 'class': 'btn cbi-button-neutral', click: ui.hideModal }, _('Cancel')),
+				E('button', { 'class': 'btn cbi-button-neutral', click: function() { apply(false); } }, _('Save to NVRAM')),
+				E('button', { 'class': 'btn cbi-button-action', click: function() { apply(true); } }, _('Save to NVRAM & Reboot'))
 			])
 		]);
 	},
@@ -481,14 +472,14 @@ return view.extend({
 					'class': 'btn ' + (this.wifiBusy ? 'cbi-button-neutral' : (wifiUp ? 'cbi-button-positive' : 'cbi-button-neutral')),
 					disabled: this.wifiBusy ? 'disabled' : null,
 					click: function() { self.triggerWifiToggle(st); }
-				}, this.wifiBusy ? 'Wi-Fi: przełączanie...' : (wifiUp ? 'Wi-Fi: WŁĄCZONE' : 'Wi-Fi: WYŁĄCZONE')),
+				}, this.wifiBusy ? _('Wi-Fi: switching...') : (wifiUp ? _('Wi-Fi: ON') : _('Wi-Fi: OFF'))),
 				E('button', {
 					'class': 'btn ' + (actMhz > 200 ? 'cbi-button-action' : 'cbi-button-neutral'),
 					click: function() { self.openOverclockModal(st); }
 				}, '⚡ CPU: ' + actMhz + ' MHz' + (cfgMhz !== actMhz ? (' → ' + cfgMhz + '*') : ''))
 			]),
 			E('span', { style: 'font-size:12px;opacity:.75' },
-				'LAN: ' + upPorts + '/5 UP · RAM wolne: ' + fmtKB(m.avail || m.free || 0))
+				'LAN: ' + upPorts + '/5 UP · ' + _('Free RAM') + ': ' + fmtKB(m.avail || m.free || 0))
 		]);
 
 		var sharedDefs = E('div', { style: 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none' });
@@ -505,11 +496,11 @@ return view.extend({
 		}, [
 			E('div', { style: 'text-align:center' }, [
 				frontBox,
-				E('div', { style: 'font-size:11.5px;opacity:.72;margin-top:2px' }, 'Przód — kliknij Cisco (SES) / WLAN → Wi-Fi · ⚡ MHz → CPU OC')
+				E('div', { style: 'font-size:11.5px;opacity:.72;margin-top:2px' }, _('Front — click Cisco (SES) / WLAN → Wi-Fi · ⚡ MHz → CPU OC'))
 			]),
 			E('div', { style: 'text-align:center' }, [
 				backBox,
-				E('div', { style: 'font-size:11.5px;opacity:.72;margin-top:2px' }, 'Tył — kliknij RESET → bezpieczny Reboot · porty RJ-45 → Switch')
+				E('div', { style: 'font-size:11.5px;opacity:.72;margin-top:2px' }, _('Rear — click RESET → safe Reboot · RJ-45 ports → Switch'))
 			])
 		]);
 
@@ -523,15 +514,15 @@ return view.extend({
 
 		var wifiRows = (st.wifi || []).map(function(w) {
 			return E('tr', { 'class': 'tr' }, [
-				E('td', { 'class': 'td' }, w.ifname + ' — ' + (w.ssid || '(brak SSID)')),
+				E('td', { 'class': 'td' }, w.ifname + ' — ' + (w.ssid || _('no SSID'))),
 				E('td', { 'class': 'td' }, 'Ch ' + w.channel + ' (' + w.freq + ' MHz), ' +
-					(w.txpower != null ? w.txpower + ' dBm, ' : '') + 'Klientów: ' + w.clients)
+					(w.txpower != null ? w.txpower + ' dBm, ' : '') + _('Clients') + ': ' + w.clients)
 			]);
 		});
 
 		var tempText = temps.length
 			? temps.map(function(t) { return t.name + ': ' + t.c.toFixed(1) + ' °C'; }).join(' | ')
-			: 'Brak czujnika sprzętowego w SoC BCM5352E / G-PHY';
+			: _('No hardware thermal sensor in BCM5352E / G-PHY');
 
 		return E('div', {}, [
 			E('div', { 'class': 'cbi-section', style: 'padding:14px' }, [
@@ -539,18 +530,18 @@ return view.extend({
 				topBar,
 				svgGrid,
 				E('table', { 'class': 'table', style: 'margin-top:8px' }, [
-					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left', width: '33%' }, 'Model / CPU'), E('td', { 'class': 'td left' }, (st.model || 'Linksys WRT54GL') + ' — BCM5352E @ ' + actMhz + ' MHz' + (cpu.bogomips ? (' (' + cpu.bogomips.toFixed(1) + ' BogoMIPS)') : '') + (cfgMhz !== actMhz ? (' [po restarcie: ' + cfgMhz + ' MHz]') : '')) ]),
-					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, 'Kernel / Uptime'), E('td', { 'class': 'td left' }, 'Linux ' + st.kernel + ' | Uptime: ' + fmtUptime(st.uptime || 0) + ' | Load: ' + (st.load || []).join(', ')) ]),
-					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, 'Temperatura'), E('td', { 'class': 'td left' }, tempText) ]),
-					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, 'RAM (16 MiB)'), E('td', { 'class': 'td left' }, [ fmtKB(used) + ' / ' + fmtKB(m.total || 0) + ' (dostępne: ' + fmtKB(m.avail || m.free || 0) + ')', bar(ramPct, ramPct > 85 ? '#dc2626' : '#2563eb') ]) ]),
-					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, 'ZRAM Swap (LZO-RLE)'), E('td', { 'class': 'td left' }, [ m.swap_total ? (fmtKB(m.swap_used) + ' / ' + fmtKB(m.swap_total) + ' (kompresja: ' + ratio + ')') : 'wyłączony', bar(swapPct, '#0ea5e9') ]) ]),
-					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, 'Flash /overlay (JFFS2)'), E('td', { 'class': 'td left' }, [ ov ? (fmtKB(ovUsed) + ' / ' + fmtKB(ov.total_kb) + ' (wolne: ' + fmtKB(ov.free_kb) + ')') : 'tylko do odczytu / tmpfs', bar(ovPct, '#16a34a') ]) ])
+					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left', width: '33%' }, _('Model / CPU')), E('td', { 'class': 'td left' }, (st.model || 'Linksys WRT54GL') + ' — BCM5352E @ ' + actMhz + ' MHz' + (cpu.bogomips ? (' (' + cpu.bogomips.toFixed(1) + ' BogoMIPS)') : '') + (cfgMhz !== actMhz ? (' [' + _('after reboot') + ': ' + cfgMhz + ' MHz]') : '')) ]),
+					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, _('Kernel / Uptime')), E('td', { 'class': 'td left' }, 'Linux ' + st.kernel + ' | ' + _('Uptime') + ': ' + fmtUptime(st.uptime || 0) + ' | ' + _('Load') + ': ' + (st.load || []).join(', ')) ]),
+					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, _('Temperature')), E('td', { 'class': 'td left' }, tempText) ]),
+					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, _('RAM (16 MiB)')), E('td', { 'class': 'td left' }, [ fmtKB(used) + ' / ' + fmtKB(m.total || 0) + ' (' + _('available') + ': ' + fmtKB(m.avail || m.free || 0) + ')', bar(ramPct, ramPct > 85 ? '#dc2626' : '#2563eb') ]) ]),
+					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, _('ZRAM Swap (LZO-RLE)')), E('td', { 'class': 'td left' }, [ m.swap_total ? (fmtKB(m.swap_used) + ' / ' + fmtKB(m.swap_total) + ' (' + _('ratio') + ': ' + ratio + ')') : _('disabled'), bar(swapPct, '#0ea5e9') ]) ]),
+					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, _('Flash /overlay (JFFS2)')), E('td', { 'class': 'td left' }, [ ov ? (fmtKB(ovUsed) + ' / ' + fmtKB(ov.total_kb) + ' (' + _('free') + ': ' + fmtKB(ov.free_kb) + ')') : _('read-only / tmpfs'), bar(ovPct, '#16a34a') ]) ])
 				])
 			]),
 			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, 'Switch BCM5325E (5× 100M) i Wi-Fi 802.11b/g (b43)'),
+				E('h3', {}, _('BCM5325E Switch (5× 100M) & Wi-Fi 802.11b/g (b43)')),
 				E('table', { 'class': 'table' }, portRows.concat(wifiRows.length ? wifiRows : [
-					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td' }, 'Wi-Fi (radio0)'), E('td', { 'class': 'td' }, st.wifi_disabled ? 'Wyłączone (kliknij przycisk Cisco SES powyżej, aby włączyć)' : 'Inicjalizacja...') ])
+					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td' }, 'Wi-Fi (radio0)'), E('td', { 'class': 'td' }, st.wifi_disabled ? _('Disabled (click the Cisco SES button above to enable)') : _('Initializing...')) ])
 				]))
 			])
 		]);
@@ -567,7 +558,7 @@ return view.extend({
 			});
 		}, 15);
 		return E('div', { 'class': 'cbi-map' }, [
-			E('h2', {}, 'Linksys WRT54GL — Panel Sprzętowy'),
+			E('h2', {}, _('Linksys WRT54GL — Hardware Panel')),
 			this.container
 		]);
 	},

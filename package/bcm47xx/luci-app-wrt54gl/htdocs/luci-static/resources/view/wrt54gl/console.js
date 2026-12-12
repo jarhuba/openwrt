@@ -55,7 +55,7 @@ return view.extend({
 		this.rawLog = out || '';
 		if (!this.termEl) return;
 		var filtered = this.applyFilter(this.rawLog);
-		this.termEl.textContent = filtered || '(no log entries)';
+		this.termEl.textContent = filtered || _('(no log entries)');
 		if (scrollBottom)
 			this.termEl.scrollTop = this.termEl.scrollHeight;
 	},
@@ -84,7 +84,7 @@ return view.extend({
 		this.histIdx = this.history.length;
 		if (this.inputEl) this.inputEl.value = '';
 		this.appendShell('$ ' + cmd + '\n', true);
-		this.setStatus('Running...', '#f59e0b');
+		this.setStatus(_('Running...'), '#f59e0b');
 
 		callExecCmd(cmd).then(function(res) {
 			var out = (res && res.out) ? res.out : '';
@@ -179,9 +179,9 @@ return view.extend({
 				self.refreshLogs(true);
 			}
 		}, [
-			E('option', { 'value': '50' }, ['50 lines']),
-			E('option', { 'value': '120', 'selected': 'selected' }, ['120 lines']),
-			E('option', { 'value': '250' }, ['250 lines'])
+			E('option', { 'value': '50' }, [_('50 lines')]),
+			E('option', { 'value': '120', 'selected': 'selected' }, [_('120 lines')]),
+			E('option', { 'value': '250' }, [_('250 lines')])
 		]);
 
 		var liveBtn = E('button', {
@@ -217,17 +217,17 @@ return view.extend({
 
 		this.statusEl = E('span', {
 			style: 'display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;background:#334155'
-		}, ['ready']);
+		}, [_('ready')]);
 
 		this.shellOutEl = E('pre', { style: termStyle }, [
 			E('span', { style: 'color:#94a3b8' }, [
-				'WRT54GL Web Console (8s timeout, 32 KiB cap) — pick a preset or type any shell command.\n'
+				_('WRT54GL Web Console (8s timeout, 32 KiB cap) — pick a preset or type any shell command.') + '\n'
 			])
 		]);
 
 		this.inputEl = E('input', {
 			'type': 'text',
-			'placeholder': 'e.g. logread -l 40, free, iwinfo, swconfig dev switch0 show ...',
+			'placeholder': _('e.g. logread -l 40, free, iwinfo, swconfig dev switch0 show ...'),
 			'autocomplete': 'off',
 			'spellcheck': 'false',
 			'style': 'flex:1;min-width:200px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
@@ -264,7 +264,7 @@ return view.extend({
 				'class': 'btn cbi-button-neutral',
 				'style': 'padding:4px 10px;font-size:12px',
 				'click': function() { self.runCommand(p[1]); }
-			}, [p[0]]);
+			}, [_(p[0])]);
 		}));
 
 		var promptRow = E('div', {
