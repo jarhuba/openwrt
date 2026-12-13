@@ -82,6 +82,7 @@ Custom, hardware-tuned OpenWrt firmware branches with automated GitHub Actions b
 
 - 📦 **Firmware Releases:** [GitHub Releases](https://github.com/jarhuba/openwrt/releases)
 - 🔧 **Linksys WRT54GL v1.1 Hardware Upgrade & Modding Guide:** [docs/WRT54GL-HARDWARE-MODS.md](https://github.com/jarhuba/openwrt/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md)
+- 💬 **Discussion, Feedback & Test Reports (OpenWrt Forum):** [Community Builds Thread (#256304)](https://forum.openwrt.org/t/community-builds-tuned-openwrt-builds-for-banana-pi-bpi-r4-netgear-r9000-xiaomi-ax6000-ra72-linksys-wrt54gl-v1-1/256304)
 
 ## Credits, Upstream Projects & Licensing
 
@@ -97,7 +98,7 @@ This repository is a fork of **[OpenWrt (`openwrt/openwrt`)](https://github.com/
 
 ## Support This Project
 
-Optional donations support integration, custom LuCI dashboards, hardware testing, and documentation maintained here. To support upstream OpenWrt directly, please see [openwrt.org/donate](https://openwrt.org/donate).
+Optional donations support integration, custom LuCI dashboards, test hardware, and documentation maintained here. I only maintain builds for routers I can test on real hardware — if you'd like to donate a spare router or contribute toward test hardware, feel free to reach out via the [OpenWrt Forum thread](https://forum.openwrt.org/t/community-builds-tuned-openwrt-builds-for-banana-pi-bpi-r4-netgear-r9000-xiaomi-ax6000-ra72-linksys-wrt54gl-v1-1/256304) or GitHub Issues first to check compatibility. To support upstream OpenWrt directly, please see [openwrt.org/donate](https://openwrt.org/donate).
 
 - ❤️ **GitHub Sponsors:** [github.com/sponsors/jarhuba](https://github.com/sponsors/jarhuba)
 - ☕ **Buy Me a Coffee (International — USD / Cards / Apple & Google Pay):** [buymeacoffee.com/jarhuba](https://buymeacoffee.com/jarhuba)
