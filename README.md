@@ -48,7 +48,7 @@ Custom, hardware-tuned OpenWrt firmware branches with automated GitHub Actions b
       </td>
       <td><a href="https://github.com/jarhuba/openwrt/tree/netgear-r9000-25.12"><code>netgear-r9000-25.12</code></a></td>
       <td><code>alpine/generic</code><br />AL31400</td>
-      <td><code>25.12.6</code><br />Linux 6.12</td>
+      <td><code>25.12</code><br />Linux 6.12</td>
       <td><code>luci-app-r9000</code> interactive X-chassis dashboard, PWM fan hysteresis control, LED night mode, 10G SFP+, USB NAS &amp; RTL-SDR, Argon v3.2.1, full OpenSSL</td>
     </tr>
     <tr>
