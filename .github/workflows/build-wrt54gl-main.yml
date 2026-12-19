@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - 'linksys-wrt54gl-main'
+    tags:
+      - 'exp-wrt54gl-main-*'
   workflow_dispatch:
     inputs:
       use_dl_cache:
