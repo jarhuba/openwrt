@@ -74,6 +74,7 @@ ifdef CONFIG_CLEAN_IPKG
 	' $(1)/usr/lib/opkg/status >$(1)/usr/lib/opkg/status.new
 	mv $(1)/usr/lib/opkg/status.new $(1)/usr/lib/opkg/status
 	-find $(1)/usr/lib/opkg -empty -delete
+	-rm -rf $(1)/lib/apk $(1)/etc/apk
   endef
 endif
 

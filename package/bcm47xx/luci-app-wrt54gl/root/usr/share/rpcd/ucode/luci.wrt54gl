@@ -1,0 +1,350 @@
+'use strict';
+
+import { lsdir, popen, readfile, writefile } from 'fs';
+import * as nl80211 from 'nl80211';
+
+function rtrim(p) {
+	let s = readfile(p);
+	return s != null ? trim(s) : null;
+}
+
+function rint(p) {
+	let s = rtrim(p);
+	return (s != null && match(s, /^-?[0-9]+$/)) ? +s : null;
+}
+
+function get_mem() {
+	let mi = readfile('/proc/meminfo') || '';
+	let g = (k) => {
+		let m = match(mi, regexp(k + ':[ \t]+([0-9]+)'));
+		return m ? +m[1] : 0;
+	};
+	let total = g('MemTotal'), free = g('MemFree'), avail = g('MemAvailable'),
+	    buf = g('Buffers'), cached = g('Cached'),
+	    st = g('SwapTotal'), sf = g('SwapFree');
+	let zram = null;
+	let mm = rtrim('/sys/block/zram0/mm_stat');
+	if (mm) {
+		let p = split(mm, /[ \t]+/);
+		zram = {
+			disksize: rint('/sys/block/zram0/disksize') || 0,
+			orig: +(p[0] || 0),
+			compr: +(p[1] || 0),
+			mem_used: +(p[2] || 0)
+		};
+	}
+	return { total, free, avail, buf, cached, swap_total: st, swap_used: st - sf, zram };
+}
+
+let cache_overlay = null;
+let cache_overlay_ts = -999;
+let cache_ports = null;
+let cache_ports_ts = -999;
+let cache_cpu = null;
+let cache_cpu_ts = -999;
+
+function get_cpu(now) {
+	if (cache_cpu != null && (now - cache_cpu_ts) < 60)
+		return cache_cpu;
+	let ci = readfile('/proc/cpuinfo') || '';
+	let bm = match(ci, /BogoMIPS[ \t]*:[ \t]*([0-9.]+)/);
+	let bogomips = bm ? +bm[1] : 0;
+	let clkfreq = null;
+	let sdram_ncdl = null;
+	let fd = popen('nvram get clkfreq 2>/dev/null; echo "---"; nvram get sdram_ncdl 2>/dev/null');
+	if (fd) {
+		let parts = split(fd.read('all') || '', '---');
+		fd.close();
+		let cf = trim(parts[0] || '');
+		let m = match(cf, /^([0-9]+)/);
+		if (m) clkfreq = +m[1];
+		let nd = trim(parts[1] || '');
+		if (length(nd)) sdram_ncdl = nd;
+	}
+	// On BCM5352E (BMIPS3300), BogoMIPS tracks real PLL CPU MHz closely (~199.1 @ 200 MHz)
+	let actual_mhz = bogomips > 100 ? int(bogomips + 1.5) : (clkfreq || 200);
+	// Snap actual_mhz to known BCM5352E CFE steps when within +-3 MHz
+	for (let step in [200, 212, 216, 225, 238, 250]) {
+		if (actual_mhz >= step - 3 && actual_mhz <= step + 3) {
+			actual_mhz = step;
+			break;
+		}
+	}
+	cache_cpu = { bogomips, actual_mhz, clkfreq: clkfreq || actual_mhz, sdram_ncdl };
+	cache_cpu_ts = now;
+	return cache_cpu;
+}
+
+function get_overlay(now) {
+	if (cache_overlay != null && (now - cache_overlay_ts) < 60)
+		return cache_overlay;
+	let fd = popen('df -k /overlay 2>/dev/null');
+	if (!fd) return cache_overlay;
+	let out = fd.read('all') || '';
+	fd.close();
+	let lines = split(trim(out), '\n');
+	if (length(lines) < 2) return cache_overlay;
+	let cols = split(trim(lines[length(lines) - 1]), /[ \t]+/);
+	if (length(cols) < 4) return cache_overlay;
+	cache_overlay = {
+		total_kb: +(cols[1] || 0),
+		free_kb: +(cols[3] || 0)
+	};
+	cache_overlay_ts = now;
+	return cache_overlay;
+}
+
+function get_leds() {
+	let res = {};
+	let entries = lsdir('/sys/class/leds') || [];
+	sort(entries);
+	for (let name in entries) {
+		let d = `/sys/class/leds/${name}`;
+		let b = rint(`${d}/brightness`) || 0;
+		let t = rtrim(`${d}/trigger`) || '';
+		let m = match(t, /\[([^\]]+)\]/);
+		res[name] = { brightness: b, max: rint(`${d}/max_brightness`) || 255, trigger: m ? m[1] : 'none' };
+	}
+	return res;
+}
+
+function get_switch_ports(now) {
+	if (cache_ports != null && (now - cache_ports_ts) < 15)
+		return cache_ports;
+	let ports = [];
+	let fd = popen('swconfig dev switch0 show 2>/dev/null');
+	if (!fd) return cache_ports || ports;
+	let out = fd.read('all') || '';
+	fd.close();
+	for (let line in split(out, '\n')) {
+		let m = match(line, /link:[ \t]*port:([0-4])[ \t]+link:(up|down)/);
+		if (m) {
+			let sm = match(line, /speed:([0-9]+)baseT[ \t]+(full|half)-duplex/);
+			push(ports, {
+				port: +m[1],
+				up: (m[2] == 'up'),
+				speed: sm ? +sm[1] : 0,
+				duplex: sm ? sm[2] : ''
+			});
+		}
+	}
+	cache_ports = ports;
+	cache_ports_ts = now;
+	return ports;
+}
+
+function get_wifi() {
+	let res = [];
+	try {
+		let ifs = nl80211.request(nl80211.const.NL80211_CMD_GET_INTERFACE, nl80211.const.NLM_F_DUMP) || [];
+		for (let w in ifs) {
+			if (!w || !w.ifname) continue;
+			let stas = [];
+			try {
+				stas = nl80211.request(nl80211.const.NL80211_CMD_GET_STATION, nl80211.const.NLM_F_DUMP, { dev: w.ifname }) || [];
+			} catch (e) {}
+			let freq = w.wiphy_freq || 0;
+			let ch = (freq >= 2412 && freq <= 2472) ? ((freq - 2407) / 5) : (freq == 2484 ? 14 : 0);
+			push(res, {
+				ifname: w.ifname,
+				ssid: w.ssid || '',
+				freq,
+				channel: ch,
+				txpower: w.wiphy_tx_power_level != null ? (w.wiphy_tx_power_level / 100) : null,
+				clients: length(stas)
+			});
+		}
+	} catch (e) {}
+	return res;
+}
+
+function get_wifi_disabled() {
+	let cfg = readfile('/etc/config/wireless') || '';
+	let in_radio = false;
+	for (let line in split(cfg, '\n')) {
+		let l = trim(line);
+		if (match(l, /^config[ \t]+wifi-device[ \t]+/)) {
+			in_radio = true;
+		} else if (match(l, /^config[ \t]+/)) {
+			in_radio = false;
+		} else if (in_radio && match(l, /^option[ \t]+disabled[ \t]+['"]?1['"]?$/)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function get_temps() {
+	let res = [];
+	for (let z in (lsdir('/sys/class/thermal') || [])) {
+		if (!match(z, /^thermal_zone[0-9]+$/)) continue;
+		let t = rint(`/sys/class/thermal/${z}/temp`);
+		if (t != null) {
+			let lbl = rtrim(`/sys/class/thermal/${z}/type`) || z;
+			push(res, { name: lbl, c: t > 1000 ? (t / 1000.0) : t });
+		}
+	}
+	for (let h in (lsdir('/sys/class/hwmon') || [])) {
+		if (!match(h, /^hwmon[0-9]+$/)) continue;
+		let d = `/sys/class/hwmon/${h}`;
+		let base = rtrim(`${d}/name`) || h;
+		for (let f in (lsdir(d) || [])) {
+			if (!match(f, /^temp[0-9]+_input$/)) continue;
+			let t = rint(`${d}/${f}`);
+			if (t != null)
+				push(res, { name: base, c: t > 1000 ? (t / 1000.0) : t });
+		}
+	}
+	return res;
+}
+
+const SAFE_LED = /^[a-zA-Z0-9._:-]+$/;
+
+const methods = {
+	get_status: {
+		call: function() {
+			let up = rtrim('/proc/uptime');
+			let la = rtrim('/proc/loadavg');
+			let now = up ? +(split(up, /[ \t]+/)[0] || 0) : 0;
+			return {
+				model: rtrim('/tmp/sysinfo/model') || 'Linksys WRT54GL',
+				kernel: rtrim('/proc/sys/kernel/osrelease') || '',
+				uptime: now,
+				load: la ? slice(split(la, /[ \t]+/), 0, 3) : [],
+				mem: get_mem(),
+				overlay: get_overlay(now),
+				leds: get_leds(),
+				ports: get_switch_ports(now),
+				wifi: get_wifi(),
+				wifi_disabled: get_wifi_disabled(),
+				temps: get_temps(),
+				cpu: get_cpu(now)
+			};
+		}
+	},
+	set_clkfreq: {
+		args: { mhz: 200, reboot: false },
+		call: function(req) {
+			let mhz = +(req.args?.mhz || 0);
+			let allowed = [200, 216, 225, 238, 250];
+			if (index(allowed, mhz) < 0)
+				return { ok: false, error: 'Unsupported frequency (allowed: 200, 216, 225, 238, 250 MHz)' };
+			let fd = popen(`nvram set clkfreq=${mhz} && nvram set sdram_ncdl=0x0 && nvram commit 2>&1`);
+			if (!fd)
+				return { ok: false, error: 'Failed to invoke nvram' };
+			let out = fd.read(4096) || '';
+			let rc = fd.close();
+			if (rc != 0)
+				return { ok: false, error: trim(out) || ('nvram exit ' + rc) };
+			cache_cpu_ts = -999;
+			let do_reboot = (req.args?.reboot === true || req.args?.reboot === 1 || req.args?.reboot === '1');
+			if (do_reboot) {
+				let rfd = popen('( sleep 1; /sbin/reboot ) </dev/null >/dev/null 2>&1 &');
+				if (rfd) rfd.close();
+			}
+			return { ok: true, clkfreq: mhz, sdram_ncdl: '0x0', rebooting: do_reboot };
+		}
+	},
+	toggle_wifi: {
+		args: { enable: true },
+		call: function(req) {
+			let en = (req.args?.enable === true || req.args?.enable === 1 || req.args?.enable === '1');
+			let cmd = en
+				? "( uci set wireless.radio0.disabled='0'; uci commit wireless; ubus call network reload; ubus call network.wireless up '{\"device\":\"radio0\"}' ) </dev/null >/dev/null 2>&1 &"
+				: "( uci set wireless.radio0.disabled='1'; uci commit wireless; ubus call network reload; ubus call network.wireless down '{\"device\":\"radio0\"}'; sleep 3; [ \"$(uci -q get wireless.radio0.disabled)\" = '1' ] && ip link set phy0-ap0 down 2>/dev/null; true ) </dev/null >/dev/null 2>&1 &";
+			let fd = popen(cmd);
+			if (fd) fd.close();
+			return { ok: true, enabled: en };
+		}
+	},
+	reboot: {
+		call: function() {
+			let fd = popen("( sleep 1; /sbin/reboot ) </dev/null >/dev/null 2>&1 &");
+			if (fd) fd.close();
+			return { ok: true };
+		}
+	},
+	set_led: {
+		args: { name: '', state: '' },
+		call: function(req) {
+			let name = req.args?.name || '';
+			let state = req.args?.state || '';
+			if (name == 'all_off') {
+				for (let l in (lsdir('/sys/class/leds') || [])) {
+					if (match(l, SAFE_LED)) {
+						writefile(`/sys/class/leds/${l}/trigger`, 'none');
+						writefile(`/sys/class/leds/${l}/brightness`, '0');
+					}
+				}
+				return { ok: true };
+			}
+			if (name == 'all_default') {
+				for (let l in (lsdir('/sys/class/leds') || [])) {
+					if (match(l, SAFE_LED)) {
+						writefile(`/sys/class/leds/${l}/trigger`, 'none');
+						writefile(`/sys/class/leds/${l}/brightness`, match(l, /:power$/) ? '1' : '0');
+					}
+				}
+				return { ok: true };
+			}
+			if (!match(name, SAFE_LED))
+				return { ok: false, error: 'invalid led' };
+			let d = `/sys/class/leds/${name}`;
+			if (state == 'on' || state == 'off') {
+				writefile(`${d}/trigger`, 'none');
+				writefile(`${d}/brightness`, state == 'on' ? '1' : '0');
+				return { ok: true };
+			}
+			return { ok: false, error: 'invalid state' };
+		}
+	},
+	get_logs: {
+		args: { source: '', lines: 120 },
+		call: function(req) {
+			let src = req.args?.source || 'syslog';
+			let n = +(req.args?.lines || 120);
+			if (n < 10) n = 10;
+			if (n > 250) n = 250;
+			let cmd = (src == 'dmesg')
+				? `dmesg 2>&1 | tail -n ${n}`
+				: `if [ -x /sbin/logread ]; then /sbin/logread -l ${n} 2>&1; else echo 'logread not available'; fi`;
+			let fd = popen(cmd);
+			if (!fd) return { ok: false, out: 'popen failed' };
+			let out = fd.read(32768) || '';
+			let trunc = (length(out) >= 32768);
+			fd.close();
+			return { ok: true, source: src, out, truncated: trunc };
+		}
+	},
+	exec_cmd: {
+		args: { cmd: '' },
+		call: function(req) {
+			let raw = trim(req.args?.cmd || '');
+			if (!length(raw))
+				return { ok: false, code: 1, out: '' };
+			if (length(raw) > 512)
+				return { ok: false, code: 1, out: 'Command too long (max 512 chars)' };
+			let sq = "'" + replace(raw, "'", "'\\''") + "'";
+			let wrapped =
+				`sh -c ${sq} </dev/null 2>&1 & ` +
+				`p=$!; ` +
+				`( sleep 8 & s=$!; trap 'kill $s 2>/dev/null; exit 0' TERM; wait $s; ` +
+				`kill -TERM $(pgrep -P $p 2>/dev/null) $p 2>/dev/null; sleep 1; ` +
+				`kill -KILL $(pgrep -P $p 2>/dev/null) $p 2>/dev/null ) </dev/null >/dev/null 2>&1 & ` +
+				`w=$!; wait $p; rc=$?; kill -TERM $w 2>/dev/null; exit $rc`;
+			let fd = popen(wrapped);
+			if (!fd)
+				return { ok: false, code: 127, out: 'Failed to start command' };
+			let out = '';
+			let chunk;
+			while (length(out) < 32768 && (chunk = fd.read(4096)) != null && length(chunk) > 0)
+				out += chunk;
+			let trunc = (length(out) >= 32768);
+			let code = fd.close();
+			if (code == null) code = 0;
+			return { ok: (code == 0), code, out, truncated: trunc };
+		}
+	}
+};
+
+return { 'luci.wrt54gl': methods };

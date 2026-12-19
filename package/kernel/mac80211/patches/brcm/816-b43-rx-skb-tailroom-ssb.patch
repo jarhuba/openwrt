@@ -1,0 +1,39 @@
+From: Andy Boxer <andyboxer@gmail.com>
+Subject: b43: add L1 cache line RX skb tailroom on legacy SSB bcm47xx
+
+page_frag_alloc() is only byte-aligned. On SSB-only bcm47xx builds,
+give b43 RX skbs one extra L1 cache line of tailroom while leaving the
+DMA length unchanged to prevent cache-line corruption on BMIPS3300.
+
+--- a/drivers/net/wireless/broadcom/b43/dma.c
++++ b/drivers/net/wireless/broadcom/b43/dma.c
+@@ -28,6 +28,11 @@
+ #include <linux/slab.h>
+ #include <asm/div64.h>
+ 
++#if IS_ENABLED(CONFIG_BCM47XX_SSB) && !IS_ENABLED(CONFIG_BCM47XX_BCMA)
++#define B43_RX_SKB_TAIL	L1_CACHE_BYTES
++#else
++#define B43_RX_SKB_TAIL	0
++#endif
+ 
+ /* Required number of TX DMA slots per TX frame.
+  * This currently is 2, because we put the header and the ieee80211 frame
+@@ -598,7 +603,7 @@ static int setup_rx_descbuffer(struct b4
+ 
+ 	B43_WARN_ON(ring->tx);
+ 
+-	skb = __dev_alloc_skb(ring->rx_buffersize, gfp_flags);
++	skb = __dev_alloc_skb(ring->rx_buffersize + B43_RX_SKB_TAIL, gfp_flags);
+ 	if (unlikely(!skb))
+ 		return -ENOMEM;
+ 	b43_poison_rx_buffer(ring, skb);
+@@ -609,7 +614,7 @@ static int setup_rx_descbuffer(struct b4
+ 
+ 		dev_kfree_skb_any(skb);
+ 
+-		skb = __dev_alloc_skb(ring->rx_buffersize, gfp_flags);
++		skb = __dev_alloc_skb(ring->rx_buffersize + B43_RX_SKB_TAIL, gfp_flags);
+ 		if (unlikely(!skb))
+ 			return -ENOMEM;
+ 		b43_poison_rx_buffer(ring, skb);

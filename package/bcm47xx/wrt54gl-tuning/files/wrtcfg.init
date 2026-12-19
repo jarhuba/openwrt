@@ -1,0 +1,16 @@
+#!/bin/sh /etc/rc.common
+
+START=99
+STOP=10
+
+start() {
+	# On fresh flash (both A/B slots empty), persist initial configured state
+	if /usr/sbin/wrtcfg status 2>/dev/null | grep -q 'active=none'; then
+		/usr/sbin/wrtcfg-sync || true
+	fi
+}
+
+stop() {
+	# Persist any unsaved config changes before clean reboot/shutdown
+	/usr/sbin/wrtcfg-sync || true
+}

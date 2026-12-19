@@ -1,4 +1,4 @@
-if PACKAGE_libmbedtls
+if PACKAGE_libmbedtls || (TARGET_bcm47xx_legacy && PACKAGE_hostapd-basic-mbedtls)
 
 comment "Option details in source code: include/mbedtls/mbedtls_config.h"
 

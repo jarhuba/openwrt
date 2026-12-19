@@ -28,10 +28,12 @@ endif
 	$(MAKE) -C lzma-loader \
 		BUILD_DIR="$(KDIR)" \
 		TARGET="$(KDIR)" \
+		$(if $(filter legacy,$(SUBTARGET)),BZ_TEXT_START=0x80700000 BZ_STACK_START=0x80800000) \
 		clean install
 	echo -ne "\\x00" >> $(KDIR)/loader.gz
-	rm -f $(KDIR)/fs_mark
+	rm -f $(KDIR)/fs_mark $(KDIR)/fs_mark_64k
 	echo -ne '\xde\xad\xc0\xde' > $(KDIR)/fs_mark
+	echo -ne '\xde\xad\xc0\xde' > $(KDIR)/fs_mark_64k
 	$(call prepare_generic_squashfs,$(KDIR)/fs_mark)
 endef
 
@@ -43,6 +45,9 @@ define trxalign/jffs2-64k
 endef
 define trxalign/squashfs
 -a 1024 -f $(1) $(if $(2),-f $(2)) -a 0x10000 -A $(KDIR)/fs_mark
+endef
+define trxalign/squashfs-64k
+-a 1024 -f $(1) $(if $(2),-f $(2)) -a 0x10000 -A $(KDIR)/fs_mark_64k
 endef
 
 #################################################
@@ -56,6 +61,16 @@ define Build/trx-with-loader
 		-f $(KDIR)/loader.gz \
 		-f $(IMAGE_KERNEL) \
 		$(call trxalign/$(FILESYSTEM),$@)
+	mv $@.new $@
+endef
+
+define Build/trx-with-loader-64k
+	$(STAGING_DIR_HOST)/bin/trx \
+		-m 33554432 \
+		-o $@.new \
+		-f $(KDIR)/loader.gz \
+		-f $(IMAGE_KERNEL) \
+		$(call trxalign/squashfs-64k,$@)
 	mv $@.new $@
 endef
 

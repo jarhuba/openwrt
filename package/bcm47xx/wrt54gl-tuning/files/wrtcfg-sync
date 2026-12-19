@@ -1,0 +1,11 @@
+#!/bin/sh
+# Save modified /etc and /root files from tmpfs overlay into atomic A/B NOR flash slots
+set -e
+
+LIST=""
+for p in /etc/config /etc/dropbear /etc/shadow /etc/passwd /etc/group /etc/hosts /etc/crontabs /etc/rc.local /etc/uhttpd.crt /etc/uhttpd.key /root/.ssh; do
+	[ -e "$p" ] && LIST="$LIST ${p#/}"
+done
+
+[ -n "$LIST" ] || exit 0
+tar -cz -C / $LIST 2>/dev/null | /usr/sbin/wrtcfg write

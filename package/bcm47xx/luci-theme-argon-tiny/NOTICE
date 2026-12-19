@@ -1,0 +1,17 @@
+luci-theme-argon-tiny
+Copyright (C) 2020-2026 Jerrykuku (https://github.com/jerrykuku/luci-theme-argon)
+Copyright (C) 2026 OpenWrt WRT54GL Contributors
+
+This package is a modified derivative of Jerrykuku's luci-theme-argon v3.2.1
+(licensed under the Apache License, Version 2.0).
+
+Summary of modifications for 4 MiB Flash / 16 MiB RAM (Linksys WRT54GL):
+- Replaced bundled web fonts and background media assets with system font stacks
+  and a pure-CSS gradient login backdrop.
+- Removed unused third-party plugin stylesheets and trimmed LESS/CSS output.
+- Replaced icon font glyphs with 16 minimal inline/external SVG icons.
+- Added zero-RPC localStorage Light/Dark/Auto switcher (argon-appearance.js)
+  and dynamic mtime/size cache-busting in head.ut.
+- Added Linksys WRT54GL branding and SVG favicon integration.
+
+The full Apache License 2.0 text is provided in the accompanying LICENSE file.

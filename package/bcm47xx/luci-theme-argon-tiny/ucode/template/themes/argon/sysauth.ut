@@ -1,0 +1,14 @@
+{% include("themes/" + theme + "/out_header_login") %}
+{%
+	const boardinfo = ubus.call("system", "board");
+	const hostname = striptags(boardinfo?.hostname ?? '?');
+%}
+<div class="login-page" data-login-style="classic">
+	<div class="main-bg" aria-hidden="true"></div>
+	<main class="login-container">
+		<div class="login-form">
+			<a class="brand" href="/"><img src="{{ resource }}/wrt54gl/favicon.svg" class="icon" alt="" style="width:42px;height:42px;border-radius:8px">
+				<span class="brand-text">{{ hostname }}</span>
+			</a>
+			{% include('themes/' + theme + '/login_form') %}
+{% include("themes/" + theme + "/footer_login") %}

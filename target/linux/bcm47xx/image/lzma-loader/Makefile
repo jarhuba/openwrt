@@ -17,7 +17,9 @@ $(PKG_BUILD_DIR)/.prepared:
 
 $(PKG_BUILD_DIR)/loader.gz: $(PKG_BUILD_DIR)/.prepared
 	$(MAKE) -C $(PKG_BUILD_DIR) CC="$(TARGET_CC)" \
-		LD="$(TARGET_CROSS)ld" CROSS_COMPILE="$(TARGET_CROSS)"
+		LD="$(TARGET_CROSS)ld" CROSS_COMPILE="$(TARGET_CROSS)" \
+		$(if $(BZ_TEXT_START),BZ_TEXT_START="$(BZ_TEXT_START)") \
+		$(if $(BZ_STACK_START),BZ_STACK_START="$(BZ_STACK_START)")
 
 download: 
 prepare: $(PKG_BUILD_DIR)/.prepared

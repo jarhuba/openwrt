@@ -1,0 +1,15 @@
+{
+	"luci-app-wrt54gl": {
+		"description": "Grant access to Linksys WRT54GL hardware status, interactive controls, CPU clock, live logs, and web console",
+		"read": {
+			"ubus": {
+				"luci.wrt54gl": [ "get_status", "get_logs" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"luci.wrt54gl": [ "set_led", "toggle_wifi", "set_clkfreq", "reboot", "exec_cmd" ]
+			}
+		}
+	}
+}

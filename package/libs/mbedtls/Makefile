@@ -130,13 +130,14 @@ This package contains mbedtls helper programs for private key and
 CSR generation (gen_key, cert_req)
 endef
 
-TARGET_CFLAGS := $(filter-out -O%,$(TARGET_CFLAGS)) -Wno-unterminated-string-initialization
+TARGET_CFLAGS := $(filter-out -O%,$(TARGET_CFLAGS)) -Os -ffunction-sections -fdata-sections -Wno-unterminated-string-initialization
 
 CMAKE_OPTIONS += \
+	-DCMAKE_BUILD_TYPE=MinSizeRel \
 	-DCMAKE_POSITION_INDEPENDENT_CODE=ON \
 	-DUSE_SHARED_MBEDTLS_LIBRARY:Bool=ON \
 	-DENABLE_TESTING:Bool=OFF \
-	-DENABLE_PROGRAMS:Bool=ON
+	-DENABLE_PROGRAMS:Bool=OFF
 
 define Build/Configure
 	$(call Build/Configure/Default)
@@ -146,6 +147,18 @@ define Build/Configure
 			$(PKG_BUILD_DIR)/scripts/config.py \
 			-f $(PKG_BUILD_DIR)/include/mbedtls/mbedtls_config.h \
 			$(if $($(opt)),set,unset) $(patsubst CONFIG_%,%,$(opt))),)
+	$(if $(or $(CONFIG_MBEDTLS_SSL_PROTO_TLS1_2),$(CONFIG_MBEDTLS_SSL_PROTO_TLS1_3)),,
+		$(foreach sslopt,MBEDTLS_SSL_TLS_C MBEDTLS_SSL_CLI_C MBEDTLS_SSL_SRV_C \
+			MBEDTLS_SSL_PROTO_DTLS MBEDTLS_SSL_DTLS_ANTI_REPLAY MBEDTLS_SSL_DTLS_HELLO_VERIFY \
+			MBEDTLS_SSL_DTLS_CLIENT_PORT_REUSE MBEDTLS_SSL_COOKIE_C MBEDTLS_SSL_TICKET_C \
+			MBEDTLS_SSL_CACHE_C MBEDTLS_SSL_SERVER_NAME_INDICATION MBEDTLS_SSL_ALPN \
+			MBEDTLS_SSL_MAX_FRAGMENT_LENGTH MBEDTLS_SSL_ENCRYPT_THEN_MAC \
+			MBEDTLS_SSL_EXTENDED_MASTER_SECRET MBEDTLS_SSL_SESSION_TICKETS \
+			MBEDTLS_SSL_KEEP_PEER_CERTIFICATE MBEDTLS_SSL_CONTEXT_SERIALIZATION \
+			MBEDTLS_SSL_EARLY_DATA MBEDTLS_SSL_DTLS_CONNECTION_ID MBEDTLS_SSL_DTLS_SRTP \
+			MBEDTLS_SSL_RECORD_CHECKING MBEDTLS_SSL_EXPORT_KEYS,
+			$(PKG_BUILD_DIR)/scripts/config.py \
+			-f $(PKG_BUILD_DIR)/include/mbedtls/mbedtls_config.h unset $(sslopt);))
 endef
 
 define Build/InstallDev

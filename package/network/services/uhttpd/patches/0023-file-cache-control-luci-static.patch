@@ -1,0 +1,22 @@
+From: WRT54GL Optimization <wrt54gl@openwrt.org>
+Subject: file: emit Cache-Control for /luci-static/ assets
+
+LuCI's static JS/CSS/SVG resources are version-busted with ?v=... query
+parameters on firmware upgrades, yet uHTTPd omits Cache-Control, causing
+browsers to issue ~20 conditional If-Modified-Since/ETag round-trips on
+every page navigation. Sending "Cache-Control: public, max-age=86400"
+for /luci-static/ allows browsers to serve assets straight from local
+cache with zero HTTP hits to the router.
+
+--- a/file.c
++++ b/file.c
+@@ -618,6 +618,9 @@ static void uh_file_data(struct client *
+ 	/* write status */
+ 	uh_file_response_200(cl, &pi->stat);
+ 
++	if (pi->name && !strncmp(pi->name, "/luci-static/", 13))
++		ustream_printf(cl->us, "Cache-Control: public, max-age=86400\r\n");
++
+ 	ustream_printf(cl->us, "Content-Type: %s\r\n",
+ 			   uh_file_mime_lookup(pi->name));
+ 

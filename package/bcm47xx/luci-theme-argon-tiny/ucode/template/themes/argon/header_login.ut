@@ -1,0 +1,5 @@
+{%
+	const hostname = striptags(ubus.call('system', 'board')?.hostname ?? '?');
+	include('themes/' + theme + '/head', { hostname: hostname, is_login: true });
+%}
+<body>

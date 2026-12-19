@@ -33,6 +33,7 @@ PKG_CONFIG_DEPENDS:= \
 
 PKG_BUILD_FLAGS:=gc-sections lto
 PKG_BUILD_DEPENDS:=mac80211
+PKG_BUILD_DEPENDS+=TARGET_bcm47xx_legacy:mbedtls
 
 NL80211_UAPI:=$(STAGING_DIR)/usr/include/mac80211/uapi/linux/nl80211.h
 
@@ -112,12 +113,12 @@ CORE_DEPENDS = +ucode +libucode \
 OPENSSL_DEPENDS = +PACKAGE_$(1):libopenssl +PACKAGE_$(1):libopenssl-legacy
 
 DRIVER_MAKEOPTS= \
-	CONFIG_ACS=y CONFIG_DRIVER_NL80211=y \
+	$(if $(CONFIG_TARGET_bcm47xx_legacy),,CONFIG_ACS=y) CONFIG_DRIVER_NL80211=y \
 	CONFIG_IEEE80211AC=$(HOSTAPD_IEEE80211AC) \
 	CONFIG_IEEE80211AX=$(HOSTAPD_IEEE80211AX) \
 	CONFIG_IEEE80211BE=$(HOSTAPD_IEEE80211BE) \
 	CONFIG_MBO=$(CONFIG_WPA_MBO_SUPPORT) \
-	CONFIG_UCODE=y CONFIG_APUP=y \
+	CONFIG_UCODE=y $(if $(CONFIG_TARGET_bcm47xx_legacy),,CONFIG_APUP=y) \
 	$(if $(CONFIG_WPA_RFKILL_SUPPORT),NEED_RFKILL=y) \
 	$(if $(HOSTAPD_IEEE80211BE),CONFIG_OCV=y)
 
@@ -154,10 +155,17 @@ endif
 
 ifeq ($(SSL_VARIANT),mbedtls)
   DRIVER_MAKEOPTS += CONFIG_TLS=mbedtls CONFIG_SAE=y
-  TARGET_LDFLAGS += -lmbedcrypto -lmbedx509 -lmbedtls
+  ifeq ($(and $(CONFIG_TARGET_bcm47xx_legacy),$(filter basic-mbedtls,$(BUILD_VARIANT))),)
+    TARGET_LDFLAGS += -lmbedcrypto -lmbedx509 -lmbedtls
+  else
+    TARGET_LDFLAGS += $(STAGING_DIR)/usr/lib/libmbedcrypto.a
+    DRIVER_MAKEOPTS += CONFIG_WNM=y
+  endif
 
   ifeq ($(LOCAL_VARIANT),basic)
-    DRIVER_MAKEOPTS += CONFIG_OWE=y
+    ifeq ($(CONFIG_TARGET_bcm47xx_legacy),)
+      DRIVER_MAKEOPTS += CONFIG_OWE=y
+    endif
   endif
   ifeq ($(LOCAL_VARIANT),mesh)
     DRIVER_MAKEOPTS += CONFIG_AP=y CONFIG_MESH=y CONFIG_WPS_NFC=1
@@ -258,7 +266,7 @@ define Package/hostapd-basic-mbedtls
 $(call Package/hostapd/Default,$(1))
   TITLE+= (WPA-PSK, 11r and 11w)
   VARIANT:=basic-mbedtls
-  DEPENDS+=+PACKAGE_hostapd-basic-mbedtls:libmbedtls
+  DEPENDS+=+!TARGET_bcm47xx_legacy:libmbedtls
   DEFAULT_VARIANT:=1
 endef
 

@@ -1,0 +1,22 @@
+From: OpenWrt WRT54GL Diet <wrt54gl@local>
+Subject: [PATCH] ssb: guard PCI BIOS helpers in embedded.c for PCI-less SoCs
+
+Broadcom BCM5352E (Linksys WRT54GL) has no PCI core at all; all devices
+(Ethernet, switch, Wi-Fi) sit directly on the SSB SoC bus. Guard the
+PCI BIOS helpers in drivers/ssb/embedded.c with CONFIG_SSB_PCICORE_HOSTMODE.
+---
+--- a/drivers/ssb/embedded.c
++++ b/drivers/ssb/embedded.c
+@@ -170,6 +170,7 @@ u32 ssb_gpio_polarity(struct ssb_bus *bu
+ }
+ EXPORT_SYMBOL(ssb_gpio_polarity);
+ 
++#ifdef CONFIG_SSB_PCICORE_HOSTMODE
+ #ifdef CONFIG_SSB_DRIVER_GIGE
+ static int gige_pci_init_callback(struct ssb_bus *bus, unsigned long data)
+ {
+@@ -256,3 +257,4 @@ int ssb_pcibios_map_irq(const struct pci
+ 
+ 	return -ENODEV;
+ }
++#endif /* CONFIG_SSB_PCICORE_HOSTMODE */

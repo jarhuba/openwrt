@@ -1,0 +1,23 @@
+From: OpenWrt WRT54GL 4/16 Tuning <wrt54gl@local>
+Subject: [PATCH] net: bridge: allow vlan_filtering=0 when CONFIG_BRIDGE_VLAN_FILTERING is disabled
+
+OpenWrt's netifd unconditionally passes IFLA_BR_VLAN_FILTERING=0 in
+RTM_NEWLINK when creating any bridge (e.g. br-lan). When
+CONFIG_BRIDGE_VLAN_FILTERING is disabled to save ~35 KiB RAM on 16 MiB
+routers, br_vlan_filter_toggle() returned -EOPNOTSUPP even for val=0,
+causing netifd bridge creation to fail completely.
+
+Return 0 when val == 0 (already disabled) and only return -EOPNOTSUPP
+when a caller tries to enable VLAN filtering.
+---
+--- a/net/bridge/br_private.h
++++ b/net/bridge/br_private.h
+@@ -1726,7 +1726,7 @@ static inline int br_vlan_filter_toggle(
+ 					unsigned long val,
+ 					struct netlink_ext_ack *extack)
+ {
+-	return -EOPNOTSUPP;
++	return val ? -EOPNOTSUPP : 0;
+ }
+ 
+ static inline int nbp_get_num_vlan_infos(struct net_bridge_port *p,
