@@ -28,7 +28,8 @@ fi
 TAR_TMP="/tmp/.wrtcfg_sync.$$.tar"
 TMP="/tmp/.wrtcfg_sync.$$.tgz"
 DEF_TMP="/tmp/.wrtcfg_def.$$"
-trap 'rm -f "$TAR_TMP" "$TMP" "$DEF_TMP"' EXIT INT TERM
+DEF_SORT="/tmp/.wrtcfg_def_s.$$"
+trap 'rm -f "$TAR_TMP" "$TMP" "$DEF_TMP" "$DEF_SORT"' EXIT INT TERM
 
 # Record which uci-defaults have already run (only rewrite file if content changed
 # so its mtime stays stable and deterministic tar/gzip avoids needless flash writes)
@@ -39,7 +40,7 @@ if [ -d /rom/etc/uci-defaults ]; then
 		f="${p##*/}"
 		[ ! -e "/etc/uci-defaults/$f" ] && printf '%s\n' "$f" >> "$DEF_TMP"
 	done
-	LC_ALL=C sort -u "$DEF_TMP" -o "$DEF_TMP" 2>/dev/null || true
+	LC_ALL=C sort -u "$DEF_TMP" > "$DEF_SORT" 2>/dev/null && mv -f "$DEF_SORT" "$DEF_TMP" || true
 	if [ -s "$DEF_TMP" ]; then
 		if [ ! -f /etc/.wrtcfg_defaults_done ] || [ "$(cat "$DEF_TMP")" != "$(cat /etc/.wrtcfg_defaults_done 2>/dev/null)" ]; then
 			mv -f "$DEF_TMP" /etc/.wrtcfg_defaults_done
