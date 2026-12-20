@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=wrt54gl-tuning
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=9
+PKG_RELEASE:=10
 PKG_LICENSE:=GPL-2.0-only
 
 include $(INCLUDE_DIR)/package.mk
@@ -76,24 +76,24 @@ rm -f \
 ICONS="$${IPKG_INSTROOT}/www/luci-static/resources/icons"
 if [ -d "$$ICONS" ]; then
 	wsvg() { printf '%s\n' "$$2" > "$$ICONS/$$1"; }
-	wsvg port_up.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9v4m3-4v4m4-4v4m3-4v4M9 17h6"/></svg>'
-	wsvg port_down.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9v4m3-4v4m4-4v4m3-4v4M9 17h6"/></svg>'
+	wsvg port_up.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9v4m3-4v4m4-4v4m3-4v4M9 17h6"/></svg>'
+	wsvg port_down.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9v4m3-4v4m4-4v4m3-4v4M9 17h6"/></svg>'
 	ln -sf port_up.svg "$$ICONS/ethernet.svg"
 	ln -sf port_down.svg "$$ICONS/ethernet_disabled.svg"
-	wsvg bridge.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="14" width="6" height="6" rx="1"/><rect x="16" y="14" width="6" height="6" rx="1"/><rect x="9" y="4" width="6" height="6" rx="1"/><path d="M5 14v-2h14v2M12 10v2"/></svg>'
-	wsvg bridge_disabled.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="14" width="6" height="6" rx="1"/><rect x="16" y="14" width="6" height="6" rx="1"/><rect x="9" y="4" width="6" height="6" rx="1"/><path d="M5 14v-2h14v2M12 10v2"/></svg>'
-	wsvg switch.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h.01M10 12h.01M14 12h.01M18 12h.01"/></svg>'
-	wsvg switch_disabled.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h.01M10 12h.01M14 12h.01M18 12h.01"/></svg>'
+	wsvg bridge.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="14" width="6" height="6" rx="1"/><rect x="16" y="14" width="6" height="6" rx="1"/><rect x="9" y="4" width="6" height="6" rx="1"/><path d="M5 14v-2h14v2M12 10v2"/></svg>'
+	wsvg bridge_disabled.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="14" width="6" height="6" rx="1"/><rect x="16" y="14" width="6" height="6" rx="1"/><rect x="9" y="4" width="6" height="6" rx="1"/><path d="M5 14v-2h14v2M12 10v2"/></svg>'
+	wsvg switch.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h.01M10 12h.01M14 12h.01M18 12h.01"/></svg>'
+	wsvg switch_disabled.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h.01M10 12h.01M14 12h.01M18 12h.01"/></svg>'
 	ln -sf switch.svg "$$ICONS/vlan.svg"
 	ln -sf switch_disabled.svg "$$ICONS/vlan_disabled.svg"
-	wsvg wifi.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="#2563eb"/></svg>'
-	wsvg wifi_disabled.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M3 3l18 18"/><circle cx="12" cy="19.5" r="1" fill="#94a3b8"/></svg>'
-	wsvg signal-none.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"><path d="M4 18h2M9 18h2M14 18h2M19 18h2M4 4l16 16"/></svg>'
-	wsvg signal-000-000.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#cbd5e1"><rect x="3" y="15" width="3" height="5" rx="1"/><rect x="8" y="12" width="3" height="8" rx="1"/><rect x="13" y="8" width="3" height="12" rx="1"/><rect x="18" y="4" width="3" height="16" rx="1"/></svg>'
-	wsvg signal-000-025.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#cbd5e1"><rect x="3" y="15" width="3" height="5" rx="1" fill="#ef4444"/><rect x="8" y="12" width="3" height="8" rx="1"/><rect x="13" y="8" width="3" height="12" rx="1"/><rect x="18" y="4" width="3" height="16" rx="1"/></svg>'
-	wsvg signal-025-050.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#cbd5e1"><rect x="3" y="15" width="3" height="5" rx="1" fill="#f59e0b"/><rect x="8" y="12" width="3" height="8" rx="1" fill="#f59e0b"/><rect x="13" y="8" width="3" height="12" rx="1"/><rect x="18" y="4" width="3" height="16" rx="1"/></svg>'
-	wsvg signal-050-075.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#cbd5e1"><rect x="3" y="15" width="3" height="5" rx="1" fill="#22c55e"/><rect x="8" y="12" width="3" height="8" rx="1" fill="#22c55e"/><rect x="13" y="8" width="3" height="12" rx="1" fill="#22c55e"/><rect x="18" y="4" width="3" height="16" rx="1"/></svg>'
-	wsvg signal-075-100.svg '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#22c55e"><rect x="3" y="15" width="3" height="5" rx="1"/><rect x="8" y="12" width="3" height="8" rx="1"/><rect x="13" y="8" width="3" height="12" rx="1"/><rect x="18" y="4" width="3" height="16" rx="1"/></svg>'
+	wsvg wifi.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="#2563eb"/></svg>'
+	wsvg wifi_disabled.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M3 3l18 18"/><circle cx="12" cy="19.5" r="1" fill="#94a3b8"/></svg>'
+	wsvg signal-none.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"><path d="M4 18h2M9 18h2M14 18h2M19 18h2M4 4l16 16"/></svg>'
+	wsvg signal-000-000.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="#cbd5e1"><rect x="3" y="15" width="3" height="5" rx="1"/><rect x="8" y="12" width="3" height="8" rx="1"/><rect x="13" y="8" width="3" height="12" rx="1"/><rect x="18" y="4" width="3" height="16" rx="1"/></svg>'
+	wsvg signal-000-025.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="#cbd5e1"><rect x="3" y="15" width="3" height="5" rx="1" fill="#ef4444"/><rect x="8" y="12" width="3" height="8" rx="1"/><rect x="13" y="8" width="3" height="12" rx="1"/><rect x="18" y="4" width="3" height="16" rx="1"/></svg>'
+	wsvg signal-025-050.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="#cbd5e1"><rect x="3" y="15" width="3" height="5" rx="1" fill="#f59e0b"/><rect x="8" y="12" width="3" height="8" rx="1" fill="#f59e0b"/><rect x="13" y="8" width="3" height="12" rx="1"/><rect x="18" y="4" width="3" height="16" rx="1"/></svg>'
+	wsvg signal-050-075.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="#cbd5e1"><rect x="3" y="15" width="3" height="5" rx="1" fill="#22c55e"/><rect x="8" y="12" width="3" height="8" rx="1" fill="#22c55e"/><rect x="13" y="8" width="3" height="12" rx="1" fill="#22c55e"/><rect x="18" y="4" width="3" height="16" rx="1"/></svg>'
+	wsvg signal-075-100.svg '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="#22c55e"><rect x="3" y="15" width="3" height="5" rx="1"/><rect x="8" y="12" width="3" height="8" rx="1"/><rect x="13" y="8" width="3" height="12" rx="1"/><rect x="18" y="4" width="3" height="16" rx="1"/></svg>'
 fi
 exit 0
 endef
