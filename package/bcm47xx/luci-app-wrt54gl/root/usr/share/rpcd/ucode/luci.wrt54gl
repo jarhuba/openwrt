@@ -145,17 +145,49 @@ function get_wifi() {
 			} catch (e) {}
 			let freq = w.wiphy_freq || 0;
 			let ch = (freq >= 2412 && freq <= 2472) ? ((freq - 2407) / 5) : (freq == 2484 ? 14 : 0);
+			let sig = null, sig_sum = 0, sig_n = 0;
+			for (let st in stas) {
+				let s = st?.sta_info?.signal;
+				if (s != null) { sig_sum += s; sig_n++; }
+			}
+			if (sig_n > 0) sig = int(sig_sum / sig_n);
 			push(res, {
 				ifname: w.ifname,
 				ssid: w.ssid || '',
 				freq,
 				channel: ch,
 				txpower: w.wiphy_tx_power_level != null ? (w.wiphy_tx_power_level / 100) : null,
-				clients: length(stas)
+				clients: length(stas),
+				signal: sig
 			});
 		}
 	} catch (e) {}
 	return res;
+}
+
+function get_antenna() {
+	let tx = 3, rx = 3, avail = 3;
+	try {
+		let w = nl80211.request(nl80211.const.NL80211_CMD_GET_WIPHY, 0, { wiphy: 0 });
+		if (w) {
+			if (w.wiphy_antenna_tx != null) tx = w.wiphy_antenna_tx;
+			if (w.wiphy_antenna_rx != null) rx = w.wiphy_antenna_rx;
+			if (w.wiphy_antenna_avail_tx != null) avail = w.wiphy_antenna_avail_tx;
+		}
+	} catch (e) {}
+	let cfg = 3;
+	let s = readfile('/etc/config/wireless') || '';
+	let in_r = false;
+	for (let line in split(s, '\n')) {
+		let l = trim(line);
+		if (match(l, /^config[ \t]+wifi-device[ \t]+/)) in_r = true;
+		else if (match(l, /^config[ \t]+/)) in_r = false;
+		else if (in_r) {
+			let m = match(l, /^option[ \t]+txantenna[ \t]+['"]?([0-9]+|all)['"]?$/);
+			if (m) cfg = (m[1] == 'all') ? 3 : (+m[1] & 3);
+		}
+	}
+	return { tx: (tx & 3) || 3, rx: (rx & 3) || 3, avail, cfg: cfg || 3 };
 }
 
 function get_wifi_disabled() {
@@ -217,6 +249,7 @@ const methods = {
 				ports: get_switch_ports(now),
 				wifi: get_wifi(),
 				wifi_disabled: get_wifi_disabled(),
+				antenna: get_antenna(),
 				temps: get_temps(),
 				cpu: get_cpu(now)
 			};
@@ -255,6 +288,24 @@ const methods = {
 			let fd = popen(cmd);
 			if (fd) fd.close();
 			return { ok: true, enabled: en };
+		}
+	},
+	set_antenna: {
+		args: { mode: 3 },
+		call: function(req) {
+			let m = +(req.args?.mode || 0);
+			if (m != 1 && m != 2 && m != 3)
+				return { ok: false, error: 'Invalid antenna mode (1, 2, or 3)' };
+			let uci_cmd = (m == 3)
+				? "uci -q delete wireless.radio0.txantenna; uci -q delete wireless.radio0.rxantenna; uci commit wireless"
+				: `uci set wireless.radio0.txantenna='${m}'; uci set wireless.radio0.rxantenna='${m}'; uci commit wireless`;
+			let dis = get_wifi_disabled();
+			let apply_cmd = dis
+				? `iw phy phy0 set antenna ${m == 3 ? 'all all' : (m + ' ' + m)} 2>/dev/null`
+				: "ubus call network reload";
+			let fd = popen(`( ${uci_cmd}; ${apply_cmd}; true ) </dev/null >/dev/null 2>&1 &`);
+			if (fd) fd.close();
+			return { ok: true, mode: m, reloading: !dis };
 		}
 	},
 	reboot: {

@@ -1,0 +1,49 @@
+From: OpenWrt WRT54GL Contributors
+Subject: [PATCH] b43: honor configured tx_antenna for TX data frames
+
+Patch 812-b43-add-antenna-control.patch applies dev->tx_antenna to beacon
+templates and management/ACK frames in main.c, but b43_generate_txhdr() in
+xmit.c still passes hardcoded 0 to b43_ieee80211_antenna_sanitize(), causing
+every TX data packet to fall back to B43_TXH_PHY_ANT01AUTO regardless of the
+configured antenna mask.
+
+Switch b43_generate_txhdr() to select B43_TXH_PHY_ANT* directly from
+dev->tx_antenna so single-antenna configurations (e.g. one high-gain RP-TNC
+antenna on Antenna 0 or Antenna 1) actually transmit all data frames through
+the chosen antenna.
+
+--- a/drivers/net/wireless/broadcom/b43/xmit.c
++++ b/drivers/net/wireless/broadcom/b43/xmit.c
+@@ -374,24 +374,22 @@ int b43_generate_txhdr(struct b43_wldev
+ 	if (info->control.rates[0].flags & IEEE80211_TX_RC_USE_SHORT_PREAMBLE)
+ 		phy_ctl |= B43_TXH_PHY_SHORTPRMBL;
+ 
+-	switch (b43_ieee80211_antenna_sanitize(dev, 0)) {
+-	case 0: /* Default */
+-		phy_ctl |= B43_TXH_PHY_ANT01AUTO;
+-		break;
+-	case 1: /* Antenna 0 */
++	switch (dev->tx_antenna) {
++	case B43_ANTENNA0:
+ 		phy_ctl |= B43_TXH_PHY_ANT0;
+ 		break;
+-	case 2: /* Antenna 1 */
++	case B43_ANTENNA1:
+ 		phy_ctl |= B43_TXH_PHY_ANT1;
+ 		break;
+-	case 3: /* Antenna 2 */
++	case B43_ANTENNA2:
+ 		phy_ctl |= B43_TXH_PHY_ANT2;
+ 		break;
+-	case 4: /* Antenna 3 */
++	case B43_ANTENNA3:
+ 		phy_ctl |= B43_TXH_PHY_ANT3;
+ 		break;
+ 	default:
+-		B43_WARN_ON(1);
++		phy_ctl |= B43_TXH_PHY_ANT01AUTO;
++		break;
+ 	}
+ 
+ 	rates = info->control.rates;
+ 	/* MAC control */
