@@ -33,6 +33,12 @@ var callSaveConfig = rpc.declare({
 	expect: {}
 });
 
+var callSetAntenna = rpc.declare({
+	object: 'luci.wrt54gl',
+	method: 'set_antenna',
+	params: [ 'mode' ]
+});
+
 function getOcSteps() {
 	return [
 		{ mhz: 200, tag: _('Stock (default)'), desc: _('100 MHz SDRAM — factory clock') },
@@ -114,27 +120,40 @@ function svgDefs() {
 	'</style>';
 }
 
-function buildAntennas(wifiOn, rear) {
-	var waves = wifiOn
+function buildAntennas(wifiOn, rear, antMode) {
+	var mode = (antMode === 1 || antMode === 2) ? antMode : 3;
+	var leftId = rear ? 2 : 1;
+	var rightId = rear ? 1 : 2;
+	var leftOn = (mode & leftId) !== 0;
+	var rightOn = (mode & rightId) !== 0;
+	var lWaves = (wifiOn && leftOn)
 		? '<g class="wrt-wave" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round">' +
-			'<path d="M68 28 Q58 38 68 48"/><path d="M60 22 Q46 38 60 54"/>' +
-			'<path d="M572 28 Q582 38 572 48"/><path d="M580 22 Q594 38 580 54"/>' +
-		  '</g>'
+			'<path d="M68 28 Q58 38 68 48"/><path d="M60 22 Q46 38 60 54"/></g>'
 		: '';
-	var collar = rear
-		? '<rect x="77" y="120" width="24" height="10" rx="2" fill="url(#wrt-brass)"/>' +
-		  '<rect x="539" y="120" width="24" height="10" rx="2" fill="url(#wrt-brass)"/>'
+	var rWaves = (wifiOn && rightOn)
+		? '<g class="wrt-wave" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round">' +
+			'<path d="M572 28 Q582 38 572 48"/><path d="M580 22 Q594 38 580 54"/></g>'
 		: '';
-	return '<g class="wrt-btn" data-act="open-wifi">' +
-		'<title>' + escXml(_('RP-TNC 2.4 GHz antennas (b43) — click to open Wireless settings')) + '</title>' +
-		waves +
-		'<path d="M84 12 C84 7 94 7 94 12 L96 96 L82 96 Z" fill="url(#wrt-ant)"/>' +
-		'<rect x="80" y="95" width="18" height="10" rx="3" fill="#1e2432" stroke="#0b0e14"/>' +
-		'<rect x="78" y="105" width="22" height="18" rx="3" fill="url(#wrt-ant)"/>' +
-		'<path d="M546 12 C546 7 556 7 556 12 L558 96 L544 96 Z" fill="url(#wrt-ant)"/>' +
-		'<rect x="542" y="95" width="18" height="10" rx="3" fill="#1e2432" stroke="#0b0e14"/>' +
-		'<rect x="540" y="105" width="22" height="18" rx="3" fill="url(#wrt-ant)"/>' +
-		collar +
+	var lCollar = rear ? '<rect x="77" y="120" width="24" height="10" rx="2" fill="url(#wrt-brass)"/>' : '';
+	var rCollar = rear ? '<rect x="539" y="120" width="24" height="10" rx="2" fill="url(#wrt-brass)"/>' : '';
+	return '<g class="wrt-btn" data-act="open-ant">' +
+		'<title>' + escXml(_('RP-TNC 2.4 GHz antennas (b43) — click to switch antenna')) + '</title>' +
+		lWaves +
+		'<g opacity="' + (leftOn ? '1' : '0.35') + '">' +
+			'<path d="M84 12 C84 7 94 7 94 12 L96 96 L82 96 Z" fill="url(#wrt-ant)"/>' +
+			'<rect x="80" y="95" width="18" height="10" rx="3" fill="' + (leftOn ? '#1d4ed8' : '#1e2432') + '" stroke="#0b0e14"/>' +
+			'<text x="89" y="102.5" text-anchor="middle" font-size="7.5" font-weight="800" font-family="system-ui,sans-serif" fill="' + (leftOn ? '#ffffff' : '#94a3b8') + '">' + leftId + '</text>' +
+			'<rect x="78" y="105" width="22" height="18" rx="3" fill="url(#wrt-ant)"/>' +
+			lCollar +
+		'</g>' +
+		rWaves +
+		'<g opacity="' + (rightOn ? '1' : '0.35') + '">' +
+			'<path d="M546 12 C546 7 556 7 556 12 L558 96 L544 96 Z" fill="url(#wrt-ant)"/>' +
+			'<rect x="542" y="95" width="18" height="10" rx="3" fill="' + (rightOn ? '#1d4ed8' : '#1e2432') + '" stroke="#0b0e14"/>' +
+			'<text x="551" y="102.5" text-anchor="middle" font-size="7.5" font-weight="800" font-family="system-ui,sans-serif" fill="' + (rightOn ? '#ffffff' : '#94a3b8') + '">' + rightId + '</text>' +
+			'<rect x="540" y="105" width="22" height="18" rx="3" fill="url(#wrt-ant)"/>' +
+			rCollar +
+		'</g>' +
 	'</g>';
 }
 
@@ -215,8 +234,10 @@ function buildFrontSvg(st, wifiBusy) {
 		'<text x="320" y="147" text-anchor="middle" font-size="9.2" font-weight="700" font-family="system-ui,sans-serif" fill="' + clkTextColor + '">' + escXml(clkLabel) + '</text>' +
 	'</g>';
 
+	var antMode = (st.antenna && (st.antenna.tx || st.antenna.cfg)) || 3;
+
 	return '<svg viewBox="0 0 640 258" style="max-width:600px;width:100%;height:auto;display:block;margin:0 auto;user-select:none">' +
-		buildAntennas(wifiActive, false) +
+		buildAntennas(wifiActive, false, antMode) +
 		buildChassisBase() +
 		'<text x="92" y="149" font-size="15" font-weight="800" letter-spacing="0.8" font-family="system-ui,sans-serif" fill="#f8fafc">LINKSYS<tspan font-size="8" baseline-shift="super">®</tspan></text>' +
 		'<text x="548" y="146" text-anchor="end" font-size="11.5" font-weight="700" letter-spacing="0.4" font-family="system-ui,sans-serif" fill="#dbeafe">WRT54GL</text>' +
@@ -272,8 +293,10 @@ function buildBackSvg(st) {
 		'</g>';
 	};
 
+	var antMode = (st.antenna && (st.antenna.tx || st.antenna.cfg)) || 3;
+
 	return '<svg viewBox="0 0 640 258" style="max-width:600px;width:100%;height:auto;display:block;margin:0 auto;user-select:none">' +
-		buildAntennas(wifiUp, true) +
+		buildAntennas(wifiUp, true, antMode) +
 		buildChassisBase() +
 		'<text x="92" y="148" font-size="11" font-weight="700" letter-spacing="0.5" font-family="system-ui,sans-serif" fill="#dbeafe">' + escXml(_('REAR PANEL — WRT54GL v1.1')) + '</text>' +
 		'<text x="548" y="148" text-anchor="end" font-size="9" font-family="system-ui,sans-serif" fill="#93c5fd">BCM5325E 5× 100M Switch</text>' +
@@ -304,6 +327,7 @@ function buildBackSvg(st) {
 
 return view.extend({
 	wifiBusy: false,
+	antBusy: false,
 	lastStatus: null,
 
 	load: function() { return callStatus(); },
@@ -428,6 +452,86 @@ return view.extend({
 		]);
 	},
 
+	triggerAntenna: function(mode, st) {
+		var self = this;
+		if (this.antBusy || this.wifiBusy) return;
+		this.antBusy = true;
+		this.redraw(st);
+		callSetAntenna(mode).then(function(res) {
+			if (!res || !res.ok) {
+				self.antBusy = false;
+				ui.addNotification(null, E('p', {}, _('Failed to set antenna: ') + ((res && res.error) || 'error')), 'danger');
+				self.redraw(st);
+				return;
+			}
+			var ticks = 0;
+			var waitAnt = function() {
+				ticks++;
+				callStatus().then(function(next) {
+					var cur = next.antenna && next.antenna.tx;
+					var ready = (cur === mode) && (next.wifi_disabled || (next.wifi && next.wifi.length > 0));
+					if (ready || ticks >= 8) {
+						self.antBusy = false;
+						self.redraw(next);
+					} else {
+						self.redraw(next);
+						setTimeout(waitAnt, 2500);
+					}
+				}).catch(function() { self.antBusy = false; });
+			};
+			setTimeout(waitAnt, res.reloading ? 2500 : 600);
+		}).catch(function(e) {
+			self.antBusy = false;
+			ui.addNotification(null, E('p', {}, _('Failed to set antenna: ') + (e.message || e)), 'danger');
+			self.redraw(st);
+		});
+	},
+
+	openAntennaModal: function(st) {
+		var self = this;
+		var cur = (st.antenna && (st.antenna.tx || st.antenna.cfg)) || 3;
+		var selected = cur;
+		var items = [
+			{ mode: 3, name: _('Auto (1 + 2 Diversity)'), desc: _('Automatic switching between both RP-TNC antennas (default)') },
+			{ mode: 1, name: _('Antenna 1 (Front-Left)'), desc: _('TX + RX locked to Front-Left RP-TNC (Power / SES side)') },
+			{ mode: 2, name: _('Antenna 2 (Front-Right)'), desc: _('TX + RX locked to Front-Right RP-TNC (Reset / WAN side)') }
+		];
+		var els = [];
+		var updateSel = function(m) {
+			selected = m;
+			els.forEach(function(it) {
+				var act = (it.mode === selected);
+				it.el.style.borderColor = act ? '#2563eb' : 'var(--border-color,#cbd5e1)';
+				it.el.style.background = act ? 'rgba(37,99,235,0.12)' : 'transparent';
+			});
+		};
+		var list = E('div', { style: 'display:flex;flex-direction:column;gap:6px;margin:10px 0' }, items.map(function(it) {
+			var row = E('div', {
+				style: 'display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border-color,#cbd5e1);cursor:pointer',
+				click: function() { updateSel(it.mode); }
+			}, [
+				E('div', {}, [
+					E('strong', { style: 'font-size:13.5px' }, it.name),
+					E('div', { style: 'font-size:11px;opacity:.72;margin-top:2px' }, it.desc)
+				]),
+				E('span', { style: 'font-size:11px;font-weight:700;opacity:.8' }, it.mode === cur ? _('ACTIVE') : '')
+			]);
+			els.push({ mode: it.mode, el: row });
+			return row;
+		}));
+		updateSel(selected);
+		ui.showModal(_('Wi-Fi Antenna Selection (RP-TNC / b43)'), [
+			list,
+			E('div', { style: 'font-size:11.5px;opacity:.78;margin-bottom:12px' },
+				_('Changing antenna briefly reloads Wi-Fi (~3 s) so b43 updates TX and RX hardware chains.')),
+			E('div', { 'class': 'right', style: 'display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end' }, [
+				E('button', { 'class': 'btn cbi-button-neutral', click: function() { location.href = L.url('admin/network/wireless'); } }, _('Wireless Settings') + ' →'),
+				E('button', { 'class': 'btn cbi-button-neutral', click: ui.hideModal }, _('Cancel')),
+				E('button', { 'class': 'btn cbi-button-action', click: function() { ui.hideModal(); self.triggerAntenna(selected, st); } }, _('Apply'))
+			])
+		]);
+	},
+
 	handleSvgClick: function(ev) {
 		var el = ev.target;
 		while (el && el !== ev.currentTarget) {
@@ -437,6 +541,8 @@ return view.extend({
 					this.triggerWifiToggle(this.lastStatus);
 				else if (act === 'open-oc' && this.lastStatus)
 					this.openOverclockModal(this.lastStatus);
+				else if (act === 'open-ant' && this.lastStatus)
+					this.openAntennaModal(this.lastStatus);
 				else if (act === 'reboot')
 					this.confirmReboot();
 				else if (act === 'open-wifi')
@@ -556,9 +662,30 @@ return view.extend({
 			return E('tr', { 'class': 'tr' }, [
 				E('td', { 'class': 'td' }, w.ifname + ' — ' + (w.ssid || _('no SSID'))),
 				E('td', { 'class': 'td' }, 'Ch ' + w.channel + ' (' + w.freq + ' MHz), ' +
-					(w.txpower != null ? w.txpower + ' dBm, ' : '') + _('Clients') + ': ' + w.clients)
+					(w.txpower != null ? w.txpower + ' dBm, ' : '') + _('Clients') + ': ' + w.clients +
+					(w.signal != null ? (', ' + _('Signal') + ': ' + w.signal + ' dBm') : ''))
 			]);
 		});
+
+		var antMode = (st.antenna && (st.antenna.tx || st.antenna.cfg)) || 3;
+		var antBtn = function(mode, lbl) {
+			var act = (antMode === mode);
+			return E('button', {
+				'class': 'btn ' + (act ? 'cbi-button-action' : 'cbi-button-neutral'),
+				style: 'padding:2px 9px;font-size:12px',
+				disabled: (self.antBusy || self.wifiBusy) ? 'disabled' : null,
+				click: function() { if (!act) self.triggerAntenna(mode, st); }
+			}, lbl);
+		};
+		var antRow = E('tr', { 'class': 'tr' }, [
+			E('td', { 'class': 'td' }, _('RP-TNC Antenna (b43)')),
+			E('td', { 'class': 'td' }, E('div', { style: 'display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px' }, [
+				antBtn(3, _('Auto (1+2)')),
+				antBtn(1, _('Ant 1 (L)')),
+				antBtn(2, _('Ant 2 (R)')),
+				E('span', { style: 'font-size:11.5px;opacity:.72' }, self.antBusy ? _('switching...') : ('TX/RX: ' + antMode + '/' + (st.antenna ? st.antenna.rx : antMode)))
+			]))
+		]);
 
 		var tempText = temps.length
 			? temps.map(function(t) { return t.name + ': ' + t.c.toFixed(1) + ' °C'; }).join(' | ')
@@ -612,7 +739,7 @@ return view.extend({
 				E('h3', {}, _('BCM5325E Switch (5× 100M) & Wi-Fi 802.11b/g (b43)')),
 				E('table', { 'class': 'table' }, portRows.concat(wifiRows.length ? wifiRows : [
 					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td' }, 'Wi-Fi (radio0)'), E('td', { 'class': 'td' }, st.wifi_disabled ? _('Disabled (click the Cisco SES button above to enable)') : _('Initializing...')) ])
-				]))
+				]).concat([ antRow ]))
 			])
 		]);
 	},
@@ -622,7 +749,7 @@ return view.extend({
 		this.container = E('div', { id: 'wrt54gl-panel' }, this.renderBody(st));
 		var self = this;
 		poll.add(function() {
-			if (self.wifiBusy || self.saveBusy) return;
+			if (self.wifiBusy || self.saveBusy || self.antBusy) return;
 			return callStatus().then(function(next) {
 				self.redraw(next);
 			});

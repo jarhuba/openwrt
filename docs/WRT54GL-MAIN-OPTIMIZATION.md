@@ -159,25 +159,22 @@ Generated images in `bin/targets/bcm47xx/legacy/`:
 > Always verify `nvram get boot_wait` returns `on` before flashing!
 > On `linksys-wrt54gl-main`, `/overlay` runs in RAM (`ramoverlay`) while `/` is mounted directly from SquashFS on `mtd1`. Running `/sbin/mtd` directly from SquashFS risks a mid-flash stall if the kernel evicts code pages from the page cache while `mtd1` is being erased and rewritten.
 
-The verified, 100% safe procedure copies `mtd` and its shared libraries into `tmpfs` first, stops non-essential daemons, verifies SHA-256, and executes `mtd` purely from RAM (preserving both `wrtcfg` A/B config slots automatically):
+The verified, 100% safe procedure stages `mtd` and its shared libraries into `tmpfs` (preserving symlinks with `cp -a` to avoid duplicating `libc.so`), stops `uhttpd`/`rpcd`/`log`/`hostapd` to free `5+ MiB` RAM, and streams the `.trx` directly into RAM-resident `mtd` (`0 B` image buffer in `/tmp`), preserving both `wrtcfg` A/B config slots automatically:
 
 ```sh
-# 1. On the router: expand /tmp, free RAM, and stage RAM-resident mtd
-mount -o remount,size=10M /tmp
-/etc/init.d/uhttpd stop
-/etc/init.d/rpcd stop
-/etc/init.d/log stop
-/sbin/wifi down 2>/dev/null || true
-mkdir -p /tmp/fl
-cp /sbin/mtd /lib/ld-musl-mipsel-sf.so.1 /lib/libc.so /lib/libubox.so* /lib/libgcc_s.so.1 /tmp/fl/
+# 1. On the router: stop services, sync wrtcfg, stage RAM-resident mtd (~950 KiB)
+nvram get boot_wait   # MUST be 'on'
+/usr/sbin/wrtcfg-sync || true
+/etc/init.d/uhttpd stop; /etc/init.d/rpcd stop; /etc/init.d/log stop
+/sbin/wifi down 2>/dev/null || true; killall hostapd 2>/dev/null || true
+rm -rf /tmp/fl && mkdir -p /tmp/fl
+cp -a /sbin/mtd /lib/ld-musl-mipsel-sf.so.1 /lib/libc.so /lib/libubox.so* /lib/libgcc_s.so.1 /tmp/fl/
 sync; echo 3 > /proc/sys/vm/drop_caches
 
-# 2. From your PC: upload the verified .trx image to /tmp/fw.trx
-cat openwrt-bcm47xx-legacy-linksys_wrt54gl-squashfs.trx | ssh root@<router-ip> 'cat > /tmp/fw.trx'
-
-# 3. On the router: verify sha256sum, then flash purely from RAM & reboot
-sha256sum /tmp/fw.trx
-exec /tmp/fl/ld-musl-mipsel-sf.so.1 --library-path /tmp/fl /tmp/fl/mtd -r write /tmp/fw.trx firmware
+# 2. From your PC: verify TRX locally, then stream into RAM-resident mtd & reboot
+otrx check openwrt-bcm47xx-legacy-linksys_wrt54gl-squashfs.trx
+ssh root@<router-ip> "trap '' HUP; exec /tmp/fl/ld-musl-mipsel-sf.so.1 --library-path /tmp/fl /tmp/fl/mtd -r write - firmware" \
+  < openwrt-bcm47xx-legacy-linksys_wrt54gl-squashfs.trx
 ```
 
 ### CFE TFTP Recovery

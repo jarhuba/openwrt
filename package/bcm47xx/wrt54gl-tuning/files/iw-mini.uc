@@ -37,6 +37,12 @@ if (ARGV[0] == 'reg' && ARGV[1] == 'set' && ARGV[2]) {
 			let d = (ARGV[4] == 'auto') ? 0 : +ARGV[4];
 			let cc = d > 0 ? int((d + 449) / 450) : 0;
 			req.wiphy_coverage_class = cc > 31 ? 31 : cc;
+		} else if (sub == 'antenna' && ARGV[4] != null) {
+			let pa = (v) => (v == 'all') ? 0xffffffff : (match(v, /^0x/i) ? hex(v) : +v);
+			let tx = pa(ARGV[4]);
+			let rx = ARGV[5] != null ? pa(ARGV[5]) : tx;
+			req.wiphy_antenna_tx = tx;
+			req.wiphy_antenna_rx = rx;
 		}
 		if (length(keys(req)) > 1) {
 			try {

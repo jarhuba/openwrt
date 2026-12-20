@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=wrt54gl-tuning
 PKG_VERSION:=2.1.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 PKG_LICENSE:=GPL-2.0-only
 
 include $(INCLUDE_DIR)/package.mk
@@ -60,6 +60,10 @@ rm -f \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/iptables.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/css/dsl.css" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/mounts.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/repokeys.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/plugins.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/crontab.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/led-trigger/heartbeat.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/include/40_dhcp.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/include/50_dsl.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/tools/dnsrecordhandlers.js" \
@@ -101,6 +105,10 @@ rm -f \
 	"$${IPKG_INSTROOT}/lib/apk/db/installed" \
 	"$${IPKG_INSTROOT}"/lib/apk/packages/*.list || true
 [ -f "$${IPKG_INSTROOT}/usr/share/wifi_devices.json" ] && printf '{"pci":[],"compatible":{}}\n' > "$${IPKG_INSTROOT}/usr/share/wifi_devices.json" || true
+# Hide dead System menu entries for removed apk/usign/crond/plugins views
+if command -v python3 >/dev/null 2>&1 && [ -f "$${IPKG_INSTROOT}/usr/share/luci/menu.d/luci-mod-system.json" ]; then
+	python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); [d.pop(k,None) for k in ("admin/system/admin/repokeys","admin/system/plugins","admin/system/crontab")]; json.dump(d,open(p,"w"),separators=(",",":"))' "$${IPKG_INSTROOT}/usr/share/luci/menu.d/luci-mod-system.json" || true
+fi
 [ -x "$${IPKG_INSTROOT}/usr/sbin/iw-mini" ] && ln -sf iw-mini "$${IPKG_INSTROOT}/usr/sbin/iw" || true
 # Wire atomic A/B wrtcfg factory reset into /sbin/firstboot and rear RESET button
 [ -x "$${IPKG_INSTROOT}/usr/sbin/wrtcfg-reset" ] && ln -sf /usr/sbin/wrtcfg-reset "$${IPKG_INSTROOT}/sbin/firstboot" || true

@@ -344,3 +344,57 @@ msgstr "Konfiguracja na flashu jest już aktualna (brak zmian do zapisu)."
 
 msgid "Failed to save config: "
 msgstr "Błąd zapisu konfiguracji: "
+
+msgid "RP-TNC 2.4 GHz antennas (b43) — click to switch antenna"
+msgstr "Anteny RP-TNC 2,4 GHz (b43) — kliknij, aby zmienić antenę"
+
+msgid "RP-TNC Antenna (b43)"
+msgstr "Antena RP-TNC (b43)"
+
+msgid "Auto (1+2)"
+msgstr "Auto (1+2)"
+
+msgid "Ant 1 (L)"
+msgstr "Ant 1 (L)"
+
+msgid "Ant 2 (R)"
+msgstr "Ant 2 (P)"
+
+msgid "switching..."
+msgstr "przełączanie..."
+
+msgid "Signal"
+msgstr "Sygnał"
+
+msgid "Wi-Fi Antenna Selection (RP-TNC / b43)"
+msgstr "Wybór anteny Wi-Fi (RP-TNC / b43)"
+
+msgid "Auto (1 + 2 Diversity)"
+msgstr "Auto (1 + 2 Diversity)"
+
+msgid "Automatic switching between both RP-TNC antennas (default)"
+msgstr "Automatyczne przełączanie między obiema antenami RP-TNC (domyślnie)"
+
+msgid "Antenna 1 (Front-Left)"
+msgstr "Antena 1 (przód-lewa)"
+
+msgid "TX + RX locked to Front-Left RP-TNC (Power / SES side)"
+msgstr "TX + RX na sztywno na lewej antenie od przodu (strona zasilania / SES)"
+
+msgid "Antenna 2 (Front-Right)"
+msgstr "Antena 2 (przód-prawa)"
+
+msgid "TX + RX locked to Front-Right RP-TNC (Reset / WAN side)"
+msgstr "TX + RX na sztywno na prawej antenie od przodu (strona Reset / WAN)"
+
+msgid "Changing antenna briefly reloads Wi-Fi (~3 s) so b43 updates TX and RX hardware chains."
+msgstr "Zmiana anteny krótko przeładowuje Wi-Fi (~3 s), aby sterownik b43 przełączył tor TX i RX."
+
+msgid "Wireless Settings"
+msgstr "Ustawienia Wi-Fi"
+
+msgid "Apply"
+msgstr "Zastosuj"
+
+msgid "Failed to set antenna: "
+msgstr "Nie udało się zmienić anteny: "

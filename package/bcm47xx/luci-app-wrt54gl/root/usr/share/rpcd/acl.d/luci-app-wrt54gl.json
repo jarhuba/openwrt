@@ -8,7 +8,7 @@
 		},
 		"write": {
 			"ubus": {
-				"luci.wrt54gl": [ "set_led", "toggle_wifi", "set_clkfreq", "save_config", "reboot", "exec_cmd" ]
+				"luci.wrt54gl": [ "set_led", "toggle_wifi", "set_antenna", "set_clkfreq", "save_config", "reboot", "exec_cmd" ]
 			}
 		}
 	}
