@@ -43,10 +43,9 @@ let cache_cfgab_ts = -999;
 let cache_ports = null;
 let cache_ports_ts = -999;
 let cache_cpu = null;
-let cache_cpu_ts = -999;
 
-function get_cpu(now) {
-	if (cache_cpu != null && (now - cache_cpu_ts) < 60)
+function get_cpu() {
+	if (cache_cpu != null)
 		return cache_cpu;
 	let ci = readfile('/proc/cpuinfo') || '';
 	let bm = match(ci, /BogoMIPS[ \t]*:[ \t]*([0-9.]+)/);
@@ -73,7 +72,6 @@ function get_cpu(now) {
 		}
 	}
 	cache_cpu = { bogomips, actual_mhz, clkfreq: clkfreq || actual_mhz, sdram_ncdl };
-	cache_cpu_ts = now;
 	return cache_cpu;
 }
 
@@ -235,20 +233,21 @@ const methods = {
 			let up = rtrim('/proc/uptime');
 			let la = rtrim('/proc/loadavg');
 			let now = up ? +(split(up, /[ \t]+/)[0] || 0) : 0;
+			let cfgab = get_cfgab(now);
 			return {
 				model: rtrim('/tmp/sysinfo/model') || 'Linksys WRT54GL',
 				kernel: rtrim('/proc/sys/kernel/osrelease') || '',
 				uptime: now,
 				load: la ? slice(split(la, /[ \t]+/), 0, 3) : [],
 				mem: get_mem(),
-				overlay: get_overlay(now),
-				cfgab: get_cfgab(now),
+				overlay: cfgab ? null : get_overlay(now),
+				cfgab,
 				leds: get_leds(),
 				ports: get_switch_ports(now),
 				wifi: get_wifi(),
 				wifi_disabled: get_wifi_disabled(),
 				temps: get_temps(),
-				cpu: get_cpu(now)
+				cpu: get_cpu()
 			};
 		}
 	},
@@ -266,7 +265,7 @@ const methods = {
 			let rc = fd.close();
 			if (rc != 0)
 				return { ok: false, error: trim(out) || ('nvram exit ' + rc) };
-			cache_cpu_ts = -999;
+			cache_cpu = null;
 			let do_reboot = (req.args?.reboot === true || req.args?.reboot === 1 || req.args?.reboot === '1');
 			if (do_reboot) {
 				let rfd = popen('( sleep 1; /sbin/reboot ) </dev/null >/dev/null 2>&1 &');
@@ -280,8 +279,8 @@ const methods = {
 		call: function(req) {
 			let en = (req.args?.enable === true || req.args?.enable === 1 || req.args?.enable === '1');
 			let cmd = en
-				? "( uci set wireless.radio0.disabled='0'; uci commit wireless; [ -x /usr/sbin/wrtcfg-sync ] && /usr/sbin/wrtcfg-sync >/dev/null 2>&1; ubus call network reload; ubus call network.wireless up '{\"device\":\"radio0\"}' ) </dev/null >/dev/null 2>&1 &"
-				: "( uci set wireless.radio0.disabled='1'; uci commit wireless; [ -x /usr/sbin/wrtcfg-sync ] && /usr/sbin/wrtcfg-sync >/dev/null 2>&1; ubus call network reload; ubus call network.wireless down '{\"device\":\"radio0\"}'; sleep 3; [ \"$(uci -q get wireless.radio0.disabled)\" = '1' ] && ip link set phy0-ap0 down 2>/dev/null; true ) </dev/null >/dev/null 2>&1 &";
+				? "( uci set wireless.radio0.disabled='0'; uci commit wireless; ubus call network reload; ubus call network.wireless up '{\"device\":\"radio0\"}'; [ -x /usr/sbin/wrtcfg-sync ] && /usr/sbin/wrtcfg-sync >/dev/null 2>&1; true ) </dev/null >/dev/null 2>&1 &"
+				: "( uci set wireless.radio0.disabled='1'; uci commit wireless; ubus call network reload; ubus call network.wireless down '{\"device\":\"radio0\"}'; sleep 3; [ \"$(uci -q get wireless.radio0.disabled)\" = '1' ] && ip link set phy0-ap0 down 2>/dev/null; [ -x /usr/sbin/wrtcfg-sync ] && /usr/sbin/wrtcfg-sync >/dev/null 2>&1; true ) </dev/null >/dev/null 2>&1 &";
 			let fd = popen(cmd);
 			if (fd) fd.close();
 			cache_cfgab_ts = -999;
@@ -298,7 +297,7 @@ const methods = {
 			cache_cfgab_ts = -999;
 			let up = rtrim('/proc/uptime');
 			let now = up ? +(split(up, /[ \t]+/)[0] || 0) : 0;
-			return { ok: (rc == 0), output: out, cfgab: get_cfgab(now) };
+			return { ok: (rc == 0), changed: (index(out, 'saved') >= 0), output: out, cfgab: get_cfgab(now) };
 		}
 	},
 	reboot: {

@@ -1,4 +1,5 @@
 PART_NAME=firmware
+RAMFS_COPY_BIN="${RAMFS_COPY_BIN:+$RAMFS_COPY_BIN }/usr/sbin/wrtcfg"
 
 LXL_FLAGS_VENDOR_LUXUL=0x00000001
 
@@ -243,6 +244,15 @@ platform_do_upgrade() {
 		"lxl")		cmd=$(platform_trx_from_lxl_cmd "$trx");;
 		"lxlold")	cmd=$(platform_trx_from_lxlold_cmd "$trx");;
 	esac
+
+	if [ -x /usr/sbin/wrtcfg ]; then
+		if [ -n "$UPGRADE_BACKUP" ] && [ -s "$UPGRADE_BACKUP" ]; then
+			/usr/sbin/wrtcfg write < "$UPGRADE_BACKUP" 2>/dev/null || true
+		else
+			/usr/sbin/wrtcfg erase 2>/dev/null || true
+		fi
+		UPGRADE_BACKUP=""
+	fi
 
 	default_do_upgrade "$trx" "$cmd"
 }

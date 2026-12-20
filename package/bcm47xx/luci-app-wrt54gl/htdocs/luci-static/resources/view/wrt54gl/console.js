@@ -23,7 +23,7 @@ var PRESETS = [
 	['Switch', 'swconfig dev switch0 show | grep -E "link:|vlan|ports"'],
 	['Wi-Fi', 'iw dev; echo "--- iwinfo ---"; iwinfo'],
 	['Processes', 'ps'],
-	['Storage', 'df -h'],
+	['Storage', 'df -h; echo "--- wrtcfg ---"; wrtcfg status 2>/dev/null'],
 	['Uptime', 'uptime; uname -a']
 ];
 

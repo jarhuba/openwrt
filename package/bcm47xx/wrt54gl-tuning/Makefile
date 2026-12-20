@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=wrt54gl-tuning
-PKG_VERSION:=2.0.0
+PKG_VERSION:=2.1.0
 PKG_RELEASE:=1
 PKG_LICENSE:=GPL-2.0-only
 
@@ -27,10 +27,12 @@ define Build/Compile
 endef
 
 define Package/wrt54gl-tuning/install
-	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/uci-defaults $(1)/etc/sysctl.d $(1)/lib/preinit $(1)/usr/sbin
+	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/uci-defaults $(1)/etc/sysctl.d $(1)/lib/preinit $(1)/usr/sbin $(1)/usr/share/wrt54gl
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/wrtcfg $(1)/usr/sbin/wrtcfg
 	$(INSTALL_BIN) ./files/wrtcfg-sync $(1)/usr/sbin/wrtcfg-sync
+	$(INSTALL_BIN) ./files/firstboot.wrt54gl $(1)/usr/sbin/wrtcfg-reset
 	$(INSTALL_BIN) ./files/iw-mini.uc $(1)/usr/sbin/iw-mini
+	$(INSTALL_BIN) ./files/reset.button $(1)/usr/share/wrt54gl/reset.button
 	$(INSTALL_BIN) ./files/wrtcfg.init $(1)/etc/init.d/wrtcfg
 	$(INSTALL_BIN) ./files/zram-swap.init $(1)/etc/init.d/zram-swap
 	$(INSTALL_BIN) ./files/90_wrt54gl_tuning $(1)/etc/uci-defaults/90_wrt54gl_tuning
@@ -43,15 +45,21 @@ define Package/wrt54gl-tuning/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] || exit 0
 # Prune dead LuCI views/icons for uninstalled Dumb-AP subsystems (dnsmasq,
-# firewall/nftables/iptables/conntrack, block-mount, DSL, VPN/tunnel icons)
-# and unused autoloaded crypto/LED modules so 64 KiB SquashFS blocks fit
-# with >= 320 KiB writable JFFS2 /overlay and +120 KiB extra kernel RAM.
+# firewall/nftables/iptables/conntrack, DSA bridge-vlan, ip-full routes,
+# block-mount, DSL, VPN/tunnel icons) and unused autoloaded crypto/LED modules
+# to reclaim flash slack (enabling smaller SquashFS blocks) and +120 KiB RAM.
 rm -f \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/network/dhcp.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/network/dns.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/network/switch-vlan.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/network/switch-vlan.css" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/connections.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/svg/connections.svg" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/routesj.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/nftables.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/iptables.js" \
+	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/css/dsl.css" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/mounts.js" \
-	"$${IPKG_INSTROOT}/www/luci-static/resources/view/system/repokeys.js.o" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/include/40_dhcp.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/status/include/50_dsl.js" \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/tools/dnsrecordhandlers.js" \
@@ -83,12 +91,20 @@ rm -f \
 	"$${IPKG_INSTROOT}/etc/modules.d/09-crypto-sha512" \
 	"$${IPKG_INSTROOT}/etc/modules.d/60-leds-gpio" \
 	"$${IPKG_INSTROOT}/etc/modules-boot.d/60-leds-gpio" \
+	"$${IPKG_INSTROOT}/etc/rc.d/S25packet_steering" \
+	"$${IPKG_INSTROOT}/etc/init.d/packet_steering" \
+	"$${IPKG_INSTROOT}/usr/libexec/network/packet-steering.uc" \
+	"$${IPKG_INSTROOT}/lib/netifd/hostapd.sh" \
 	"$${IPKG_INSTROOT}/usr/bin/udbg" \
 	"$${IPKG_INSTROOT}/usr/sbin/iw" \
 	"$${IPKG_INSTROOT}/etc/hotplug.d/ieee80211/11-ath12k-trigger" \
 	"$${IPKG_INSTROOT}/lib/apk/db/installed" \
 	"$${IPKG_INSTROOT}"/lib/apk/packages/*.list || true
+[ -f "$${IPKG_INSTROOT}/usr/share/wifi_devices.json" ] && printf '{"pci":[],"compatible":{}}\n' > "$${IPKG_INSTROOT}/usr/share/wifi_devices.json" || true
 [ -x "$${IPKG_INSTROOT}/usr/sbin/iw-mini" ] && ln -sf iw-mini "$${IPKG_INSTROOT}/usr/sbin/iw" || true
+# Wire atomic A/B wrtcfg factory reset into /sbin/firstboot and rear RESET button
+[ -x "$${IPKG_INSTROOT}/usr/sbin/wrtcfg-reset" ] && ln -sf /usr/sbin/wrtcfg-reset "$${IPKG_INSTROOT}/sbin/firstboot" || true
+[ -f "$${IPKG_INSTROOT}/usr/share/wrt54gl/reset.button" ] && cp -f "$${IPKG_INSTROOT}/usr/share/wrt54gl/reset.button" "$${IPKG_INSTROOT}/etc/rc.button/reset" && chmod 0755 "$${IPKG_INSTROOT}/etc/rc.button/reset" || true
 # Replace 150 KiB of bloated legacy Inkscape Tango icons with crisp flat SVGs (~8.5 KiB XZ saved)
 ICONS="$${IPKG_INSTROOT}/www/luci-static/resources/icons"
 if [ -d "$$ICONS" ]; then

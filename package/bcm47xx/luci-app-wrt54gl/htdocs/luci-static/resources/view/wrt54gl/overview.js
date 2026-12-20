@@ -466,7 +466,8 @@ return view.extend({
 			if (!res || !res.ok) {
 				ui.addNotification(null, E('p', _('Failed to save config: ') + ((res && (res.error || res.output)) || 'error')), 'danger');
 			} else {
-				var msg = (res.output && res.output.indexOf('saved') >= 0)
+				var changed = (res.changed === true) || (res.output && res.output.indexOf('saved') >= 0);
+				var msg = changed
 					? _('Config saved to Flash: ') + res.output
 					: _('Flash config is already up to date (no write needed).');
 				ui.addNotification(null, E('p', msg), 'info');
@@ -621,7 +622,7 @@ return view.extend({
 		this.container = E('div', { id: 'wrt54gl-panel' }, this.renderBody(st));
 		var self = this;
 		poll.add(function() {
-			if (self.wifiBusy) return;
+			if (self.wifiBusy || self.saveBusy) return;
 			return callStatus().then(function(next) {
 				self.redraw(next);
 			});

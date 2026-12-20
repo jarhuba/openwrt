@@ -9,7 +9,8 @@ import sys
 topdir, po_in, po_out = sys.argv[1], sys.argv[2], sys.argv[3]
 
 PRUNED_FILES = {
-    "dhcp.js", "nftables.js", "iptables.js", "mounts.js",
+    "dhcp.js", "dns.js", "switch-vlan.js", "connections.js", "routesj.js",
+    "nftables.js", "iptables.js", "mounts.js",
     "40_dhcp.js", "50_dsl.js", "dnsrecordhandlers.js",
 }
 

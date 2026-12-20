@@ -2,15 +2,22 @@
 
 START=99
 STOP=10
+USE_PROCD=1
 
-start() {
-	# On fresh flash (both A/B slots empty), persist initial configured state
-	if /usr/sbin/wrtcfg status 2>/dev/null | grep -q 'active=none'; then
-		/usr/sbin/wrtcfg-sync || true
-	fi
+start_service() {
+	# Persist initial config, newly applied uci-defaults, or fresh SSH host keys
+	# (wrtcfg skips flash write if archive is byte-identical to active slot)
+	[ -f /tmp/.wrtcfg_no_sync ] && return 0
+	/usr/sbin/wrtcfg-sync >/dev/null 2>&1 || true
 }
 
-stop() {
-	# Persist any unsaved config changes before clean reboot/shutdown
-	/usr/sbin/wrtcfg-sync || true
+service_triggers() {
+	# Automatically persist confirmed UCI config changes (5s debounce + rollback-aware)
+	procd_add_raw_trigger "config.change" 5000 /usr/sbin/wrtcfg-sync --auto
+}
+
+stop_service() {
+	# Persist any unsaved CLI/passwd edits before clean reboot/shutdown
+	[ -f /tmp/.wrtcfg_no_sync ] && return 0
+	/usr/sbin/wrtcfg-sync >/dev/null 2>&1 || true
 }

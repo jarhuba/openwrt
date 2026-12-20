@@ -31,9 +31,8 @@ endif
 		$(if $(filter legacy,$(SUBTARGET)),BZ_TEXT_START=0x80700000 BZ_STACK_START=0x80800000) \
 		clean install
 	echo -ne "\\x00" >> $(KDIR)/loader.gz
-	rm -f $(KDIR)/fs_mark $(KDIR)/fs_mark_64k
+	rm -f $(KDIR)/fs_mark
 	echo -ne '\xde\xad\xc0\xde' > $(KDIR)/fs_mark
-	echo -ne '\xde\xad\xc0\xde' > $(KDIR)/fs_mark_64k
 	$(call prepare_generic_squashfs,$(KDIR)/fs_mark)
 endef
 
@@ -47,7 +46,7 @@ define trxalign/squashfs
 -a 1024 -f $(1) $(if $(2),-f $(2)) -a 0x10000 -A $(KDIR)/fs_mark
 endef
 define trxalign/squashfs-64k
--a 1024 -f $(1) $(if $(2),-f $(2)) -a 0x10000 -A $(KDIR)/fs_mark_64k
+-a 1024 -f $(1) $(if $(2),-f $(2))
 endef
 
 #################################################

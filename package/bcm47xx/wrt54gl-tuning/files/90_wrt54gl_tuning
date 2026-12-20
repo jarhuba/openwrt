@@ -1,5 +1,8 @@
 #!/bin/sh
 
+# Never overwrite user settings restored from atomic A/B flash config
+[ -f /tmp/.wrtcfg_restored ] && exit 0
+
 # Enable ZRAM swap service
 [ -x /etc/init.d/zram-swap ] && /etc/init.d/zram-swap enable 2>/dev/null || true
 

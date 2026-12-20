@@ -2,10 +2,84 @@
 # Save modified /etc and /root files from tmpfs overlay into atomic A/B NOR flash slots
 set -e
 
+[ -f /tmp/.wrtcfg_no_sync ] && exit 0
+
+if [ "${1:-}" = "--auto" ]; then
+	# Detach immediately so procd's trigger runqueue is never blocked
+	(
+		mkdir -p /var/lock
+		exec 9>/var/lock/wrtcfg-auto.lock
+		flock -n 9 || exit 0
+		# Wait if LuCI rollback confirmation is currently pending
+		i=0
+		while [ "$i" -lt 35 ] && [ -d /var/run/rpcd/snapshot-files ]; do
+			if ! ubus call session get '{"ubus_rpc_session":"00000000000000000000000000000000","keys":["rollback"]}' 2>/dev/null | grep -q '"token"'; then
+				break
+			fi
+			sleep 3
+			i=$((i + 1))
+		done
+		[ -f /tmp/.wrtcfg_no_sync ] && exit 0
+		/usr/sbin/wrtcfg-sync >/dev/null 2>&1 || true
+	) </dev/null >/dev/null 2>&1 &
+	exit 0
+fi
+
+TAR_TMP="/tmp/.wrtcfg_sync.$$.tar"
+TMP="/tmp/.wrtcfg_sync.$$.tgz"
+DEF_TMP="/tmp/.wrtcfg_def.$$"
+trap 'rm -f "$TAR_TMP" "$TMP" "$DEF_TMP"' EXIT INT TERM
+
+# Record which uci-defaults have already run (only rewrite file if content changed
+# so its mtime stays stable and deterministic tar/gzip avoids needless flash writes)
+if [ -d /rom/etc/uci-defaults ]; then
+	: > "$DEF_TMP"
+	for p in /rom/etc/uci-defaults/*; do
+		[ -e "$p" ] || continue
+		f="${p##*/}"
+		[ ! -e "/etc/uci-defaults/$f" ] && printf '%s\n' "$f" >> "$DEF_TMP"
+	done
+	LC_ALL=C sort -u "$DEF_TMP" -o "$DEF_TMP" 2>/dev/null || true
+	if [ -s "$DEF_TMP" ]; then
+		if [ ! -f /etc/.wrtcfg_defaults_done ] || [ "$(cat "$DEF_TMP")" != "$(cat /etc/.wrtcfg_defaults_done 2>/dev/null)" ]; then
+			mv -f "$DEF_TMP" /etc/.wrtcfg_defaults_done
+		fi
+	fi
+	rm -f "$DEF_TMP"
+fi
+
 LIST=""
-for p in /etc/config /etc/dropbear /etc/shadow /etc/passwd /etc/group /etc/hosts /etc/crontabs /etc/rc.local /etc/uhttpd.crt /etc/uhttpd.key /root/.ssh; do
-	[ -e "$p" ] && LIST="$LIST ${p#/}"
+add_path() {
+	local rel="${1#/}"
+	[ -n "$rel" ] && [ -e "/$rel" ] || return 0
+	case " $LIST " in
+		*" $rel "*) return 0 ;;
+	esac
+	LIST="${LIST:+$LIST }$rel"
+}
+
+for p in /etc/config /etc/dropbear /etc/shadow /etc/passwd /etc/group /etc/hosts \
+         /etc/ethers /etc/crontabs /etc/rc.local /etc/sysctl.conf \
+         /etc/sysupgrade.conf /etc/uhttpd.crt /etc/uhttpd.key \
+         /etc/.wrtcfg_defaults_done /root/.ssh; do
+	add_path "$p"
 done
 
+# Also honor custom user paths listed in /etc/sysupgrade.conf
+if [ -f /etc/sysupgrade.conf ]; then
+	while IFS= read -r line; do
+		case "$line" in
+			""|\#*) continue ;;
+			/*) add_path "$line" ;;
+		esac
+	done < /etc/sysupgrade.conf
+fi
+
 [ -n "$LIST" ] || exit 0
-tar -cz -C / $LIST 2>/dev/null | /usr/sbin/wrtcfg write
+
+# Build and verify archive completely in tmpfs before touching NOR flash
+tar -cf "$TAR_TMP" -C / $LIST 2>/dev/null
+gzip -9n -c "$TAR_TMP" > "$TMP"
+rm -f "$TAR_TMP"
+gzip -t "$TMP"
+/usr/sbin/wrtcfg write < "$TMP"

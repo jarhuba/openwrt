@@ -1,11 +1,48 @@
 #!/bin/sh
 # Restore atomic dual-slot A/B config archive from rootfs_data into tmpfs overlay
 
+wrt54gl_missing_lines() {
+	local file1="$1" file2="$2" line key
+	[ -f "$file1" ] && [ -f "$file2" ] || return 0
+	while IFS= read -r line; do
+		key="${line%%:*}"
+		[ -n "$key" ] || continue
+		grep -q "^${key}:" "$file2" || printf '%s\n' "$line"
+	done < "$file1"
+}
+
 wrt54gl_restore_cfgab() {
 	[ -x /usr/sbin/wrtcfg ] || return 0
-	if /usr/sbin/wrtcfg dump 2>/dev/null | gzip -dc 2>/dev/null | tar -xf - -C / 2>/dev/null; then
-		echo "wrt54gl: restored A/B config from flash" > /dev/kmsg 2>/dev/null || true
+	local tmp="/tmp/.wrtcfg_restore.tgz"
+	if /usr/sbin/wrtcfg dump > "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+		cp /etc/passwd /tmp/.wrt_passwd 2>/dev/null || true
+		cp /etc/group /tmp/.wrt_group 2>/dev/null || true
+		cp /etc/shadow /tmp/.wrt_shadow 2>/dev/null || true
+		if gzip -dc "$tmp" 2>/dev/null | tar -xf - -C / 2>/dev/null; then
+			wrt54gl_missing_lines /tmp/.wrt_passwd /etc/passwd >> /etc/passwd
+			wrt54gl_missing_lines /tmp/.wrt_group /etc/group >> /etc/group
+			wrt54gl_missing_lines /tmp/.wrt_shadow /etc/shadow >> /etc/shadow
+			touch /tmp/.wrtcfg_restored
+			# Skip already-applied uci-defaults so reboot never overwrites user settings
+			if [ -f /etc/.wrtcfg_defaults_done ]; then
+				while IFS= read -r f; do
+					[ -n "$f" ] && rm -f "/etc/uci-defaults/$f"
+				done < /etc/.wrtcfg_defaults_done
+			else
+				# Migrated archive without stamp: keep only safe additive UI defaults
+				for p in /etc/uci-defaults/*; do
+					[ -e "$p" ] || continue
+					case "${p##*/}" in
+						30_luci-theme-argon-tiny|40_luci-i18n-pl-tiny) ;;
+						*) rm -f "$p" ;;
+					esac
+				done
+			fi
+			echo "wrt54gl: restored A/B config from flash" > /dev/kmsg 2>/dev/null || true
+		fi
+		rm -f /tmp/.wrt_passwd /tmp/.wrt_group /tmp/.wrt_shadow
 	fi
+	rm -f "$tmp"
 }
 
 boot_hook_add preinit_main wrt54gl_restore_cfgab

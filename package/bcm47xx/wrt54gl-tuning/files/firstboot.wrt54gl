@@ -1,0 +1,31 @@
+#!/bin/sh
+# Factory reset wrapper for WRT54GL atomic dual-slot A/B config (replaces JFFS2 firstboot)
+
+YES=0
+REBOOT=0
+
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+		-y) YES=1 ;;
+		-r) REBOOT=1 ;;
+		-k) ;;
+	esac
+	shift
+done
+
+if [ "$YES" -ne 1 ]; then
+	printf 'This will erase all WRT54GL A/B flash settings. Are you sure? [N/y] '
+	read -r ans
+	[ "$ans" = "y" ] || [ "$ans" = "Y" ] || exit 1
+fi
+
+touch /tmp/.wrtcfg_no_sync
+/usr/sbin/wrtcfg erase || exit 1
+echo "wrtcfg: factory reset complete (Slot A & Slot B erased)"
+
+if [ "$REBOOT" -eq 1 ]; then
+	sync
+	sleep 1
+	/sbin/reboot
+fi
+exit 0
