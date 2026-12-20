@@ -1,4 +1,6 @@
 PART_NAME=firmware
+# Avoid colliding with fstools' ramoverlay tmpfs mounted at /tmp/root
+RAM_ROOT=/tmp/sysupgrade-root
 RAMFS_COPY_BIN="${RAMFS_COPY_BIN:+$RAMFS_COPY_BIN }/usr/sbin/wrtcfg"
 
 LXL_FLAGS_VENDOR_LUXUL=0x00000001
