@@ -28,7 +28,7 @@ Custom, hardware-tuned OpenWrt firmware branches with automated GitHub Actions b
       <td>Wi-Fi 7 BE14, 2× 10G SFP+, 4× GbE, NVMe &amp; Docker ready, <code>luci-app-bpir4</code>, Argon v3.2.1, 100% OpenSSL</td>
     </tr>
     <tr>
-      <td align="center" width="260">
+      <td align="center" width="260" rowspan="2">
         <a href="https://github.com/jarhuba/openwrt/tree/linksys-wrt54gl-24.10">
           <img src="docs/img/wrt54gl-card.svg" alt="Linksys WRT54GL v1.1" width="245" />
         </a><br />
@@ -37,7 +37,13 @@ Custom, hardware-tuned OpenWrt firmware branches with automated GitHub Actions b
       <td><a href="https://github.com/jarhuba/openwrt/tree/linksys-wrt54gl-24.10"><code>linksys-wrt54gl-24.10</code></a></td>
       <td><code>bcm47xx/legacy</code><br />BCM5352E, 4 MiB Flash / 16 MiB RAM</td>
       <td><code>24.10</code><br />Linux 6.6.164</td>
-      <td>WPA2/WPA3-SAE + 802.11r/v/w, tuned <code>zsmalloc</code> + 8 MiB ZRAM, 64 KiB SquashFS + 320 KiB JFFS2, Argon Tiny, PL/EN, Web Console, interactive Front/Back SVG + CFE <code>clkfreq</code> OC, <a href="https://github.com/jarhuba/openwrt/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md">Hardware Mods Guide</a></td>
+      <td><strong>Stable:</strong> WPA2/WPA3-SAE + 802.11r/v/w, tuned <code>zsmalloc</code> + 8 MiB ZRAM, 64 KiB SquashFS + 320 KiB JFFS2, Argon Tiny (PL/EN), Web Console, interactive Front/Back SVG + RP-TNC antenna switcher + CFE <code>clkfreq</code> OC, <a href="https://github.com/jarhuba/openwrt/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md">Hardware Mods Guide</a></td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/jarhuba/openwrt/tree/linksys-wrt54gl-main"><code>linksys-wrt54gl-main</code></a></td>
+      <td><code>bcm47xx/legacy</code><br />BCM5352E, 4 MiB Flash / 16 MiB RAM</td>
+      <td><code>main</code><br />Linux 6.18</td>
+      <td><strong>Experimental:</strong> OpenWrt <code>main</code> (GCC 15) on stock 4/16 hardware — atomic dual-slot A/B <code>wrtcfg</code> (2×64 KiB, replacing JFFS2), 128 KiB SquashFS, <code>iw-mini</code>, WPA2/WPA3-SAE + 802.11r/v/w, Argon Tiny (PL/EN), RP-TNC antenna switcher, Web Console, <a href="https://github.com/jarhuba/openwrt/blob/linksys-wrt54gl-main/docs/WRT54GL-MAIN-OPTIMIZATION.md">Optimization &amp; Architecture Reference</a></td>
     </tr>
     <tr>
       <td align="center" width="260" rowspan="3">
@@ -82,6 +88,7 @@ Custom, hardware-tuned OpenWrt firmware branches with automated GitHub Actions b
 
 - 📦 **Firmware Releases:** [GitHub Releases](https://github.com/jarhuba/openwrt/releases)
 - 🔧 **Linksys WRT54GL v1.1 Hardware Upgrade & Modding Guide:** [docs/WRT54GL-HARDWARE-MODS.md](https://github.com/jarhuba/openwrt/blob/linksys-wrt54gl-24.10/docs/WRT54GL-HARDWARE-MODS.md)
+- 🧪 **Linksys WRT54GL on OpenWrt `main` (Linux 6.18) Optimization & Architecture Reference:** [docs/WRT54GL-MAIN-OPTIMIZATION.md](https://github.com/jarhuba/openwrt/blob/linksys-wrt54gl-main/docs/WRT54GL-MAIN-OPTIMIZATION.md)
 - 💬 **Discussion, Feedback & Test Reports (OpenWrt Forum):** [Community Builds Thread (#256304)](https://forum.openwrt.org/t/community-builds-tuned-openwrt-builds-for-banana-pi-bpi-r4-netgear-r9000-xiaomi-ax6000-ra72-linksys-wrt54gl-v1-1/256304)
 
 ## Credits, Upstream Projects & Licensing
