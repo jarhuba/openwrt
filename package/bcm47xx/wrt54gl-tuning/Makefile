@@ -30,6 +30,7 @@ define Package/wrt54gl-tuning/install
 	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/uci-defaults $(1)/etc/sysctl.d $(1)/lib/preinit $(1)/usr/sbin
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/wrtcfg $(1)/usr/sbin/wrtcfg
 	$(INSTALL_BIN) ./files/wrtcfg-sync $(1)/usr/sbin/wrtcfg-sync
+	$(INSTALL_BIN) ./files/iw-mini.uc $(1)/usr/sbin/iw-mini
 	$(INSTALL_BIN) ./files/wrtcfg.init $(1)/etc/init.d/wrtcfg
 	$(INSTALL_BIN) ./files/zram-swap.init $(1)/etc/init.d/zram-swap
 	$(INSTALL_BIN) ./files/90_wrt54gl_tuning $(1)/etc/uci-defaults/90_wrt54gl_tuning
@@ -87,6 +88,7 @@ rm -f \
 	"$${IPKG_INSTROOT}/etc/hotplug.d/ieee80211/11-ath12k-trigger" \
 	"$${IPKG_INSTROOT}/lib/apk/db/installed" \
 	"$${IPKG_INSTROOT}"/lib/apk/packages/*.list || true
+[ -x "$${IPKG_INSTROOT}/usr/sbin/iw-mini" ] && ln -sf iw-mini "$${IPKG_INSTROOT}/usr/sbin/iw" || true
 # Replace 150 KiB of bloated legacy Inkscape Tango icons with crisp flat SVGs (~8.5 KiB XZ saved)
 ICONS="$${IPKG_INSTROOT}/www/luci-static/resources/icons"
 if [ -d "$$ICONS" ]; then

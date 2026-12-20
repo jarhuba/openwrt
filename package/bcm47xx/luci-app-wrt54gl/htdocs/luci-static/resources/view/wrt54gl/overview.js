@@ -27,6 +27,12 @@ var callSetClkfreq = rpc.declare({
 	params: [ 'mhz', 'reboot' ]
 });
 
+var callSaveConfig = rpc.declare({
+	object: 'luci.wrt54gl',
+	method: 'save_config',
+	expect: {}
+});
+
 function getOcSteps() {
 	return [
 		{ mhz: 200, tag: _('Stock (default)'), desc: _('100 MHz SDRAM — factory clock') },
@@ -450,6 +456,32 @@ return view.extend({
 		this.container.appendChild(this.renderBody(st));
 	},
 
+	triggerSaveConfig: function() {
+		if (this.saveBusy) return;
+		var self = this;
+		this.saveBusy = true;
+		if (this.lastStatus) this.redraw(this.lastStatus);
+		callSaveConfig().then(function(res) {
+			self.saveBusy = false;
+			if (!res || !res.ok) {
+				ui.addNotification(null, E('p', _('Failed to save config: ') + ((res && (res.error || res.output)) || 'error')), 'danger');
+			} else {
+				var msg = (res.output && res.output.indexOf('saved') >= 0)
+					? _('Config saved to Flash: ') + res.output
+					: _('Flash config is already up to date (no write needed).');
+				ui.addNotification(null, E('p', msg), 'info');
+				if (self.lastStatus && res.cfgab) {
+					self.lastStatus.cfgab = res.cfgab;
+				}
+			}
+			if (self.lastStatus) self.redraw(self.lastStatus);
+		}).catch(function(e) {
+			self.saveBusy = false;
+			ui.addNotification(null, E('p', _('Failed to save config: ') + (e.message || e)), 'danger');
+			if (self.lastStatus) self.redraw(self.lastStatus);
+		});
+	},
+
 	renderBody: function(st) {
 		var self = this;
 		var m = st.mem || {}, z = m.zram, ov = st.overlay;
@@ -542,7 +574,37 @@ return view.extend({
 					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, _('Temperature')), E('td', { 'class': 'td left' }, tempText) ]),
 					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, _('RAM (16 MiB)')), E('td', { 'class': 'td left' }, [ fmtKB(used) + ' / ' + fmtKB(m.total || 0) + ' (' + _('available') + ': ' + fmtKB(m.avail || m.free || 0) + ')', bar(ramPct, ramPct > 85 ? '#dc2626' : '#2563eb') ]) ]),
 					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, _('ZRAM Swap (LZO-RLE)')), E('td', { 'class': 'td left' }, [ m.swap_total ? (fmtKB(m.swap_used) + ' / ' + fmtKB(m.swap_total) + ' (' + _('ratio') + ': ' + ratio + ')') : _('disabled'), bar(swapPct, '#0ea5e9') ]) ]),
-					E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, _('Flash /overlay (JFFS2)')), E('td', { 'class': 'td left' }, [ ov ? (fmtKB(ovUsed) + ' / ' + fmtKB(ov.total_kb) + ' (' + _('free') + ': ' + fmtKB(ov.free_kb) + ')') : _('read-only / tmpfs'), bar(ovPct, '#16a34a') ]) ])
+					(function() {
+						var c = st.cfgab;
+						if (c && c.size > 0) {
+							var actSlot = c.active === 'A' ? c.slot_a : (c.active === 'B' ? c.slot_b : null);
+							var bakName = c.active === 'A' ? 'B' : (c.active === 'B' ? 'A' : null);
+							var bakSlot = bakName === 'A' ? c.slot_a : (bakName === 'B' ? c.slot_b : null);
+							var usedB = actSlot ? actSlot.used : 0;
+							var maxB = actSlot ? actSlot.max : 65520;
+							var pct = maxB ? (usedB * 100 / maxB) : 0;
+							var desc = actSlot
+								? ((usedB / 1024).toFixed(1) + ' / ' + (maxB / 1024).toFixed(0) + ' KiB (Slot ' + c.active + ' #' + actSlot.seq +
+									' · ' + _('Backup') + ' ' + bakName + ': ' + (bakSlot ? ('#' + bakSlot.seq) : _('empty')) + ')')
+								: _('empty (unsaved)');
+							return E('tr', { 'class': 'tr' }, [
+								E('td', { 'class': 'td left' }, _('Flash Config (A/B)')),
+								E('td', { 'class': 'td left' }, [
+									E('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px' }, [
+										E('span', {}, desc),
+										E('button', {
+											'class': 'btn cbi-button-action',
+											style: 'padding:2px 10px;font-size:12px',
+											disabled: self.saveBusy ? 'disabled' : null,
+											click: function() { self.triggerSaveConfig(); }
+										}, self.saveBusy ? _('Saving...') : ('💾 ' + _('Save to Flash')))
+									]),
+									bar(pct, pct > 75 ? '#f59e0b' : '#16a34a')
+								])
+							]);
+						}
+						return E('tr', { 'class': 'tr' }, [ E('td', { 'class': 'td left' }, _('Flash /overlay (JFFS2)')), E('td', { 'class': 'td left' }, [ ov ? (fmtKB(ovUsed) + ' / ' + fmtKB(ov.total_kb) + ' (' + _('free') + ': ' + fmtKB(ov.free_kb) + ')') : _('read-only / tmpfs'), bar(ovPct, '#16a34a') ]) ]);
+					})()
 				])
 			]),
 			E('div', { 'class': 'cbi-section' }, [

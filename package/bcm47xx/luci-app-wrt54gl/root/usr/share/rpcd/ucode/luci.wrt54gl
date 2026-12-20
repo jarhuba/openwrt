@@ -38,6 +38,8 @@ function get_mem() {
 
 let cache_overlay = null;
 let cache_overlay_ts = -999;
+let cache_cfgab = null;
+let cache_cfgab_ts = -999;
 let cache_ports = null;
 let cache_ports_ts = -999;
 let cache_cpu = null;
@@ -92,6 +94,33 @@ function get_overlay(now) {
 	};
 	cache_overlay_ts = now;
 	return cache_overlay;
+}
+
+function get_cfgab(now) {
+	if (cache_cfgab != null && (now - cache_cfgab_ts) < 30)
+		return cache_cfgab;
+	let fd = popen('/usr/sbin/wrtcfg status 2>/dev/null');
+	if (!fd) return null;
+	let out = trim(fd.read('all') || '');
+	let rc = fd.close();
+	if (rc != 0 || !out) return null;
+	let res = { mtd: '', size: 0, active: 'none', slot_a: null, slot_b: null };
+	for (let line in split(out, '\n')) {
+		let m = match(line, /^mtd=([^ \t]+)[ \t]+size=([0-9]+)[ \t]+active=([A-Za-z]+)/);
+		if (m) {
+			res.mtd = m[1];
+			res.size = +m[2];
+			res.active = m[3];
+			continue;
+		}
+		let sm = match(line, /^slot_([ab])=valid[ \t]+seq=([0-9]+)[ \t]+used=([0-9]+)[ \t]+max=([0-9]+)[ \t]+crc=([0-9a-fA-F]+)/);
+		if (sm) {
+			res['slot_' + sm[1]] = { seq: +sm[2], used: +sm[3], max: +sm[4], crc: sm[5] };
+		}
+	}
+	cache_cfgab = res;
+	cache_cfgab_ts = now;
+	return res;
 }
 
 function get_leds() {
@@ -213,6 +242,7 @@ const methods = {
 				load: la ? slice(split(la, /[ \t]+/), 0, 3) : [],
 				mem: get_mem(),
 				overlay: get_overlay(now),
+				cfgab: get_cfgab(now),
 				leds: get_leds(),
 				ports: get_switch_ports(now),
 				wifi: get_wifi(),
@@ -250,11 +280,25 @@ const methods = {
 		call: function(req) {
 			let en = (req.args?.enable === true || req.args?.enable === 1 || req.args?.enable === '1');
 			let cmd = en
-				? "( uci set wireless.radio0.disabled='0'; uci commit wireless; ubus call network reload; ubus call network.wireless up '{\"device\":\"radio0\"}' ) </dev/null >/dev/null 2>&1 &"
-				: "( uci set wireless.radio0.disabled='1'; uci commit wireless; ubus call network reload; ubus call network.wireless down '{\"device\":\"radio0\"}'; sleep 3; [ \"$(uci -q get wireless.radio0.disabled)\" = '1' ] && ip link set phy0-ap0 down 2>/dev/null; true ) </dev/null >/dev/null 2>&1 &";
+				? "( uci set wireless.radio0.disabled='0'; uci commit wireless; [ -x /usr/sbin/wrtcfg-sync ] && /usr/sbin/wrtcfg-sync >/dev/null 2>&1; ubus call network reload; ubus call network.wireless up '{\"device\":\"radio0\"}' ) </dev/null >/dev/null 2>&1 &"
+				: "( uci set wireless.radio0.disabled='1'; uci commit wireless; [ -x /usr/sbin/wrtcfg-sync ] && /usr/sbin/wrtcfg-sync >/dev/null 2>&1; ubus call network reload; ubus call network.wireless down '{\"device\":\"radio0\"}'; sleep 3; [ \"$(uci -q get wireless.radio0.disabled)\" = '1' ] && ip link set phy0-ap0 down 2>/dev/null; true ) </dev/null >/dev/null 2>&1 &";
 			let fd = popen(cmd);
 			if (fd) fd.close();
+			cache_cfgab_ts = -999;
 			return { ok: true, enabled: en };
+		}
+	},
+	save_config: {
+		call: function() {
+			let fd = popen('/usr/sbin/wrtcfg-sync 2>&1');
+			if (!fd)
+				return { ok: false, error: 'wrtcfg-sync unavailable' };
+			let out = trim(fd.read(4096) || '');
+			let rc = fd.close();
+			cache_cfgab_ts = -999;
+			let up = rtrim('/proc/uptime');
+			let now = up ? +(split(up, /[ \t]+/)[0] || 0) : 0;
+			return { ok: (rc == 0), output: out, cfgab: get_cfgab(now) };
 		}
 	},
 	reboot: {

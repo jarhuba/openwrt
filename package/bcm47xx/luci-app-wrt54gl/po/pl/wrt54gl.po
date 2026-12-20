@@ -317,3 +317,30 @@ msgstr "Modyfikacje sprzętu"
 
 msgid "Open WRT54GL hardware upgrade & modding guide on GitHub"
 msgstr "Otwórz poradnik modyfikacji sprzętowych WRT54GL na GitHubie"
+
+msgid "Flash Config (A/B)"
+msgstr "Konfiguracja Flash (A/B)"
+
+msgid "Save to Flash"
+msgstr "Zapisz na flash"
+
+msgid "Saving..."
+msgstr "Zapisywanie..."
+
+msgid "Backup"
+msgstr "Kopia"
+
+msgid "empty"
+msgstr "pusty"
+
+msgid "empty (unsaved)"
+msgstr "pusty (niezapisany)"
+
+msgid "Config saved to Flash: "
+msgstr "Konfiguracja zapisana na flash: "
+
+msgid "Flash config is already up to date (no write needed)."
+msgstr "Konfiguracja na flashu jest już aktualna (brak zmian do zapisu)."
+
+msgid "Failed to save config: "
+msgstr "Błąd zapisu konfiguracji: "
