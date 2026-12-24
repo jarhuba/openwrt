@@ -1,0 +1,81 @@
+#!/bin/sh
+# /lib/preinit/19_bpi_r4_expand_fit_rootfs (BPI-R4 FIT/fitblk, SD card only)
+#
+# Safely expands the 'production' GPT partition and /dev/fitrw (f2fs overlay)
+# on first boot when running from an SD card larger than the flashed image.
+# Strictly no-op on eMMC, NAND, NVMe, or multi-partition layouts.
+
+bpi_r4_expand_fit_rootfs() {
+	. /lib/functions.sh
+	case "$(board_name)" in
+		bananapi,bpi-r4|bananapi,bpi-r4-2g5|bananapi,bpi-r4-poe) ;;
+		*) return 0 ;;
+	esac
+
+	[ -e /dev/fitrw ] || return 0
+	command -v parted >/dev/null 2>&1 || return 0
+	command -v resize.f2fs >/dev/null 2>&1 || return 0
+	[ -e /sys/firmware/devicetree/base/chosen/rootdisk ] || return 0
+
+	local rd disk="" ph b
+	rd="$(cat /sys/firmware/devicetree/base/chosen/rootdisk)"
+	for ph in /sys/class/block/*/of_node/phandle; do
+		[ -e "$ph" ] || continue
+		[ "$rd" = "$(cat "$ph")" ] || continue
+		b="${ph%/of_node/phandle}"
+		disk="/dev/$(basename "$b")"
+		break
+	done
+
+	case "$disk" in
+		/dev/mmcblk*p*) disk="${disk%p*}" ;;
+		/dev/nvme*p*)   disk="${disk%p*}" ;;
+		/dev/sd*[0-9])  disk="${disk%[0-9]}" ;;
+	esac
+	[ -b "$disk" ] || return 0
+
+	# Gate 1: proven SD card only (no eMMC boot0, device/type == SD)
+	case "$disk" in
+		/dev/mmcblk*) ;;
+		*) return 0 ;;
+	esac
+	[ -e "${disk}boot0" ] && return 0
+	[ "$(cat "/sys/class/block/$(basename "$disk")/device/type" 2>/dev/null)" = "SD" ] || return 0
+
+	local pnum dsz pend maxend
+	pnum="$(parted -ms "$disk" print 2>/dev/null | awk -F: '$6=="production"{print $1}')"
+	[ -n "$pnum" ] || return 0
+
+	dsz="$(parted -ms "$disk" unit s print 2>/dev/null | awk -F: 'NR==2{sub("s","",$2);print $2}')"
+	pend="$(parted -ms "$disk" unit s print 2>/dev/null | awk -F: -v n="$pnum" '$1==n{sub("s","",$3);print $3}')"
+	[ -n "$dsz" ] && [ -n "$pend" ] || return 0
+
+	# Gate 2: 'production' must be the last partition on the disk
+	maxend="$(parted -ms "$disk" unit s print 2>/dev/null | awk -F: 'NR>2 && $1 ~ /^[0-9]+$/ {e=$3; sub("s","",e); if(e+0>m+0) m=e} END{print m}')"
+	[ "$pend" = "$maxend" ] || return 0
+
+	# Boot 1: expand GPT 'production' partition to end of SD card, then reboot
+	if [ $((dsz - pend)) -gt 8192 ]; then
+		echo "preinit: expanding ${disk} production (p${pnum}) to fill SD card" > /dev/console
+		printf 'OK\nFix\n' | parted ---pretend-input-tty "$disk" print > /dev/console 2>&1
+		if parted -s -- "$disk" resizepart "$pnum" 100% > /dev/console 2>&1; then
+			sync
+			sleep 1
+			echo "preinit: production expanded -> rebooting to re-probe fitblk" > /dev/console
+			reboot -f
+		fi
+		return 0
+	fi
+
+	# Boot 2: grow /dev/fitrw f2fs offline to fill expanded production partition
+	local m=/tmp/.fitrw-chk
+	mkdir -p "$m"
+	if mount -t f2fs /dev/fitrw "$m" 2>/dev/null; then
+		umount "$m" 2>/dev/null
+	fi
+	echo "preinit: growing fitrw f2fs to fill overlay" > /dev/console
+	resize.f2fs /dev/fitrw > /dev/console 2>&1
+	rmdir "$m" 2>/dev/null
+}
+
+boot_hook_add preinit_main bpi_r4_expand_fit_rootfs
