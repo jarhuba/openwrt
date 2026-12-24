@@ -1,0 +1,37 @@
+{
+	"admin/system/bpir4": {
+		"title": "BPI-R4 Info",
+		"order": 75,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-bpir4" ]
+		}
+	},
+
+	"admin/system/bpir4/overview": {
+		"title": "Hardware Overview",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "bpir4/overview"
+		},
+		"depends": {
+			"acl": [ "luci-app-bpir4" ]
+		}
+	},
+
+	"admin/system/bpir4/fan": {
+		"title": "Fan Tuning",
+		"order": 20,
+		"action": {
+			"type": "view",
+			"path": "bpir4/fan"
+		},
+		"depends": {
+			"acl": [ "luci-app-bpir4" ],
+			"uci": { "bpir4-fan-control": true }
+		}
+	}
+}

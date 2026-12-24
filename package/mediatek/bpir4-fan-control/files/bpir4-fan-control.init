@@ -1,0 +1,67 @@
+#!/bin/sh /etc/rc.common
+
+START=99
+USE_PROCD=1
+
+restore_kernel_policy() {
+	local tz
+	for tz in /sys/class/thermal/thermal_zone*; do
+		[ -f "$tz/policy" ] || continue
+		if [ -L "$tz/cdev1" ] || grep -q "cpu-thermal" "$tz/type" 2>/dev/null; then
+			if grep -qw "step_wise" "$tz/available_policies" 2>/dev/null; then
+				echo "step_wise" > "$tz/policy" 2>/dev/null || true
+			fi
+		fi
+	done
+}
+
+start_instance() {
+	local cfg="$1"
+	local enable sensor_mode min_temp min_pwm mid_temp mid_pwm max_temp max_pwm hysteresis interval debug
+
+	config_get_bool enable "$cfg" enable 1
+	if [ "$enable" -eq 0 ]; then
+		restore_kernel_policy
+		logger -t bpir4-fan-control "Custom fan curve disabled; kernel thermal governor active."
+		return 0
+	fi
+
+	config_get sensor_mode "$cfg" sensor_mode "max"
+	config_get min_temp "$cfg" min_temp 42
+	config_get min_pwm "$cfg" min_pwm 64
+	config_get mid_temp "$cfg" mid_temp 58
+	config_get mid_pwm "$cfg" mid_pwm 140
+	config_get max_temp "$cfg" max_temp 72
+	config_get max_pwm "$cfg" max_pwm 255
+	config_get hysteresis "$cfg" hysteresis 3
+	config_get interval "$cfg" interval 5
+	config_get_bool debug "$cfg" debug 0
+
+	# Convert degrees Celsius to millidegrees Celsius
+	min_temp=$((min_temp * 1000))
+	mid_temp=$((mid_temp * 1000))
+	max_temp=$((max_temp * 1000))
+	hysteresis=$((hysteresis * 1000))
+
+	procd_open_instance "$cfg"
+	procd_set_param command /usr/bin/bpir4-fan-controller \
+		"$min_temp" "$min_pwm" \
+		"$mid_temp" "$mid_pwm" \
+		"$max_temp" "$max_pwm" \
+		"$interval" "$debug" "$hysteresis" "$sensor_mode"
+	procd_set_param respawn
+	procd_close_instance
+}
+
+start_service() {
+	config_load bpir4-fan-control
+	config_foreach start_instance bpir4-fan-control
+}
+
+stop_service() {
+	restore_kernel_policy
+}
+
+service_triggers() {
+	procd_add_reload_trigger "bpir4-fan-control"
+}

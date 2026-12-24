@@ -1,0 +1,805 @@
+// Copyright (C) 2026 OpenWrt BPI-R4 Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+'use strict';
+
+import { access, basename, glob, lsdir, open, popen, readfile } from 'fs';
+import { cursor } from 'uci';
+import { connect as ubus_connect } from 'ubus';
+
+function read_trim(path) {
+	let s = readfile(path);
+	return (s != null) ? trim(s) : null;
+}
+
+function read_int(path) {
+	let s = read_trim(path);
+	if (s == null || !match(s, /^-?[0-9]+$/))
+		return null;
+	return +s;
+}
+
+function exec_out(cmd) {
+	let fd = popen(cmd);
+	if (!fd)
+		return '';
+	let out = fd.read('all') || '';
+	fd.close();
+	return out;
+}
+
+function detect_boot_medium() {
+	let rd = readfile('/sys/firmware/devicetree/base/chosen/rootdisk');
+	if (rd) {
+		for (let ph in glob('/sys/class/block/*/of_node/phandle')) {
+			let cur = readfile(ph);
+			if (cur != rd)
+				continue;
+			let blk = basename(replace(ph, /\/of_node\/phandle$/, ''));
+			let base = replace(blk, /p[0-9]+$/, '');
+			if (match(base, /^nvme/))
+				return 'NVMe (' + base + ')';
+			if (match(base, /^mmcblk/)) {
+				if (access('/sys/class/block/' + base + 'boot0'))
+					return 'eMMC (' + base + ')';
+				let mtype = read_trim('/sys/class/block/' + base + '/device/type');
+				return (mtype == 'SD' ? 'microSD' : (mtype || 'MMC')) + ' (' + base + ')';
+			}
+			if (match(base, /^mtdblock/))
+				return 'SPI-NAND';
+			return blk;
+		}
+	}
+	let cmdline = read_trim('/proc/cmdline') || '';
+	if (match(cmdline, /ubi\.block/))
+		return 'SPI-NAND';
+	return 'FIT';
+}
+
+function get_overlay_usage() {
+	let out = exec_out('df -k /overlay 2>/dev/null');
+	let lines = split(trim(out), '\n');
+	if (length(lines) >= 2) {
+		let cols = split(trim(lines[1]), /\s+/);
+		if (length(cols) >= 5) {
+			let total_kb = +cols[1];
+			let used_kb = +cols[2];
+			let avail_kb = +cols[3];
+			let pct = +replace(cols[4], /%/, '');
+			return {
+				total_kb: total_kb,
+				used_kb: used_kb,
+				avail_kb: avail_kb,
+				used_pct: pct
+			};
+		}
+	}
+	return null;
+}
+
+function get_system_info() {
+	let uptime_s = null;
+	let up = read_trim('/proc/uptime');
+	if (up) {
+		let m = match(up, /^([0-9]+)/);
+		if (m) uptime_s = +m[1];
+	}
+
+	let load = null;
+	let la = read_trim('/proc/loadavg');
+	if (la) {
+		let parts = split(la, /\s+/);
+		if (length(parts) >= 3)
+			load = [ parts[0], parts[1], parts[2] ];
+	}
+
+	let mem_total_kb = null;
+	let mem_avail_kb = null;
+	let mem_free_kb = null;
+	let mi = readfile('/proc/meminfo');
+	if (mi) {
+		let mt = match(mi, /MemTotal:\s+([0-9]+)/);
+		let ma = match(mi, /MemAvailable:\s+([0-9]+)/);
+		let mf = match(mi, /MemFree:\s+([0-9]+)/);
+		if (mt) mem_total_kb = +mt[1];
+		if (ma) mem_avail_kb = +ma[1];
+		if (mf) mem_free_kb = +mf[1];
+	}
+
+	let mem_used_kb = null;
+	let mem_used_pct = null;
+	if (mem_total_kb != null && mem_total_kb > 0) {
+		let free_eff = (mem_avail_kb != null) ? mem_avail_kb : (mem_free_kb || 0);
+		mem_used_kb = (mem_total_kb > free_eff) ? (mem_total_kb - free_eff) : 0;
+		mem_used_pct = int((mem_used_kb * 100) / mem_total_kb);
+	}
+
+	let cpu_gov = read_trim('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor');
+	let cpu_freq_khz = read_int('/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq');
+	let model = trim(replace(read_trim('/proc/device-tree/model') || 'Banana Pi BPI-R4', '\x00', ''));
+	let hostname = read_trim('/proc/sys/kernel/hostname') || 'BPI-R4';
+	let kernel = trim(exec_out('uname -r 2>/dev/null'));
+	let rel = readfile('/etc/openwrt_release') || '';
+	let desc_m = match(rel, /DISTRIB_DESCRIPTION='([^']+)'/);
+
+	return {
+		hostname: hostname,
+		model: model,
+		kernel: kernel,
+		release: desc_m ? desc_m[1] : 'OpenWrt SNAPSHOT',
+		uptime_s: uptime_s,
+		load: load,
+		mem_total_kb: mem_total_kb,
+		mem_used_kb: mem_used_kb,
+		mem_used_pct: mem_used_pct,
+		cpu_governor: cpu_gov,
+		cpu_freq_mhz: (cpu_freq_khz != null) ? int(cpu_freq_khz / 1000) : null,
+		boot_medium: detect_boot_medium(),
+		overlay: get_overlay_usage()
+	};
+}
+
+function get_thermals_and_fan(ubus) {
+	let zones = [];
+	let wifi_sensors = [];
+	let nvme_sensors = [];
+	let cpu_temp_mc = null;
+	let eth2p5g_temp_mc = null;
+	let tops_temp_mc = null;
+	let ethwarp_temp_mc = null;
+
+	for (let z in glob('/sys/class/thermal/thermal_zone*')) {
+		let zname = basename(z);
+		let ztype = read_trim(`${z}/type`) || zname;
+		let temp = read_int(`${z}/temp`);
+		let policy = read_trim(`${z}/policy`);
+		push(zones, {
+			zone: zname,
+			type: ztype,
+			temp_mc: temp,
+			policy: policy
+		});
+		if (ztype == 'cpu-thermal' && temp != null)
+			cpu_temp_mc = temp;
+		else if (ztype == 'eth2p5g-thermal' && temp != null)
+			eth2p5g_temp_mc = temp;
+		else if (ztype == 'tops-thermal' && temp != null)
+			tops_temp_mc = temp;
+		else if (ztype == 'ethwarp-thermal' && temp != null)
+			ethwarp_temp_mc = temp;
+	}
+
+	let fan = {
+		hwmon: null,
+		driver: 'pwmfan',
+		pwm: null,
+		pwm_pct: null,
+		pwm_enable: null,
+		policy: read_trim('/sys/class/thermal/thermal_zone0/policy'),
+		cooling_state: null,
+		cooling_max: null,
+		daemon_running: false,
+		effective_temp_mc: null,
+		effective_source: null,
+		test_active: access('/var/run/bpir4-fan-test.lock') ? true : false
+	};
+
+	for (let h in glob('/sys/class/hwmon/hwmon*')) {
+		let hname = read_trim(`${h}/name`) || '';
+		if (hname == 'pwmfan') {
+			fan.hwmon = basename(h);
+			fan.pwm = read_int(`${h}/pwm1`);
+			fan.pwm_enable = read_int(`${h}/pwm1_enable`);
+			if (fan.pwm != null)
+				fan.pwm_pct = int(((fan.pwm * 100) + 127) / 255);
+		} else if (match(hname, /^mt7996_/)) {
+			let t = read_int(`${h}/temp1_input`);
+			let band = match(hname, /phy0\.0$/) ? '2g' : (match(hname, /phy0\.1$/) ? '5g' : (match(hname, /phy0\.2$/) ? '6g' : hname));
+			push(wifi_sensors, {
+				hwmon: basename(h),
+				name: hname,
+				band: band,
+				temp_mc: t
+			});
+		} else if (match(hname, /^nvme/)) {
+			let t = read_int(`${h}/temp1_input`);
+			push(nvme_sensors, {
+				hwmon: basename(h),
+				name: hname,
+				temp_mc: t
+			});
+		}
+	}
+
+	for (let c in glob('/sys/class/thermal/cooling_device*')) {
+		if (read_trim(`${c}/type`) == 'pwm-fan') {
+			fan.cooling_state = read_int(`${c}/cur_state`);
+			fan.cooling_max = read_int(`${c}/max_state`);
+			break;
+		}
+	}
+
+	let st = read_trim('/var/run/bpir4-fan.state');
+	if (st) {
+		let parts = split(st, '|');
+		if (length(parts) >= 3) {
+			fan.effective_temp_mc = +parts[1];
+			fan.effective_source = parts[2];
+		}
+	}
+
+	if (ubus) {
+		let svc = ubus.call('service', 'list', { name: 'bpir4-fan-control' });
+		if (svc && svc['bpir4-fan-control'] && svc['bpir4-fan-control'].instances) {
+			for (let k, inst in svc['bpir4-fan-control'].instances) {
+				if (inst && inst.running)
+					fan.daemon_running = true;
+			}
+		}
+	}
+
+	return {
+		thermals: {
+			cpu_temp_mc: cpu_temp_mc,
+			eth2p5g_temp_mc: eth2p5g_temp_mc,
+			tops_temp_mc: tops_temp_mc,
+			ethwarp_temp_mc: ethwarp_temp_mc,
+			zones: zones,
+			wifi_sensors: wifi_sensors,
+			nvme_sensors: nvme_sensors
+		},
+		fan: fan
+	};
+}
+
+function get_sfp_dom(iface) {
+	if (!access('/usr/sbin/ethtool', 'x') && !access('/sbin/ethtool', 'x'))
+		return null;
+
+	let out = exec_out(`ethtool -m ${iface} 2>/dev/null`);
+	if (!length(out) || !match(out, /Vendor name|Module temperature|Laser output power|Identifier/i))
+		return null;
+
+	let dom = {
+		present: true,
+		vendor: null,
+		part_number: null,
+		rev: null,
+		serial: null,
+		connector: null,
+		transceiver: null,
+		temp_c: null,
+		voltage_v: null,
+		tx_power_dbm: null,
+		rx_power_dbm: null
+	};
+
+	let m;
+	m = match(out, /Vendor name\s*:\s*([^\n]+)/i);
+	if (m) dom.vendor = trim(m[1]);
+	m = match(out, /Vendor PN\s*:\s*([^\n]+)/i);
+	if (m) dom.part_number = trim(m[1]);
+	m = match(out, /Vendor rev\s*:\s*([^\n]+)/i);
+	if (m) dom.rev = trim(m[1]);
+	m = match(out, /Vendor SN\s*:\s*([^\n]+)/i);
+	if (m) dom.serial = trim(m[1]);
+	m = match(out, /Connector\s*:\s*([^\n]+)/i);
+	if (m) dom.connector = trim(m[1]);
+	m = match(out, /Transceiver type\s*:\s*([^\n]+)/i);
+	if (m) dom.transceiver = trim(m[1]);
+	m = match(out, /Module temperature\s*:\s*(-?[0-9.]+)\s*degrees C/i);
+	if (m) dom.temp_c = +m[1];
+	m = match(out, /Module voltage\s*:\s*([0-9.]+)\s*V/i);
+	if (m) dom.voltage_v = +m[1];
+	m = match(out, /Laser output power\s*:[^\n]*\/\s*(-?[0-9.]+)\s*dBm/i);
+	if (m) dom.tx_power_dbm = +m[1];
+	m = match(out, /Receiver signal average optical power\s*:[^\n]*\/\s*(-?[0-9.]+)\s*dBm/i);
+	if (m) dom.rx_power_dbm = +m[1];
+
+	return dom;
+}
+
+function get_ports_status(leds) {
+	let port_defs = [
+		{ key: 'sfp-wan', led: null, is_sfp: true },
+		{ key: 'sfp-lan', led: null, is_sfp: true },
+		{ key: 'wan',     led: 'mt7530-0:00:green:wan', is_sfp: false },
+		{ key: 'lan1',    led: 'mt7530-0:01:green:lan', is_sfp: false },
+		{ key: 'lan2',    led: 'mt7530-0:02:green:lan', is_sfp: false },
+		{ key: 'lan3',    led: 'mt7530-0:03:green:lan', is_sfp: false }
+	];
+
+	let ports = {};
+	for (let def in port_defs) {
+		let p = def.key;
+		let dir = `/sys/class/net/${p}`;
+		let exists = access(dir) ? true : false;
+		let carrier = exists ? (read_int(`${dir}/carrier`) == 1) : false;
+		let speed = exists ? read_int(`${dir}/speed`) : null;
+		if (speed != null && speed < 0)
+			speed = null;
+		let duplex = exists ? (read_trim(`${dir}/duplex`) == 'full') : false;
+		let rx_bytes = exists ? (read_int(`${dir}/statistics/rx_bytes`) || 0) : 0;
+		let tx_bytes = exists ? (read_int(`${dir}/statistics/tx_bytes`) || 0) : 0;
+		let rx_errors = exists ? (read_int(`${dir}/statistics/rx_errors`) || 0) : 0;
+		let tx_errors = exists ? (read_int(`${dir}/statistics/tx_errors`) || 0) : 0;
+		let oper = exists ? (read_trim(`${dir}/operstate`) || 'down') : 'absent';
+
+		let phy_led_on = carrier;
+		if (def.led && leds[def.led])
+			phy_led_on = (leds[def.led].brightness > 0) || (carrier && leds[def.led].trigger != 'none');
+
+		let entry = {
+			exists: exists,
+			link: carrier,
+			operstate: oper,
+			speed: carrier ? (speed || 0) : 0,
+			duplex: duplex,
+			rx_bytes: rx_bytes,
+			tx_bytes: tx_bytes,
+			rx_errors: rx_errors,
+			tx_errors: tx_errors,
+			phy_led_on: phy_led_on,
+			is_sfp: def.is_sfp
+		};
+
+		if (def.is_sfp && exists)
+			entry.sfp = get_sfp_dom(p);
+
+		ports[p] = entry;
+	}
+
+	return ports;
+}
+
+function get_leds() {
+	let leds = {};
+	let entries = lsdir('/sys/class/leds') || [];
+	for (let led in entries) {
+		let dir = `/sys/class/leds/${led}`;
+		let active_trigger = 'none';
+		let trig = read_trim(`${dir}/trigger`);
+		if (trig != null) {
+			let m = match(trig, /\[([^\]]+)\]/);
+			if (m) active_trigger = m[1];
+		}
+		leds[led] = {
+			brightness: read_int(`${dir}/brightness`) || 0,
+			max_brightness: read_int(`${dir}/max_brightness`) || 255,
+			trigger: active_trigger
+		};
+	}
+	return leds;
+}
+
+function get_wifi_status(wifi_sensors, ubus) {
+	let sensor_by_band = {};
+	for (let s in wifi_sensors)
+		sensor_by_band[s.band] = s.temp_mc;
+
+	let eeprom_mode = read_trim('/sys/kernel/debug/ieee80211/phy0/mt76/eeprom_mode');
+	if (eeprom_mode) {
+		let lines = split(eeprom_mode, '\n');
+		eeprom_mode = trim(lines[length(lines) - 1] || eeprom_mode);
+	}
+
+	let dmesg_zero = false;
+	if (match(exec_out('dmesg 2>/dev/null | grep -i "eeprom tx_power zeros" | head -n 1'), /zeros/i))
+		dmesg_zero = true;
+
+	// Parse `iw dev` for live per-interface channel, width, txpower, and MLO links
+	let iw_out = exec_out('iw dev 2>/dev/null');
+	let live_ifaces = {};
+	let cur_if = null;
+	for (let raw in split(iw_out, '\n')) {
+		let m_if = match(raw, /^\s*Interface\s+(\S+)/);
+		if (m_if) {
+			cur_if = m_if[1];
+			live_ifaces[cur_if] = { ifname: cur_if, ssid: null, links: [] };
+			continue;
+		}
+		if (!cur_if)
+			continue;
+		let m_ssid = match(raw, /^\s*ssid\s+(.+)$/);
+		if (m_ssid) live_ifaces[cur_if].ssid = trim(m_ssid[1]);
+		let m_ch = match(raw, /^\s*channel\s+([0-9]+)\s+\(([0-9]+)\s+MHz\)(,\s*width:\s*([0-9]+\s*MHz))?/);
+		if (m_ch) {
+			push(live_ifaces[cur_if].links, {
+				channel: +m_ch[1],
+				freq: +m_ch[2],
+				width: m_ch[4] || '20 MHz',
+				txpower_dbm: null
+			});
+		}
+		let m_tx = match(raw, /^\s*txpower\s+([0-9.]+)\s+dBm/);
+		if (m_tx) {
+			let lks = live_ifaces[cur_if].links;
+			if (length(lks) > 0)
+				lks[length(lks) - 1].txpower_dbm = +m_tx[1];
+			else
+				live_ifaces[cur_if].txpower_dbm = +m_tx[1];
+		}
+	}
+
+	// Query UCI + network.wireless status
+	let uci = cursor();
+	uci.load('wireless');
+	let ubus_w = ubus ? (ubus.call('network.wireless', 'status', {}) || {}) : {};
+
+	let radios = [];
+	let mlo_ifaces = [];
+	for (let ifname, info in live_ifaces) {
+		if (length(info.links) > 1 || match(ifname, /mld/i))
+			push(mlo_ifaces, info);
+	}
+
+	uci.foreach('wireless', 'wifi-device', (s) => {
+		let name = s['.name'];
+		let band = s.band || '5g';
+		let st = ubus_w[name] || {};
+		let up = st.up ? true : false;
+		let disabled = (s.disabled == '1') ? true : false;
+
+		let ssids = [];
+		let ifnames = [];
+		let clients = 0;
+		let rssi_sum = 0;
+		let rssi_cnt = 0;
+		let chan = null;
+		let width = null;
+		let txpower_dbm = null;
+		let noise = null;
+
+		for (let iface in (st.interfaces || [])) {
+			if (iface.config && iface.config.ssid && index(ssids, iface.config.ssid) < 0)
+				push(ssids, iface.config.ssid);
+			if (iface.ifname) {
+				push(ifnames, iface.ifname);
+				let li = live_ifaces[iface.ifname];
+				if (li && length(li.links) > 0) {
+					for (let lk in li.links) {
+						let lband = (lk.freq >= 5900) ? '6g' : (lk.freq >= 4900 ? '5g' : '2g');
+						if (lband == band || length(li.links) == 1) {
+							if (chan == null) chan = lk.channel;
+							if (width == null) width = lk.width;
+							if (txpower_dbm == null) txpower_dbm = lk.txpower_dbm;
+						}
+					}
+				}
+				// Client count + RSSI from `iw dev <if> station dump`
+				let sd = exec_out(`iw dev ${iface.ifname} station dump 2>/dev/null`);
+				for (let sl in split(sd, '\n')) {
+					if (match(sl, /^Station\s+/))
+						clients++;
+					let msig = match(sl, /signal avg:\s*(-?[0-9]+)/) || match(sl, /signal:\s*(-?[0-9]+)/);
+					if (msig && !match(sl, /beacon/)) {
+						rssi_sum += +msig[1];
+						rssi_cnt++;
+					}
+				}
+				if (noise == null) {
+					let sv = exec_out(`iw dev ${iface.ifname} survey dump 2>/dev/null`);
+					let in_use = false;
+					for (let svl in split(sv, '\n')) {
+						if (match(svl, /\[in use\]/)) in_use = true;
+						else if (match(svl, /^Survey data/)) in_use = false;
+						if (in_use) {
+							let mn = match(svl, /noise:\s*(-?[0-9]+)\s*dBm/);
+							if (mn) { noise = +mn[1]; break; }
+						}
+					}
+				}
+			}
+		}
+
+		let role = (band == '6g') ? '6g_be' : (band == '5g' ? '5g_be' : '2g_be');
+		push(radios, {
+			uci_name: name,
+			band: band,
+			role: role,
+			phy: 'phy0',
+			driver: 'mt7996e (BE14 Wi-Fi 7)',
+			up: up,
+			disabled: disabled,
+			htmode: s.htmode || '',
+			channel_cfg: s.channel || 'auto',
+			channel: chan,
+			width: width,
+			txpower_dbm: txpower_dbm,
+			temp_mc: sensor_by_band[band] ?? null,
+			noise: noise,
+			clients: clients,
+			avg_signal: (rssi_cnt > 0) ? int(rssi_sum / rssi_cnt) : null,
+			ssids: ssids,
+			ifnames: ifnames
+		});
+	});
+
+	return {
+		eeprom_mode: eeprom_mode || 'unknown',
+		eeprom_zero_fix_active: dmesg_zero,
+		mlo_ifaces: mlo_ifaces,
+		radios: radios
+	};
+}
+
+function get_services_status(ubus) {
+	let all = ubus ? (ubus.call('service', 'list', {}) || {}) : {};
+	function is_running(name) {
+		if (!all[name] || !all[name].instances)
+			return false;
+		for (let k, inst in all[name].instances) {
+			if (inst && inst.running)
+				return true;
+		}
+		return false;
+	}
+
+	let defs = [
+		{ id: 'bpir4-fan-control', label: 'Fan Control (PWM)', init: '/etc/init.d/bpir4-fan-control', url: 'admin/system/bpir4/fan' },
+		{ id: 'adguardhome', label: 'AdGuard Home', init: '/etc/init.d/adguardhome', url: 'admin/services/adguardhome', ext_port: 3000 },
+		{ id: 'dockerd', label: 'Docker Engine', init: '/etc/init.d/dockerd', url: 'admin/services/dockerman/overview' },
+		{ id: 'sqm', label: 'SQM QoS (CAKE)', init: '/etc/init.d/sqm', url: 'admin/network/sqm' },
+		{ id: 'tailscale', label: 'Tailscale VPN', init: '/etc/init.d/tailscale', url: null },
+		{ id: 'usteer', label: 'usteer Roaming', init: '/etc/init.d/usteer', url: 'admin/status/usteer' },
+		{ id: 'librespeed-go', label: 'LibreSpeed', init: '/etc/init.d/librespeed-go', url: 'admin/network/librespeed' },
+		{ id: 'ttyd', label: 'Web Terminal (ttyd)', init: '/etc/init.d/ttyd', url: 'admin/services/ttyd' },
+		{ id: 'ksmbd', label: 'SMB NAS (ksmbd)', init: '/etc/init.d/ksmbd', url: 'admin/services/ksmbd' },
+		{ id: 'collectd', label: 'Statistics (collectd)', init: '/etc/init.d/collectd', url: 'admin/statistics/graph' },
+		{ id: 'irqbalance', label: 'IRQ Balance', init: '/etc/init.d/irqbalance', url: 'admin/services/irqbalance' },
+		{ id: 'banip', label: 'banIP Firewall', init: '/etc/init.d/banip', url: 'admin/services/banip' },
+		{ id: 'ser2net', label: 'RS485/Serial Proxy', init: '/etc/init.d/ser2net', url: 'admin/services/ser2net' }
+	];
+
+	let res = [];
+	for (let d in defs) {
+		let installed = access(d.init) ? true : false;
+		if (!installed)
+			continue;
+		let running = is_running(d.id);
+		if (!running && d.id == 'sqm')
+			running = (trim(exec_out('tc qdisc show 2>/dev/null | grep -c cake')) != '0');
+		push(res, {
+			id: d.id,
+			label: d.label,
+			installed: installed,
+			running: running,
+			url: d.url || null,
+			ext_port: d.ext_port || null
+		});
+	}
+	return res;
+}
+
+function get_usb_summary() {
+	let devices = [];
+	for (let d in glob('/sys/bus/usb/devices/[0-9]-[0-9]*')) {
+		if (match(basename(d), /:/))
+			continue;
+		let prod = read_trim(`${d}/product`);
+		let mfg = read_trim(`${d}/manufacturer`);
+		let vid = read_trim(`${d}/idVendor`);
+		let pid = read_trim(`${d}/idProduct`);
+		let spd = read_trim(`${d}/speed`);
+		if (!vid) continue;
+		push(devices, {
+			bus_id: basename(d),
+			name: trim(((mfg ? mfg + ' ' : '') + (prod || `${vid}:${pid}`))),
+			vid_pid: `${vid}:${pid}`,
+			speed_mbps: spd ? +spd : null
+		});
+	}
+	return devices;
+}
+
+function get_nvme_summary() {
+	let drives = [];
+	for (let n in glob('/sys/class/nvme/nvme[0-9]*')) {
+		let name = basename(n);
+		let model = read_trim(`${n}/model`) || name;
+		let serial = read_trim(`${n}/serial`) || '';
+		let fw = read_trim(`${n}/firmware_rev`) || '';
+		let temp_mc = null;
+		for (let h in glob(`${n}/hwmon/hwmon*/temp1_input`)) {
+			temp_mc = read_int(h);
+			break;
+		}
+		push(drives, {
+			device: '/dev/' + name,
+			model: model,
+			serial: serial,
+			firmware: fw,
+			temp_mc: temp_mc
+		});
+	}
+	return drives;
+}
+
+function get_serial_devices() {
+	let devs = [];
+	for (let p in [ ...glob('/dev/ttyUSB*'), ...glob('/dev/ttyACM*'), '/dev/ttyS1', '/dev/ttyS2' ]) {
+		if (!access(p))
+			continue;
+		let b = basename(p);
+		let kind = match(b, /^ttyUSB/) ? 'USB-Serial / RS485' : (match(b, /^ttyACM/) ? 'USB-ACM' : 'GPIO UART (CON2)');
+		push(devs, { path: p, name: b, kind: kind });
+	}
+	return devs;
+}
+
+function get_storage_full() {
+	let blocks = [];
+	let out = exec_out('lsblk -b -P -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL 2>/dev/null');
+	for (let line in split(trim(out), '\n')) {
+		if (!length(line)) continue;
+		let obj = {};
+		for (let k in [ 'NAME', 'SIZE', 'TYPE', 'FSTYPE', 'MOUNTPOINT', 'MODEL' ]) {
+			let m = match(line, regexp(`${k}="([^"]*)"`));
+			obj[lc(k)] = m ? trim(m[1]) : '';
+		}
+		if (obj.type == 'disk' || length(obj.mountpoint) > 0) {
+			obj.size = +obj.size;
+			push(blocks, obj);
+		}
+	}
+
+	let smart = [];
+	let nvmes = get_nvme_summary();
+	for (let nv in nvmes) {
+		let info = {
+			device: nv.device,
+			model: nv.model,
+			temp_c: (nv.temp_mc != null) ? (nv.temp_mc / 1000.0) : null,
+			health: 'OK',
+			wear_pct: null
+		};
+		if (access('/usr/sbin/smartctl', 'x')) {
+			let so = exec_out(`smartctl -H -A ${nv.device} 2>/dev/null`);
+			if (match(so, /FAILED/i)) info.health = 'FAILED';
+			let mw = match(so, /Percentage Used:\s*([0-9]+)%/i);
+			if (mw) info.wear_pct = +mw[1];
+			let mt = match(so, /Temperature:\s*([0-9]+)\s*Celsius/i);
+			if (mt && info.temp_c == null) info.temp_c = +mt[1];
+		}
+		push(smart, info);
+	}
+
+	return {
+		nvme: nvmes,
+		smart: smart,
+		blocks: blocks,
+		usb_devices: get_usb_summary(),
+		serial_devices: get_serial_devices()
+	};
+}
+
+function is_valid_button_action(act) {
+	return index([
+		'none', 'led_night_toggle', 'wifi_all_toggle', 'wifi_6g_toggle',
+		'wifi_5g_toggle', 'wifi_2g_toggle', 'fan_test', 'wifi_reload', 'reboot'
+	], act) >= 0;
+}
+
+function get_buttons_config() {
+	let uci = cursor();
+	uci.load('bpir4');
+	return {
+		wps_action: uci.get('bpir4', 'buttons', 'wps_action') || 'led_night_toggle',
+		quick_action: uci.get('bpir4', 'buttons', 'quick_action') || 'fan_test'
+	};
+}
+
+const methods = {
+	get_status: {
+		call: function() {
+			let ubus = ubus_connect();
+			let leds = get_leds();
+			let tf = get_thermals_and_fan(ubus);
+			let wifi = get_wifi_status(tf.thermals.wifi_sensors, ubus);
+			let ports = get_ports_status(leds);
+			let svcs = get_services_status(ubus);
+			let usb = get_usb_summary();
+			let nvme = get_nvme_summary();
+			if (ubus)
+				ubus.disconnect();
+
+			return {
+				system: get_system_info(),
+				thermals: tf.thermals,
+				fan: tf.fan,
+				ports: ports,
+				leds: leds,
+				leds_night_mode: access('/var/run/bpir4-leds.state') ? true : false,
+				wifi: wifi,
+				radios: wifi.radios,
+				usb_devices: usb,
+				nvme_drives: nvme,
+				buttons: get_buttons_config(),
+				services: svcs
+			};
+		}
+	},
+
+	get_storage: {
+		call: function() {
+			return get_storage_full();
+		}
+	},
+
+	set_leds_mode: {
+		args: { mode: 'toggle' },
+		call: function(req) {
+			let mode = req.args?.mode || 'toggle';
+			if (index([ 'on', 'off', 'toggle' ], mode) < 0)
+				return { ok: false, error: 'invalid mode' };
+			exec_out(`/usr/bin/bpir4-led-ctl ${mode} 2>&1`);
+			return {
+				ok: true,
+				leds_night_mode: access('/var/run/bpir4-leds.state') ? true : false
+			};
+		}
+	},
+
+	test_fan: {
+		call: function() {
+			let out = trim(exec_out('/usr/bin/bpir4-button-ctl run fan_test 2>&1'));
+			return { ok: true, status: out };
+		}
+	},
+
+	trigger_button: {
+		args: { button: 'wps', action: '' },
+		call: function(req) {
+			let btn = req.args?.button || '';
+			let act = req.args?.action || '';
+			let cmd = null;
+			let cfg = get_buttons_config();
+
+			if (length(act)) {
+				if (!is_valid_button_action(act))
+					return { ok: false, error: 'invalid action' };
+				cmd = `/usr/bin/bpir4-button-ctl run ${act} 2>&1`;
+			} else if (btn == 'wps' || btn == 'quick') {
+				act = (btn == 'wps') ? cfg.wps_action : cfg.quick_action;
+				cmd = `/usr/bin/bpir4-button-ctl trigger ${btn} 2>&1`;
+			} else {
+				return { ok: false, error: 'invalid button' };
+			}
+
+			let out = trim(exec_out(cmd));
+			return { ok: true, button: btn, action: act, message: out };
+		}
+	},
+
+	set_buttons_config: {
+		args: { wps_action: 'led_night_toggle', quick_action: 'fan_test' },
+		call: function(req) {
+			let cur = get_buttons_config();
+			let wps_act = req.args?.wps_action ?? cur.wps_action;
+			let quick_act = req.args?.quick_action ?? cur.quick_action;
+
+			if (!is_valid_button_action(wps_act) || !is_valid_button_action(quick_act))
+				return { ok: false, error: 'invalid button action' };
+
+			if (!access('/etc/config/bpir4')) {
+				let f = open('/etc/config/bpir4', 'w');
+				if (f) {
+					f.write("config buttons 'buttons'\n");
+					f.close();
+				}
+			}
+
+			let uci = cursor();
+			uci.load('bpir4');
+			if (!uci.get('bpir4', 'buttons'))
+				uci.set('bpir4', 'buttons', 'buttons');
+			uci.set('bpir4', 'buttons', 'wps_action', wps_act);
+			uci.set('bpir4', 'buttons', 'quick_action', quick_act);
+			uci.commit('bpir4');
+
+			return { ok: true, buttons: get_buttons_config() };
+		}
+	}
+};
+
+return { 'luci.bpir4': methods };

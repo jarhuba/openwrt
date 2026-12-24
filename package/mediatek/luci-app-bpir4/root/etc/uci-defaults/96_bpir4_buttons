@@ -1,0 +1,40 @@
+#!/bin/sh
+# Install hotplug handler for the BPI-R4 WPS/Reset button (KEY_RESTART, GPIO14):
+# - Short press (0-2s): execute configured action in /etc/config/bpir4
+# - Medium/Long press (>=3s): fall through to stock OpenWrt reboot / factory reset
+
+mkdir -p /etc/rc.button
+cat > /etc/rc.button/reset <<'EOF'
+#!/bin/sh
+
+. /lib/functions.sh
+
+OVERLAY="$( grep ' /overlay ' /proc/mounts )"
+
+case "$ACTION" in
+pressed)
+	[ -z "$OVERLAY" ] && return 0
+	return 5
+;;
+timeout)
+	. /etc/diag.sh
+	set_state failsafe
+;;
+released)
+	if [ "$SEEN" -lt 3 ]; then
+		[ -x /usr/bin/bpir4-button-ctl ] && /usr/bin/bpir4-button-ctl trigger wps &
+	elif [ "$SEEN" -lt 5 ]; then
+		echo "REBOOT" > /dev/console
+		sync
+		reboot
+	elif [ "$SEEN" -ge 5 -a -n "$OVERLAY" ]; then
+		echo "FACTORY RESET" > /dev/console
+		jffs2reset -y && reboot &
+	fi
+;;
+esac
+
+return 0
+EOF
+chmod 0755 /etc/rc.button/reset
+exit 0
