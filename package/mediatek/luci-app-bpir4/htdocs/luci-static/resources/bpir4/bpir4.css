@@ -1,0 +1,386 @@
+/* Banana Pi BPI-R4 Info & Fan Control — LuCI UI Styles */
+
+.bpir4-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+
+.bpir4-hero-card {
+	background: radial-gradient(circle at 50% 42%, #18233a 0%, #0c1322 55%, #060a12 100%);
+	border: 1px solid rgba(148, 163, 184, 0.24);
+	border-radius: 14px;
+	padding: 1.1rem 1.35rem;
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+	color: #e2e8f0;
+}
+
+.bpir4-hero-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	margin-bottom: 0.75rem;
+}
+
+.bpir4-hero-title {
+	font-size: 1.05rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	color: #f8fafc;
+}
+
+.bpir4-hero-subtitle {
+	font-size: 0.82rem;
+	color: #94a3b8;
+}
+
+.bpir4-hero-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	flex-wrap: wrap;
+}
+
+.bpir4-action-btn {
+	padding: 0.26rem 0.75rem;
+	border-radius: 999px;
+	border: 1px solid rgba(148, 163, 184, 0.4);
+	background: rgba(30, 41, 59, 0.85);
+	color: #e2e8f0;
+	font-size: 0.76rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.bpir4-action-btn:hover {
+	border-color: #38bdf8;
+	color: #ffffff;
+}
+
+.bpir4-action-btn-night {
+	background: rgba(245, 158, 11, 0.22);
+	border-color: rgba(251, 191, 36, 0.55);
+	color: #fde68a;
+}
+
+.bpir4-live-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.25rem 0.65rem;
+	border-radius: 999px;
+	font-size: 0.75rem;
+	font-weight: 600;
+	background: rgba(16, 185, 129, 0.16);
+	color: #34d399;
+	border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.bpir4-live-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #34d399;
+	animation: bpir4-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes bpir4-pulse {
+	0%, 100% { opacity: 1; transform: scale(1); }
+	50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+@keyframes bpir4-rf-pulse {
+	0%, 100% { opacity: 0.78; }
+	50% { opacity: 0.18; }
+}
+
+@keyframes bpir4-port-blink {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.32; }
+}
+
+@keyframes bpir4-spin {
+	from { transform: rotate(0deg); }
+	to { transform: rotate(360deg); }
+}
+
+.bpir4-rf-wave {
+	animation: bpir4-rf-pulse 2.2s ease-in-out infinite;
+}
+
+.bpir4-rf-wave-outer {
+	animation-delay: 0.55s;
+}
+
+.bpir4-port-led-act {
+	animation: bpir4-port-blink 1.4s ease-in-out infinite;
+}
+
+.bpir4-fan-spin {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: bpir4-spin 1.8s linear infinite;
+}
+
+.bpir4-fan-spin-fast {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: bpir4-spin 0.45s linear infinite;
+}
+
+.bpir4-svg-hover {
+	transition: filter 0.16s ease, opacity 0.16s ease;
+}
+
+.bpir4-svg-hover:hover {
+	filter: brightness(1.16);
+}
+
+.bpir4-svg-btn {
+	cursor: pointer;
+	transition: filter 0.16s ease, opacity 0.16s ease;
+}
+
+.bpir4-svg-btn:hover {
+	filter: brightness(1.22) drop-shadow(0 0 6px rgba(250, 204, 21, 0.4));
+}
+
+.bpir4-svg-box {
+	width: 100%;
+	overflow-x: auto;
+}
+
+.bpir4-svg-box svg {
+	display: block;
+	width: 100%;
+	max-width: 960px;
+	height: auto;
+	margin: 0 auto;
+	user-select: none;
+}
+
+.bpir4-legend {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.85rem;
+	margin-top: 0.65rem;
+	font-size: 0.78rem;
+	color: #94a3b8;
+}
+
+.bpir4-legend-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.bpir4-dot {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+
+.bpir4-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 0.85rem;
+}
+
+.bpir4-metric-card {
+	border: 1px solid rgba(128, 128, 128, 0.24);
+	background: rgba(128, 128, 128, 0.05);
+	border-radius: 10px;
+	padding: 0.85rem 1rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.bpir4-metric-label {
+	font-size: 0.78rem;
+	opacity: 0.75;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.bpir4-metric-value {
+	font-size: 1.32rem;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.bpir4-metric-sub {
+	font-size: 0.8rem;
+	opacity: 0.82;
+}
+
+.bpir4-badge {
+	display: inline-block;
+	padding: 0.15rem 0.5rem;
+	border-radius: 999px;
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1.3;
+	vertical-align: middle;
+}
+
+.bpir4-badge-ok {
+	background: rgba(16, 185, 129, 0.18);
+	color: #10b981;
+	border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.bpir4-badge-info {
+	background: rgba(14, 165, 233, 0.18);
+	color: #38bdf8;
+	border: 1px solid rgba(56, 189, 248, 0.38);
+}
+
+.bpir4-badge-6g {
+	background: rgba(167, 139, 250, 0.18);
+	color: #a78bfa;
+	border: 1px solid rgba(167, 139, 250, 0.38);
+}
+
+.bpir4-badge-gold {
+	background: rgba(250, 204, 21, 0.18);
+	color: #eab308;
+	border: 1px solid rgba(250, 204, 21, 0.38);
+}
+
+.bpir4-badge-warn {
+	background: rgba(245, 158, 11, 0.18);
+	color: #f59e0b;
+	border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.bpir4-badge-err {
+	background: rgba(239, 68, 68, 0.18);
+	color: #ef4444;
+	border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.bpir4-badge-muted {
+	background: rgba(148, 163, 184, 0.15);
+	color: #94a3b8;
+	border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.bpir4-radio-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 0.9rem;
+}
+
+.bpir4-radio-card {
+	border: 1px solid rgba(128, 128, 128, 0.24);
+	background: rgba(128, 128, 128, 0.04);
+	border-radius: 10px;
+	padding: 0.95rem 1.05rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.55rem;
+}
+
+.bpir4-radio-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.bpir4-radio-title {
+	font-weight: 700;
+	font-size: 0.96rem;
+}
+
+.bpir4-diag-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.28rem;
+	font-size: 0.84rem;
+}
+
+.bpir4-diag-row {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5rem;
+	border-bottom: 1px dashed rgba(148, 163, 184, 0.16);
+	padding-bottom: 0.22rem;
+}
+
+.bpir4-diag-k {
+	opacity: 0.76;
+}
+
+.bpir4-diag-v {
+	font-weight: 600;
+	text-align: right;
+}
+
+.bpir4-svc-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+	gap: 0.7rem;
+}
+
+.bpir4-svc-card {
+	border: 1px solid rgba(128, 128, 128, 0.24);
+	background: rgba(128, 128, 128, 0.04);
+	border-radius: 10px;
+	padding: 0.72rem 0.9rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+}
+
+.bpir4-svc-link {
+	font-size: 0.8rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.bpir4-curve-wrap {
+	background: #0b1220;
+	border: 1px solid rgba(148, 163, 184, 0.24);
+	border-radius: 12px;
+	padding: 0.85rem 1rem;
+	overflow-x: auto;
+}
+
+.bpir4-curve-wrap svg {
+	display: block;
+	width: 100%;
+	max-width: 720px;
+	height: auto;
+	margin: 0 auto;
+}
+
+.bpir4-presets-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0.75rem 0;
+}
+
+.bpir4-btn-cfg-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 0.85rem;
+	align-items: end;
+}
+
+.bpir4-led-cell {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-weight: 600;
+	font-size: 0.82rem;
+}

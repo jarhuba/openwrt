@@ -1,0 +1,128 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "BPI-R4 Info"
+msgstr ""
+
+msgid "Hardware Overview"
+msgstr ""
+
+msgid "Fan Tuning"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Down"
+msgstr ""
+
+msgid "Disabled"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Unplugged"
+msgstr ""
+
+msgid "Running"
+msgstr ""
+
+msgid "Stopped"
+msgstr ""
+
+msgid "Open"
+msgstr ""
+
+msgid "Empty"
+msgstr ""
+
+msgid "Ready"
+msgstr ""
+
+msgid "Cool"
+msgstr ""
+
+msgid "Optimal"
+msgstr ""
+
+msgid "Warm"
+msgstr ""
+
+msgid "Hot"
+msgstr ""
+
+msgid "Radio off"
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+msgid "SoC & PWM Fan"
+msgstr ""
+
+msgid "Wi-Fi 7 BE14 (MT7996)"
+msgstr ""
+
+msgid "10G SFP+ & GbE Ports"
+msgstr ""
+
+msgid "Memory, Boot & Storage"
+msgstr ""
+
+msgid "Wired & 10G SFP+ Ports"
+msgstr ""
+
+msgid "Wi-Fi 7 BE14 Radios & MLO"
+msgstr ""
+
+msgid "Thermal Sensors"
+msgstr ""
+
+msgid "Storage, NVMe SMART & RS485 / Serial Ports"
+msgstr ""
+
+msgid "Hardware & SVG Button Actions"
+msgstr ""
+
+msgid "Services Quick-Links"
+msgstr ""
+
+msgid "LED Night Mode: ON"
+msgstr ""
+
+msgid "LED Night Mode: OFF"
+msgstr ""
+
+msgid "Save button actions"
+msgstr ""
+
+msgid "Button actions saved."
+msgstr ""
+
+msgid "Banana Pi BPI-R4 PWM Fan Tuning"
+msgstr ""
+
+msgid "Fan Controller Settings"
+msgstr ""
+
+msgid "Enable custom PWM curve"
+msgstr ""
+
+msgid "Temperature sensor source"
+msgstr ""
+
+msgid "Hottest of CPU, Wi-Fi 7 BE14, and NVMe (Recommended)"
+msgstr ""
+
+msgid "CPU SoC thermal zone only"
+msgstr ""
+
+msgid "Presets"
+msgstr ""
+
+msgid "Test Fan (5s @ 100%)"
+msgstr ""

@@ -1,0 +1,167 @@
+#!/bin/sh
+# Unified hardware & LuCI SVG button controller for Banana Pi BPI-R4
+# Usage:
+#   bpir4-button-ctl trigger <wps|quick>
+#   bpir4-button-ctl run <action>
+
+. /lib/functions.sh
+
+find_radios_by_band() {
+	local want_band="$1"
+	local found=""
+	_chk_radio() {
+		local sec="$1" band
+		config_get band "$sec" band ""
+		if [ "$want_band" = "all" ] || [ "$band" = "$want_band" ]; then
+			found="$found $sec"
+		fi
+	}
+	config_load wireless
+	config_foreach _chk_radio wifi-device
+	echo "$found"
+}
+
+radio_is_active() {
+	local dev="$1"
+	[ "$(uci -q get wireless.${dev}.disabled)" = "1" ] && return 1
+	local has_on=0
+	_chk_v() {
+		local sec="$1" vdev vdis
+		config_get vdev "$sec" device ""
+		config_get vdis "$sec" disabled "0"
+		[ "$vdev" = "$dev" ] && [ "$vdis" != "1" ] && has_on=1
+	}
+	config_load wireless
+	config_foreach _chk_v wifi-iface
+	[ "$has_on" = "1" ]
+}
+
+set_band_enabled() {
+	local band="$1" enable="$2"
+	local devs dev changed=0
+	devs="$(find_radios_by_band "$band")"
+	for dev in $devs; do
+		if [ "$enable" = "1" ]; then
+			uci -q delete "wireless.${dev}.disabled"
+		else
+			uci -q set "wireless.${dev}.disabled=1"
+		fi
+		changed=1
+	done
+	if [ "$changed" = "1" ]; then
+		uci commit wireless
+		wifi reload >/dev/null 2>&1 &
+	fi
+}
+
+toggle_band() {
+	local band="$1"
+	local devs dev any_up=0
+	devs="$(find_radios_by_band "$band")"
+	[ -n "$devs" ] || { echo "no_radio"; return 1; }
+	for dev in $devs; do
+		if radio_is_active "$dev"; then
+			any_up=1
+			break
+		fi
+	done
+	if [ "$any_up" = "1" ]; then
+		set_band_enabled "$band" 0
+		echo "disabled"
+	else
+		set_band_enabled "$band" 1
+		echo "enabled"
+	fi
+}
+
+run_fan_test() {
+	local pwm_file="" d
+	for d in /sys/class/hwmon/hwmon*; do
+		[ -f "$d/pwm1" ] || continue
+		if [ "$(cat "$d/name" 2>/dev/null)" = "pwmfan" ]; then
+			pwm_file="$d/pwm1"
+			break
+		fi
+	done
+	[ -n "$pwm_file" ] || return 1
+	local lock="/var/run/bpir4-fan-test.lock"
+	[ -f "$lock" ] && { echo "busy"; return 0; }
+	(
+		touch "$lock"
+		local old_pwm
+		old_pwm="$(cat "$pwm_file" 2>/dev/null || echo 128)"
+		echo 255 > "$pwm_file" 2>/dev/null || true
+		sleep 5
+		echo "$old_pwm" > "$pwm_file" 2>/dev/null || true
+		rm -f "$lock"
+	) >/dev/null 2>&1 &
+	echo "started"
+}
+
+run_action() {
+	local action="$1"
+	logger -t bpir4-button-ctl "Executing action: $action"
+	case "$action" in
+	none)
+		echo "noop"
+		;;
+	led_night_toggle)
+		/usr/bin/bpir4-led-ctl toggle
+		/usr/bin/bpir4-led-ctl status
+		;;
+	wifi_all_toggle)
+		toggle_band all
+		;;
+	wifi_6g_toggle)
+		toggle_band 6g
+		;;
+	wifi_5g_toggle)
+		toggle_band 5g
+		;;
+	wifi_2g_toggle)
+		toggle_band 2g
+		;;
+	fan_test)
+		run_fan_test
+		;;
+	wifi_reload)
+		wifi reload >/dev/null 2>&1 &
+		echo "reloading"
+		;;
+	reboot)
+		( sleep 1; sync; reboot ) >/dev/null 2>&1 &
+		echo "rebooting"
+		;;
+	*)
+		echo "invalid"
+		return 1
+		;;
+	esac
+}
+
+case "$1" in
+trigger)
+	btn="$2"
+	case "$btn" in
+	wps)
+		act="$(uci -q get bpir4.buttons.wps_action || echo led_night_toggle)"
+		;;
+	quick)
+		act="$(uci -q get bpir4.buttons.quick_action || echo fan_test)"
+		;;
+	*)
+		echo "invalid_button" >&2
+		exit 1
+		;;
+	esac
+	run_action "$act"
+	;;
+run)
+	run_action "$2"
+	;;
+*)
+	echo "Usage: $0 {trigger <wps|quick>|run <action>}" >&2
+	exit 1
+	;;
+esac
+exit 0

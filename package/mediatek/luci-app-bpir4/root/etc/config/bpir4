@@ -1,0 +1,3 @@
+config buttons 'buttons'
+	option wps_action 'led_night_toggle'
+	option quick_action 'fan_test'

@@ -1,0 +1,3 @@
+#!/bin/sh
+/etc/init.d/bpir4-fan-control enable
+exit 0

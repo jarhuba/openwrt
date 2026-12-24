@@ -1,0 +1,196 @@
+#!/bin/sh
+# Smooth PWM fan controller for Banana Pi BPI-R4 (pwmfan hwmon, 0..255)
+# Takes over thermal_zone0 cooling via user_space policy (preserving kernel
+# critical trip shutdown) and smoothly interpolates PWM with cool-down hysteresis.
+
+TEMP_AT_LAST_PWM_CHANGE=""
+
+TEMP_LOW="$1"
+PWM_LOW="$2"
+TEMP_MID="$3"
+PWM_MID="$4"
+TEMP_HIGH="$5"
+PWM_HIGH="$6"
+SLEEP_INTERVAL="$7"
+DEBUG="$8"
+HYSTERESIS="${9:-3000}"
+SENSOR_MODE="${10:-max}"
+
+FAN_TEST_LOCK='/var/run/bpir4-fan-test.lock'
+FAN_STATE_FILE='/var/run/bpir4-fan.state'
+
+find_pwm_file() {
+	local d name
+	for d in /sys/class/hwmon/hwmon*; do
+		[ -f "$d/pwm1" ] || continue
+		name="$(cat "$d/name" 2>/dev/null)"
+		if [ "$name" = "pwmfan" ]; then
+			echo "$d/pwm1"
+			return 0
+		fi
+	done
+	for d in /sys/class/hwmon/hwmon*; do
+		if [ -f "$d/pwm1" ]; then
+			echo "$d/pwm1"
+			return 0
+		fi
+	done
+	return 1
+}
+
+find_fan_thermal_zone() {
+	local tz
+	for tz in /sys/class/thermal/thermal_zone*; do
+		[ -f "$tz/policy" ] || continue
+		if grep -q "^cpu-thermal$" "$tz/type" 2>/dev/null; then
+			echo "$tz"
+			return 0
+		fi
+	done
+	echo "/sys/class/thermal/thermal_zone0"
+}
+
+clamp_pwm() {
+	local v="$1"
+	[ -n "$v" ] || v=0
+	[ "$v" -lt 0 ] 2>/dev/null && v=0
+	[ "$v" -gt 255 ] 2>/dev/null && v=255
+	echo "$v"
+}
+
+FILE_PWM="$(find_pwm_file)"
+FAN_TZ="$(find_fan_thermal_zone)"
+FILE_CPU_TEMP="$FAN_TZ/temp"
+
+{ [ -n "$FILE_PWM" ] && [ -f "$FILE_PWM" ] && [ -f "$FILE_CPU_TEMP" ]; } || {
+	logger -t bpir4-fan-controller "invalid pwmfan hwmon or thermal sysfs files"
+	exit 1
+}
+
+[ -n "$SLEEP_INTERVAL" ] && [ "$SLEEP_INTERVAL" -ge 1 ] 2>/dev/null || SLEEP_INTERVAL=5
+[ -n "$DEBUG" ] && [ "$DEBUG" -gt 0 ] 2>/dev/null || DEBUG=0
+[ -n "$HYSTERESIS" ] && [ "$HYSTERESIS" -ge 0 ] 2>/dev/null || HYSTERESIS=3000
+
+PWM_LOW="$(clamp_pwm "$PWM_LOW")"
+PWM_MID="$(clamp_pwm "$PWM_MID")"
+PWM_HIGH="$(clamp_pwm "$PWM_HIGH")"
+
+[ "$TEMP_MID" -gt "$TEMP_LOW" ] 2>/dev/null || TEMP_MID=$((TEMP_LOW + 1000))
+[ "$TEMP_HIGH" -gt "$TEMP_MID" ] 2>/dev/null || TEMP_HIGH=$((TEMP_MID + 1000))
+
+debug() {
+	[ "$DEBUG" -gt 0 ] && logger -t bpir4-fan-controller "$*"
+}
+
+take_control() {
+	local pwm_dir="${FILE_PWM%/pwm1}"
+	if [ -w "$FAN_TZ/policy" ] && grep -qw "user_space" "$FAN_TZ/available_policies" 2>/dev/null; then
+		echo "user_space" > "$FAN_TZ/policy" 2>/dev/null || true
+	fi
+	[ -w "$pwm_dir/pwm1_enable" ] && echo 1 > "$pwm_dir/pwm1_enable" 2>/dev/null || true
+}
+
+release_control() {
+	logger -t bpir4-fan-controller "exiting, restoring kernel step_wise policy and safe PWM (128)"
+	echo 128 > "$FILE_PWM" 2>/dev/null || true
+	if [ -w "$FAN_TZ/policy" ] && grep -qw "step_wise" "$FAN_TZ/available_policies" 2>/dev/null; then
+		echo "step_wise" > "$FAN_TZ/policy" 2>/dev/null || true
+	fi
+	rm -f "$FAN_STATE_FILE"
+	exit 0
+}
+
+read_effective_temp() {
+	local max_t=0 src="cpu" t h name
+	t="$(cat "$FILE_CPU_TEMP" 2>/dev/null)"
+	case "$t" in ''|*[!0-9-]*) t=0 ;; esac
+	max_t="$t"
+
+	if [ "$SENSOR_MODE" = "max" ]; then
+		# Check all CPU/SoC/Wi-Fi 7 MT7996/NVMe hwmon sensors
+		for h in /sys/class/hwmon/hwmon*; do
+			[ -f "$h/temp1_input" ] || continue
+			name="$(cat "$h/name" 2>/dev/null)"
+			case "$name" in
+				cpu_thermal|cpu_1_thermal|mt7996_*|nvme*)
+					t="$(cat "$h/temp1_input" 2>/dev/null)"
+					case "$t" in ''|*[!0-9-]*) continue ;; esac
+					# Ignore obviously bogus readings (<0C or >130C)
+					if [ "$t" -gt 0 ] && [ "$t" -lt 130000 ] && [ "$t" -gt "$max_t" ]; then
+						max_t="$t"
+						src="$name"
+					fi
+					;;
+			esac
+		done
+	fi
+
+	EFF_TEMP="$max_t"
+	EFF_SRC="$src"
+}
+
+set_pwm() {
+	local new_pwm="$1"
+	local old_pwm
+	old_pwm="$(cat "$FILE_PWM" 2>/dev/null)"
+	case "$old_pwm" in ''|*[!0-9]*) old_pwm=0 ;; esac
+
+	debug "sensor=$EFF_SRC temp=$EFF_TEMP old_pwm=$old_pwm req_pwm=$new_pwm"
+
+	if [ -z "$TEMP_AT_LAST_PWM_CHANGE" ]; then
+		echo "$new_pwm" > "$FILE_PWM"
+		TEMP_AT_LAST_PWM_CHANGE="$EFF_TEMP"
+		printf '%s|%s|%s\n' "$new_pwm" "$EFF_TEMP" "$EFF_SRC" > "$FAN_STATE_FILE"
+		return 0
+	fi
+
+	if [ "$new_pwm" -eq "$old_pwm" ] 2>/dev/null; then
+		printf '%s|%s|%s\n' "$old_pwm" "$EFF_TEMP" "$EFF_SRC" > "$FAN_STATE_FILE"
+		return 0
+	fi
+
+	if [ "$new_pwm" -gt "$old_pwm" ] 2>/dev/null; then
+		# Ramp UP immediately for thermal safety
+		echo "$new_pwm" > "$FILE_PWM"
+		TEMP_AT_LAST_PWM_CHANGE="$EFF_TEMP"
+		printf '%s|%s|%s\n' "$new_pwm" "$EFF_TEMP" "$EFF_SRC" > "$FAN_STATE_FILE"
+	elif [ $((EFF_TEMP + HYSTERESIS)) -le "$TEMP_AT_LAST_PWM_CHANGE" ]; then
+		# Step DOWN only once cooled by at least HYSTERESIS
+		echo "$new_pwm" > "$FILE_PWM"
+		TEMP_AT_LAST_PWM_CHANGE="$EFF_TEMP"
+		printf '%s|%s|%s\n' "$new_pwm" "$EFF_TEMP" "$EFF_SRC" > "$FAN_STATE_FILE"
+	else
+		printf '%s|%s|%s\n' "$old_pwm" "$EFF_TEMP" "$EFF_SRC" > "$FAN_STATE_FILE"
+	fi
+}
+
+interpolate_pwm() {
+	read_effective_temp
+	local target
+	if [ "$EFF_TEMP" -le "$TEMP_LOW" ]; then
+		target="$PWM_LOW"
+	elif [ "$EFF_TEMP" -ge "$TEMP_HIGH" ]; then
+		target="$PWM_HIGH"
+	elif [ "$EFF_TEMP" -eq "$TEMP_MID" ]; then
+		target="$PWM_MID"
+	elif [ "$EFF_TEMP" -lt "$TEMP_MID" ]; then
+		target=$(( (((EFF_TEMP - TEMP_LOW) * (PWM_MID - PWM_LOW)) / (TEMP_MID - TEMP_LOW)) + PWM_LOW ))
+	else
+		target=$(( (((EFF_TEMP - TEMP_MID) * (PWM_HIGH - PWM_MID)) / (TEMP_HIGH - TEMP_MID)) + PWM_MID ))
+	fi
+	target="$(clamp_pwm "$target")"
+	set_pwm "$target"
+}
+
+trap "release_control" INT TERM
+take_control
+
+while :; do
+	if [ -f "$FAN_TEST_LOCK" ]; then
+		TEMP_AT_LAST_PWM_CHANGE=""
+		sleep "$SLEEP_INTERVAL"
+		continue
+	fi
+	interpolate_pwm
+	sleep "$SLEEP_INTERVAL"
+done
