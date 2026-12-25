@@ -1,9 +1,11 @@
 #!/bin/sh
-# /lib/preinit/19_bpi_r4_expand_fit_rootfs (BPI-R4 FIT/fitblk, SD card only)
+# /lib/preinit/79_bpi_r4_expand_fit_rootfs (BPI-R4 FIT/fitblk, SD card only)
 #
 # Safely expands the 'production' GPT partition and /dev/fitrw (f2fs overlay)
 # on first boot when running from an SD card larger than the flashed image.
-# Strictly no-op on eMMC, NAND, NVMe, or multi-partition layouts.
+# Strictly no-op on eMMC, NAND, NVMe, multi-partition layouts, or already-expanded
+# overlays. Runs after 30_failsafe_wait (79_) and passes -F + </dev/null so
+# f2fs-tools >= 1.17.0 never blocks waiting for interactive [y/n] confirmation.
 
 bpi_r4_expand_fit_rootfs() {
 	. /lib/functions.sh
@@ -67,15 +69,33 @@ bpi_r4_expand_fit_rootfs() {
 		return 0
 	fi
 
-	# Boot 2: grow /dev/fitrw f2fs offline to fill expanded production partition
-	local m=/tmp/.fitrw-chk
+	# Boot 2: grow /dev/fitrw f2fs offline ONLY if it doesn't already fill fitrw
+	local m=/tmp/.fitrw-chk dev_kb fs_kb=""
+	dev_kb=$(( $(cat /sys/block/fitrw/size 2>/dev/null || echo 0) / 2 ))
+	[ "$dev_kb" -gt 65536 ] || return 0
+
 	mkdir -p "$m"
 	if mount -t f2fs /dev/fitrw "$m" 2>/dev/null; then
+		fs_kb="$(df -k "$m" 2>/dev/null | awk 'NR==2{print $2}')"
 		umount "$m" 2>/dev/null
+	else
+		# Not an f2fs volume yet (e.g. sysupgrade.tgz or unformatted fitrw)
+		rmdir "$m" 2>/dev/null
+		return 0
 	fi
-	echo "preinit: growing fitrw f2fs to fill overlay" > /dev/console
-	resize.f2fs /dev/fitrw > /dev/console 2>&1
 	rmdir "$m" 2>/dev/null
+
+	# Skip resize.f2fs when overlay is already within 128 MiB of fitrw size
+	if [ -n "$fs_kb" ] && [ $((dev_kb - fs_kb)) -le 131072 ]; then
+		return 0
+	fi
+
+	echo "preinit: growing fitrw f2fs (${fs_kb:-0}K -> ${dev_kb}K)" > /dev/console
+	if resize.f2fs -h 2>&1 | grep -q -- '-F'; then
+		resize.f2fs -F /dev/fitrw </dev/null > /dev/console 2>&1
+	else
+		printf 'y\n' | resize.f2fs /dev/fitrw > /dev/console 2>&1
+	fi
 }
 
 boot_hook_add preinit_main bpi_r4_expand_fit_rootfs
