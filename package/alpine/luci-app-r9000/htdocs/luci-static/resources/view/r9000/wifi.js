@@ -183,7 +183,7 @@ function classifyRadioHealth(r) {
 	if (r.band === '60g' && !r.up && !r.has_enabled_iface) {
 		return {
 			cls: 'r9000-badge-muted',
-			label: _('Unused (60 GHz)'),
+			label: _('Disabled'),
 			alertCls: null,
 			alertMsg: null
 		};
@@ -279,9 +279,8 @@ return view.extend({
 	render: function(initial) {
 		var m, s, o, radioSection;
 		var latestStatus = initial.status || {};
-		var showUnused60g = false;
+		var wigigBusy = false;
 		var cardsHost = E('div', { 'class': 'r9000-radio-grid', 'id': 'r9000-wifi-cards' });
-		var toggle60gHost = E('div', { 'class': 'r9000-toggle-60g' });
 
 		function getFormChains(uciName, fallbackMask) {
 			if (radioSection) {
@@ -330,18 +329,11 @@ return view.extend({
 		function renderCards() {
 			var radios = latestStatus.radios || [];
 			var cards = [];
-			var hasUnused60g = false;
 
 			for (var i = 0; i < radios.length; i++) {
 				(function(r) {
-					var isUnused60g = (r.band === '60g' && !r.up && !r.has_enabled_iface);
-					if (isUnused60g) {
-						hasUnused60g = true;
-						if (!showUnused60g)
-							return;
-					}
-
 					var isQca = (r.band === '2g' || r.band === '5g');
+					var is60g = (r.band === '60g');
 					var health = classifyRadioHealth(r);
 					var curChains = getFormChains(r.uci_name, r.tx_ant || r.txantenna_cfg);
 					var curDisabled = isFormDisabled(r.uci_name, r.disabled);
@@ -373,6 +365,37 @@ return view.extend({
 						])
 					];
 
+					if (is60g) {
+						var enabled60 = (!r.disabled && (r.up || r.has_enabled_iface));
+						cardChildren.push(E('div', { 'class': 'r9000-wigig-bar' }, [
+							E('span', { 'class': 'r9000-metric-sub' },
+								_('802.11ad 60 GHz WiGig (32-element phased array, short-range line-of-sight).')),
+							E('button', {
+								'type': 'button',
+								'class': 'btn cbi-button ' + (enabled60 ? 'cbi-button-reset' : 'cbi-button-apply'),
+								'disabled': wigigBusy ? 'disabled' : null,
+								'click': function() {
+									if (wigigBusy)
+										return;
+									wigigBusy = true;
+									renderCards();
+									r9000.triggerButton('', 'wifi_60g').then(function() {
+										return r9000.fetchAll();
+									}).then(function(data) {
+										wigigBusy = false;
+										latestStatus = data.status || {};
+										renderCards();
+									}).catch(function() {
+										wigigBusy = false;
+										renderCards();
+									});
+								}
+							}, wigigBusy
+								? _('Switching…')
+								: (enabled60 ? _('Disable 60 GHz WiGig') : _('Enable 60 GHz WiGig')))
+						]));
+					}
+
 					if (isQca) {
 						var pickerButtons = [];
 						var modes = [
@@ -400,7 +423,14 @@ return view.extend({
 						]));
 					}
 
-					var diagRows = [
+					var diagRows = is60g ? [
+						diagRow(_('Standard'), 'IEEE 802.11ad (DMG)'),
+						diagRow(_('Channel / width'), r.channel ? ('ch ' + r.channel + (r.freq ? (' · ' + r.freq + ' MHz') : '') + (r.width ? (' (' + r.width + ')') : '')) : '-'),
+						diagRow(_('MAC temperature'), r9000.formatTemp(r.temp_mc)),
+						diagRow(_('RF temperature'), r9000.formatTemp(r.radio_temp_mc)),
+						diagRow(_('Clients / Avg RSSI'), r.clients + (r.avg_signal != null ? (' (' + r.avg_signal + ' dBm)') : '')),
+						diagRow(_('Hardware'), 'QCA9500 Sparrow (wil6210)')
+					] : [
 						diagRow(_('Driver TX / RX mask'), (r.tx_ant != null ? r9000.maskLabel(r.tx_ant) : '-') + ' / ' + (r.rx_ant != null ? r9000.maskLabel(r.rx_ant) : '-')),
 						diagRow(_('Radio temperature'), r9000.formatTemp(r.temp_mc)),
 						diagRow(_('Channel / width'), r.channel ? ('ch ' + r.channel + (r.width ? ' (' + r.width + ')' : '')) : (r.dfs_cac_active ? ('ch ' + r.channel_cfg + ' (DFS)') : '-')),
@@ -423,18 +453,6 @@ return view.extend({
 			}
 
 			dom.content(cardsHost, cards.length ? cards : E('em', {}, _('No wireless radios found.')));
-			if (hasUnused60g) {
-				dom.content(toggle60gHost, E('button', {
-					'type': 'button',
-					'class': 'btn cbi-button',
-					'click': function() {
-						showUnused60g = !showUnused60g;
-						renderCards();
-					}
-				}, showUnused60g ? _('Hide unused 60 GHz radio (Wil6210)') : _('Show unused 60 GHz radio (Wil6210)')));
-			} else {
-				dom.content(toggle60gHost, '');
-			}
 		}
 
 		m = new form.Map(
@@ -460,8 +478,7 @@ return view.extend({
 			return E('div', { 'class': 'r9000-wrap', 'style': 'margin-bottom:1rem' }, [
 				E('div', { 'class': 'r9000-alert r9000-alert-info' },
 					_('Note on ath10k (QCA9984): mainline ath10k only accepts contiguous antenna masks from Antenna 1 (4\u00d74 = 0xf, 3\u00d73 = 0x7, 2\u00d72 = 0x3, 1\u00d71 = 0x1). For long-term stability on QCA9984, 4\u00d74 or disabling a faulty band is recommended; stepped-down masks are best used for diagnostics. In 1\u00d71 mode TX-STBC and beamformer options are adjusted automatically so hostapd starts cleanly.')),
-				cardsHost,
-				toggle60gHost
+				cardsHost
 			]);
 		};
 

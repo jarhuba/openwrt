@@ -28,7 +28,7 @@ function renderMetrics(status, fanRunning) {
 	var wifiTemps = [];
 	for (i = 0; i < radios.length; i++) {
 		if (radios[i].temp_mc != null) {
-			var b = radios[i].band === '5g' ? '5 GHz' : (radios[i].band === '2g' ? '2.4 GHz' : radios[i].band);
+			var b = radios[i].band === '5g' ? '5 GHz' : (radios[i].band === '2g' ? '2.4 GHz' : (radios[i].band === '60g' ? '60 GHz' : radios[i].band));
 			wifiTemps.push(b + ': ' + r9000.formatTemp(radios[i].temp_mc));
 		}
 	}
@@ -401,6 +401,7 @@ return view.extend({
 		var servicesHost = E('div', { 'id': 'r9000-services-host' });
 		var extrasHost = E('div', { 'id': 'r9000-extras-host' });
 		var smartHost = E('div', { 'id': 'r9000-smart-host' });
+		var guestBtnHost = E('span', { 'id': 'r9000-guest-btn-host' });
 		var ledBtnHost = E('span', { 'id': 'r9000-led-btn-host' });
 		var ledBusy = false;
 		var btnBusy = false;
@@ -408,12 +409,18 @@ return view.extend({
 		function actionNoticeText(actionId, res) {
 			var msg = (res && res.message) ? res.message : '';
 			switch (actionId) {
+			case 'guest_24h':
+				return msg.indexOf('disabled') >= 0
+					? _('Guest 24h Wi-Fi disabled (synced to peers).')
+					: _('Guest 24h Wi-Fi enabled for 24h (~10m range, synced to peers).');
 			case 'led_night':
 				return msg.indexOf('enabled') >= 0 ? _('LED night mode enabled.') : _('Front panel LEDs restored.');
 			case 'fan_boost':
 				return msg.indexOf('stopped') >= 0 ? _('Fan turbo boost cancelled.') : (_('Fan turbo boost started') + (msg ? (' (' + msg + ')') : '.'));
 			case 'wifi_5g':
 				return msg.indexOf('disabled') >= 0 ? _('Wi-Fi 5 GHz disabled.') : _('Wi-Fi 5 GHz enabled.');
+			case 'wifi_60g':
+				return msg.indexOf('disabled') >= 0 ? _('Wi-Fi 60 GHz WiGig disabled.') : _('Wi-Fi 60 GHz WiGig enabled.');
 			case 'wifi_all':
 				return msg.indexOf('disabled') >= 0 ? _('All Wi-Fi radios disabled.') : _('All Wi-Fi radios enabled.');
 			case 'dump1090':
@@ -478,15 +485,15 @@ return view.extend({
 		}
 
 		var svgCallbacks = {
-			onButtonClick: function(btnKey) {
-				handleButtonAction(btnKey, '');
+			onButtonClick: function(btnKey, explicitAction) {
+				handleButtonAction(btnKey, explicitAction || '');
 			},
 			onRebootClick: handleRebootClick
 		};
 
 		// Interactive Hardware Buttons Configuration Card (isolated from 1s poll DOM refreshes)
 		var initBtns = (initial.live.status && initial.live.status.buttons) || {
-			wps_action: 'led_night',
+			wps_action: 'guest_24h',
 			wifi_action: 'fan_boost',
 			fan_boost_rpm: 3000,
 			fan_boost_duration: 60
@@ -504,7 +511,7 @@ return view.extend({
 			return E('select', { 'class': 'cbi-input-select' }, opts);
 		}
 
-		var wpsSelect = makeActionSelect(initBtns.wps_action || 'led_night');
+		var wpsSelect = makeActionSelect(initBtns.wps_action || 'guest_24h');
 		var wifiSelect = makeActionSelect(initBtns.wifi_action || 'fan_boost');
 		var rpmInput = E('input', {
 			'type': 'number',
@@ -598,6 +605,31 @@ return view.extend({
 			])
 		]);
 
+		function renderGuestButton(guest) {
+			if (!guest || !guest.configured) {
+				dom.content(guestBtnHost, '');
+				return;
+			}
+			var label = guest.active
+				? (_('Guest 24h') + ': ' + (guest.remaining_sec > 0 ? r9000.formatDuration(guest.remaining_sec) : _('ON')) +
+					(guest.clients > 0 ? (' \u00b7 ' + guest.clients + ' STA') : ''))
+				: (_('Guest 24h') + ': ' + _('OFF'));
+			var tip = guest.ssid + ' (' + _('10m range limit') + ': ' + guest.rssi_assoc + ' / ' + guest.rssi_kick + ' dBm)' +
+				(guest.peers && guest.peers.length ? (' \u00b7 ' + _('Synced peers') + ': ' + guest.peers.join(', ')) : '');
+
+			var btn = E('button', {
+				'type': 'button',
+				'class': 'r9000-led-btn' + (guest.active ? ' r9000-guest-btn-active' : ''),
+				'disabled': btnBusy ? 'disabled' : null,
+				'title': tip,
+				'click': function() {
+					handleButtonAction('', 'guest_24h');
+				}
+			}, label);
+
+			dom.content(guestBtnHost, btn);
+		}
+
 		function renderLedButton(nightMode) {
 			var btn = E('button', {
 				'type': 'button',
@@ -633,6 +665,7 @@ return view.extend({
 			dom.content(portsHost, renderPortsTable(status));
 			dom.content(servicesHost, renderServicesGrid(status));
 			dom.content(extrasHost, renderUsbAndLeds(status));
+			renderGuestButton(status.guest);
 			renderLedButton(!!status.leds_night_mode);
 		}
 
@@ -672,9 +705,10 @@ return view.extend({
 				E('div', { 'class': 'r9000-hero-header' }, [
 					E('div', {}, [
 						E('div', { 'class': 'r9000-hero-title' }, (initial.live.status && initial.live.status.board) || 'Netgear Nighthawk X10 R9000'),
-						E('div', { 'class': 'r9000-hero-subtitle' }, _('Click the fan for Fan Tuning, antennas/Wi-Fi for Wi-Fi Repair, or front/rear buttons to trigger actions directly.'))
+						E('div', { 'class': 'r9000-hero-subtitle' }, _('Click the fan for Fan Tuning, 5/2.4 GHz for Wi-Fi Repair, 60 GHz WiGig to toggle ON/OFF, or front/rear buttons to trigger actions.'))
 					]),
 					E('div', { 'class': 'r9000-hero-actions' }, [
+						guestBtnHost,
 						ledBtnHost,
 						E('div', { 'class': 'r9000-live-pill' }, [
 							E('span', { 'class': 'r9000-live-dot' }),
@@ -685,6 +719,7 @@ return view.extend({
 				svgHost,
 				E('div', { 'class': 'r9000-legend' }, [
 					E('span', { 'class': 'r9000-legend-item' }, [ E('span', { 'class': 'r9000-dot', 'style': 'background:#22d3ee' }), '10G SFP+' ]),
+					E('span', { 'class': 'r9000-legend-item' }, [ E('span', { 'class': 'r9000-dot', 'style': 'background:#a855f7' }), '60 GHz WiGig' ]),
 					E('span', { 'class': 'r9000-legend-item' }, [ E('span', { 'class': 'r9000-dot', 'style': 'background:#10b981' }), '1000M / USB 2.0' ]),
 					E('span', { 'class': 'r9000-legend-item' }, [ E('span', { 'class': 'r9000-dot', 'style': 'background:#3b82f6' }), 'USB 3.0 (5G)' ]),
 					E('span', { 'class': 'r9000-legend-item' }, [ E('span', { 'class': 'r9000-dot', 'style': 'background:#f59e0b' }), '100M / 10M' ]),

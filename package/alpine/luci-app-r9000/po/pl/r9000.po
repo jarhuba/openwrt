@@ -720,3 +720,63 @@ msgstr "Przycisk Wi-Fi (Prawy przód / GPIO0_5)"
 
 msgid "mounted"
 msgstr "zamont."
+
+msgid "10m range limit"
+msgstr "Limit zasięgu ~10 m"
+
+msgid "802.11ad 60 GHz WiGig (32-element phased array, short-range line-of-sight)."
+msgstr "802.11ad 60 GHz WiGig (32-elementowa macierz fazowana, krótki zasięg w linii wzroku)."
+
+msgid "Click the fan for Fan Tuning, 5/2.4 GHz for Wi-Fi Repair, 60 GHz WiGig to toggle ON/OFF, or front/rear buttons to trigger actions."
+msgstr "Kliknij wentylator (Regulacja), 5/2.4 GHz (Diagnostyka Wi-Fi), 60 GHz WiGig aby przełączyć Wł./Wył., albo przyciski na obudowie."
+
+msgid "Click to toggle 60 GHz WiGig ON/OFF"
+msgstr "Kliknij, aby włączyć / wyłączyć 60 GHz WiGig"
+
+msgid "Disable 60 GHz WiGig"
+msgstr "Wyłącz 60 GHz WiGig"
+
+msgid "Enable 60 GHz WiGig"
+msgstr "Włącz 60 GHz WiGig"
+
+msgid "Guest 2.4 GHz Wi-Fi (24h open, 10m range, synced)"
+msgstr "Wi-Fi Goście 2.4 GHz (24h otwarte, zasięg 10 m, synchr.)"
+
+msgid "Guest 24h"
+msgstr "Goście 24h"
+
+msgid "Guest 24h Wi-Fi disabled (synced to peers)."
+msgstr "Sieć Goście 24h wyłączona (zsynchronizowano z routerami)."
+
+msgid "Guest 24h Wi-Fi enabled for 24h (~10m range, synced to peers)."
+msgstr "Sieć Goście 24h włączona na 24 h (zasięg ~10 m, zsynchronizowano)."
+
+msgid "Hardware"
+msgstr "Sprzęt"
+
+msgid "MAC temperature"
+msgstr "Temperatura MAC"
+
+msgid "RF temperature"
+msgstr "Temperatura RF"
+
+msgid "Standard"
+msgstr "Standard"
+
+msgid "Starting…"
+msgstr "Uruchamianie…"
+
+msgid "Switching…"
+msgstr "Przełączanie…"
+
+msgid "Synced peers"
+msgstr "Synchronizowane routery"
+
+msgid "Wi-Fi 60 GHz WiGig On/Off (802.11ad)"
+msgstr "Wi-Fi 60 GHz WiGig Wł./Wył. (802.11ad)"
+
+msgid "Wi-Fi 60 GHz WiGig disabled."
+msgstr "Wi-Fi 60 GHz WiGig wyłączone."
+
+msgid "Wi-Fi 60 GHz WiGig enabled."
+msgstr "Wi-Fi 60 GHz WiGig włączone."

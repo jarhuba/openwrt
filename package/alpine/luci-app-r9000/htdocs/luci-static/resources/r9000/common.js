@@ -173,8 +173,21 @@ function maskLabel(mask) {
 function bandTitle(band) {
 	if (band === '5g') return '5 GHz (QCA9984)';
 	if (band === '2g') return '2.4 GHz (QCA9984)';
-	if (band === '60g') return '60 GHz (Wil6210)';
+	if (band === '60g') return '60 GHz WiGig (Wil6210)';
 	return band ? band.toUpperCase() : _('Unknown band');
+}
+
+function formatDuration(sec) {
+	if (sec == null || isNaN(sec) || sec <= 0)
+		return '0m';
+	var total = Math.floor(sec);
+	var h = Math.floor(total / 3600);
+	var m = Math.floor((total % 3600) / 60);
+	if (h > 0)
+		return h + 'h ' + (m < 10 ? '0' : '') + m + 'm';
+	if (m > 0)
+		return m + 'm';
+	return '<1m';
 }
 
 function getFanDaemonRunning() {
@@ -229,13 +242,15 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 	var usb = status.usb || {};
 	var fan = status.fan || {};
 	var radios = status.radios || [];
-	var r5 = null, r2 = null, i;
+	var r5 = null, r2 = null, r60 = null, i;
 
 	for (i = 0; i < radios.length; i++) {
 		if (radios[i].band === '5g')
 			r5 = radios[i];
 		else if (radios[i].band === '2g')
 			r2 = radios[i];
+		else if (radios[i].band === '60g')
+			r60 = radios[i];
 	}
 
 	var activeChains = 0;
@@ -565,6 +580,37 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 		stroke: 'url(#r9k-edge-spec)',
 		'stroke-width': 1.5
 	}));
+
+	// Subtle 60 GHz WiGig phased-array beam arcs above front-top crown when 60 GHz is active
+	if (r60 && !r60.disabled && (r60.up || r60.has_enabled_iface)) {
+		elements.push(S('g', { 'class': 'r9000-rf-wave' }, [
+			S('path', {
+				d: 'M 442 175 Q 480 158 518 175',
+				fill: 'none',
+				stroke: '#c084fc',
+				'stroke-width': 1.8,
+				'stroke-linecap': 'round',
+				opacity: '0.85'
+			}),
+			S('path', {
+				d: 'M 426 167 Q 480 144 534 167',
+				fill: 'none',
+				stroke: '#a855f7',
+				'stroke-width': 1.3,
+				'stroke-linecap': 'round',
+				opacity: '0.55',
+				'class': 'r9000-rf-wave r9000-rf-wave-outer'
+			}),
+			S('text', {
+				x: 480, y: 152,
+				'text-anchor': 'middle',
+				fill: '#d8b4fe',
+				'font-size': 7.5,
+				'font-weight': '800',
+				'letter-spacing': '0.1em'
+			}, '60 GHz WiGig')
+		]));
+	}
 	elements.push(S('line', {
 		x1: 120, y1: 363, x2: 474, y2: 260,
 		stroke: 'rgba(226,232,240,0.22)', 'stroke-width': 1.1
@@ -676,9 +722,9 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 		]));
 	}
 
-	// === RIGHT SIDE HUD — WI-FI 5 GHz & 2.4 GHz RF CARDS (clickable -> Wi-Fi Repair, outside wing!) ===
+	// === RIGHT SIDE HUD — WI-FI 5 GHz, 2.4 GHz & 60 GHz WiGig RF CARDS (outside wing!) ===
 	elements.push(S('text', {
-		x: 892, y: 242,
+		x: 892, y: 196,
 		'text-anchor': 'middle',
 		fill: '#94a3b8',
 		'font-size': 8.2,
@@ -687,8 +733,8 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 	}, 'WI-FI RF'));
 
 	var radioCards = [
-		{ radio: r5, title: '5 GHz', y: 252, edgeX: 802 },
-		{ radio: r2, title: '2.4 GHz', y: 306, edgeX: 824 }
+		{ radio: r5, title: '5 GHz', y: 204, edgeX: 786 },
+		{ radio: r2, title: '2.4 GHz', y: 248, edgeX: 806 }
 	];
 	for (i = 0; i < radioCards.length; i++) {
 		var rc = radioCards[i];
@@ -705,18 +751,71 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 
 		var rGroup = S('g', { 'class': 'r9000-clickable r9000-svg-hover' }, [
 			S('title', {}, rc.title + ' \u2014 ' + _('Click to open Wi-Fi Repair')),
-			S('line', { x1: rc.edgeX, y1: rc.y + 21, x2: 834, y2: rc.y + 21, stroke: rFault ? '#ef4444' : (rUp ? '#38bdf8' : '#334155'), 'stroke-width': 1.4 }),
-			S('circle', { cx: rc.edgeX, cy: rc.y + 21, r: 3, fill: rDot }),
-			S('rect', { x: 834, y: rc.y, width: 116, height: 42, rx: 7, fill: rFill, stroke: rStroke, 'stroke-width': 1.2 }),
-			S('circle', { cx: 845, cy: rc.y + 15, r: 3.3, fill: rDot }),
-			S('text', { x: 853, y: rc.y + 18, fill: '#f8fafc', 'font-size': 9.2, 'font-weight': '700' }, rc.title + rTemp),
-			S('text', { x: 842, y: rc.y + 33, fill: rFault ? '#fca5a5' : (rUp ? '#bae6fd' : '#64748b'), 'font-size': 8.1 }, rSub)
+			S('line', { x1: rc.edgeX, y1: rc.y + 19, x2: 834, y2: rc.y + 19, stroke: rFault ? '#ef4444' : (rUp ? '#38bdf8' : '#334155'), 'stroke-width': 1.4 }),
+			S('circle', { cx: rc.edgeX, cy: rc.y + 19, r: 3, fill: rDot }),
+			S('rect', { x: 834, y: rc.y, width: 116, height: 38, rx: 7, fill: rFill, stroke: rStroke, 'stroke-width': 1.2 }),
+			S('circle', { cx: 845, cy: rc.y + 13, r: 3.1, fill: rDot }),
+			S('text', { x: 853, y: rc.y + 16, fill: '#f8fafc', 'font-size': 9.0, 'font-weight': '700' }, rc.title + rTemp),
+			S('text', { x: 842, y: rc.y + 30, fill: rFault ? '#fca5a5' : (rUp ? '#bae6fd' : '#64748b'), 'font-size': 7.9 }, rSub)
 		]);
 		rGroup.addEventListener('click', function() {
 			window.location.href = L.url('admin/system/r9000/wifi');
 		});
 		elements.push(rGroup);
 	}
+
+	// Dedicated interactive 60 GHz WiGig card (click directly to toggle ON/OFF)
+	(function() {
+		var y60 = 292;
+		var edge60 = 826;
+		var has60 = !!r60;
+		var enabled60 = !!(r60 && !r60.disabled && (r60.up || r60.has_enabled_iface));
+		var up60 = !!(r60 && r60.up && !r60.disabled);
+		var stroke60 = up60 ? '#a855f7' : (enabled60 ? '#fbbf24' : 'rgba(71,85,105,0.65)');
+		var fill60 = up60 ? 'rgba(59,17,96,0.88)' : (enabled60 ? 'rgba(66,32,6,0.85)' : 'rgba(7,11,20,0.85)');
+		var dot60 = up60 ? '#c084fc' : (enabled60 ? '#fbbf24' : '#475569');
+		var temp60 = (r60 && r60.temp_mc != null) ? (formatTemp(r60.temp_mc) + ' \u00b7 ') : '';
+		var sub60 = !has60
+			? _('Not detected')
+			: (up60
+				? (temp60 + 'ch ' + (r60.channel || 2) + (r60.clients ? (' \u00b7 ' + r60.clients + ' STA') : ''))
+				: (enabled60 ? _('Starting…') : 'WiGig 802.11ad'));
+		var tip60 = '60 GHz WiGig (Wil6210): ' + (enabled60 ? _('ON') : _('OFF')) +
+			(r60 && r60.temp_mc != null ? (' \u00b7 MAC ' + formatTemp(r60.temp_mc)) : '') +
+			(r60 && r60.radio_temp_mc != null ? (' / RF ' + formatTemp(r60.radio_temp_mc)) : '') +
+			(has60 ? (' \u2014 ' + _('Click to toggle 60 GHz WiGig ON/OFF')) : '');
+
+		var g60 = S('g', { 'class': has60 ? 'r9000-clickable r9000-svg-btn' : '' }, [
+			S('title', {}, tip60),
+			S('line', { x1: edge60, y1: y60 + 19, x2: 834, y2: y60 + 19, stroke: up60 ? '#a855f7' : '#334155', 'stroke-width': 1.4 }),
+			S('circle', { cx: edge60, cy: y60 + 19, r: 3, fill: dot60 }),
+			S('rect', { x: 834, y: y60, width: 116, height: 38, rx: 7, fill: fill60, stroke: stroke60, 'stroke-width': 1.25 }),
+			S('circle', { cx: 845, cy: y60 + 13, r: 3.1, fill: dot60 }),
+			S('text', { x: 853, y: y60 + 16, fill: '#f8fafc', 'font-size': 9.0, 'font-weight': '700' }, '60 GHz'),
+			// Inline ON/OFF toggle pill
+			S('rect', {
+				x: 913, y: y60 + 6, width: 31, height: 13.5, rx: 6.75,
+				fill: enabled60 ? '#9333ea' : '#1e293b',
+				stroke: enabled60 ? '#d8b4fe' : '#475569',
+				'stroke-width': 0.9
+			}),
+			S('text', {
+				x: 928.5, y: y60 + 15.2,
+				'text-anchor': 'middle',
+				fill: enabled60 ? '#ffffff' : '#94a3b8',
+				'font-size': 6.9,
+				'font-weight': '800'
+			}, enabled60 ? _('ON') : _('OFF')),
+			S('text', { x: 842, y: y60 + 30, fill: up60 ? '#e9d5ff' : '#64748b', 'font-size': 7.9 }, sub60)
+		]);
+		if (has60) {
+			g60.addEventListener('click', function() {
+				if (callbacks && typeof callbacks.onButtonClick === 'function')
+					callbacks.onButtonClick('', 'wifi_60g');
+			});
+		}
+		elements.push(g60);
+	})();
 
 	// === FRONT MATTE GUNMETAL X-TRIANGLE: NETGEAR WORDMARK + REAL SLIM BAR LED STRIP + 2 PHYSICAL FRONT BUTTONS ===
 	elements.push(S('text', {
@@ -811,7 +910,7 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 		{
 			key: 'wps',
 			hwLabel: 'WPS',
-			action: btnCfg.wps_action || 'led_night',
+			action: btnCfg.wps_action || 'guest_24h',
 			x: 634, y: 322, w: 94, h: 31
 		}
 	];
@@ -819,7 +918,16 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 	function evalButtonState(actionId) {
 		var svcs = status.services || {};
 		var mnts = status.mounts || [];
+		var gst = status.guest || {};
 		switch (actionId) {
+		case 'guest_24h':
+			return {
+				shortName: _('Guest 24h'),
+				stateText: gst.active ? (gst.remaining_sec > 0 ? formatDuration(gst.remaining_sec) : _('ON')) : _('OFF'),
+				active: !!gst.active,
+				color: '#34d399',
+				bg: 'rgba(16,185,129,0.22)'
+			};
 		case 'led_night':
 			return {
 				shortName: _('LED Night'),
@@ -843,6 +951,15 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 				active: !!(r5 && r5.up && !r5.disabled),
 				color: '#38bdf8',
 				bg: 'rgba(14,165,233,0.22)'
+			};
+		case 'wifi_60g':
+			var up60Btn = !!(r60 && !r60.disabled && (r60.up || r60.has_enabled_iface));
+			return {
+				shortName: 'WiGig 60G',
+				stateText: up60Btn ? _('ON') : _('OFF'),
+				active: up60Btn,
+				color: '#c084fc',
+				bg: 'rgba(168,85,247,0.22)'
 			};
 		case 'wifi_all':
 			var anyWifi = !!((r5 && r5.up && !r5.disabled) || (r2 && r2.up && !r2.disabled));
@@ -1201,9 +1318,11 @@ function rebootDevice() {
 
 function getButtonActions() {
 	return [
+		{ id: 'guest_24h',   label: _('Guest 2.4 GHz Wi-Fi (24h open, 10m range, synced)') },
 		{ id: 'led_night',   label: _('LED Night Mode (toggle all front LEDs)') },
 		{ id: 'fan_boost',   label: _('Fan Turbo Boost (start / cancel high RPM)') },
 		{ id: 'wifi_5g',     label: _('Wi-Fi 5 GHz On/Off (keeps 2.4 GHz untouched)') },
+		{ id: 'wifi_60g',    label: _('Wi-Fi 60 GHz WiGig On/Off (802.11ad)') },
 		{ id: 'wifi_all',    label: _('All Wi-Fi Radios On/Off (5 GHz + 2.4 GHz)') },
 		{ id: 'dump1090',    label: _('ADS-B Aircraft Radar (dump1090 Start/Stop)') },
 		{ id: 'usb_standby', label: _('Sleep USB Drives (immediate HDD standby)') },
@@ -1229,6 +1348,7 @@ return baseclass.extend({
 	formatRpm: formatRpm,
 	formatSpeed: formatSpeed,
 	formatBytes: formatBytes,
+	formatDuration: formatDuration,
 	normalizeMask: normalizeMask,
 	maskToChains: maskToChains,
 	chainsToMask: chainsToMask,

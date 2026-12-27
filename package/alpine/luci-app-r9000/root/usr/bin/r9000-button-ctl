@@ -3,10 +3,14 @@
 # Usage:
 #   r9000-button-ctl trigger <wps|wifi>
 #   r9000-button-ctl run <action>
+#   r9000-button-ctl guest <on [expiry] [--no-sync]|off [--no-sync]|toggle|tick|status>
 
 FAN_LOCK="/var/run/r9000-fan-test.lock"
 FAN_PID="/var/run/r9000-fan-test.pid"
 FAN_PREV="/var/run/r9000-fan-test.prev"
+GUEST_EXPIRY_FILE="/etc/r9000-guest.expiry"
+GUEST_SYNC_KEY="/etc/dropbear/guest_sync_ed25519"
+GUEST_CRON_TAG="# r9000-guest-tick"
 
 find_fan_hwmon() {
 	local d name
@@ -111,6 +115,72 @@ action_wifi_5g() {
 	return 0
 }
 
+action_wifi_60g() {
+	local dev="" d band dis target=0 vif found_vif=0 vdev vdis
+	for d in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+		band="$(uci -q get "wireless.${d}.band")"
+		[ "$band" = "60g" ] || continue
+		dev="$d"
+		break
+	done
+	[ -n "$dev" ] || { echo "No 60 GHz WiGig radio found" >&2; return 1; }
+
+	dis="$(uci -q get "wireless.${dev}.disabled")"
+	if [ "$dis" != "1" ]; then
+		for vif in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+			vdev="$(uci -q get "wireless.${vif}.device")"
+			[ "$vdev" = "$dev" ] || continue
+			vdis="$(uci -q get "wireless.${vif}.disabled")"
+			if [ "$vdis" != "1" ]; then
+				target=1
+				break
+			fi
+		done
+	fi
+
+	if [ "$target" = "1" ]; then
+		uci set "wireless.${dev}.disabled=1"
+		for vif in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+			vdev="$(uci -q get "wireless.${vif}.device")"
+			[ "$vdev" = "$dev" ] || continue
+			uci set "wireless.${vif}.disabled=1"
+		done
+	else
+		uci set "wireless.${dev}.disabled=0"
+		[ -n "$(uci -q get "wireless.${dev}.channel")" ] || uci set "wireless.${dev}.channel=2"
+		[ -n "$(uci -q get "wireless.${dev}.htmode")" ] || uci set "wireless.${dev}.htmode=NOHT"
+		[ -n "$(uci -q get "wireless.${dev}.country")" ] || uci set "wireless.${dev}.country=PL"
+		for vif in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+			vdev="$(uci -q get "wireless.${vif}.device")"
+			[ "$vdev" = "$dev" ] || continue
+			found_vif=1
+			uci set "wireless.${vif}.disabled=0"
+			break
+		done
+		if [ "$found_vif" = "0" ]; then
+			uci set "wireless.default_${dev}=wifi-iface"
+			uci set "wireless.default_${dev}.device=${dev}"
+			uci set "wireless.default_${dev}.network=lan"
+			uci set "wireless.default_${dev}.mode=ap"
+			uci set "wireless.default_${dev}.ssid=OpenWrt_60GHz"
+			uci set "wireless.default_${dev}.encryption=none"
+			uci set "wireless.default_${dev}.disabled=0"
+		fi
+	fi
+
+	uci commit wireless
+	wifi reload "$dev" >/dev/null 2>&1 || wifi up "$dev" >/dev/null 2>&1 || true
+
+	if [ "$target" = "1" ]; then
+		logger -t r9000-button-ctl "60 GHz WiGig disabled."
+		echo "Wi-Fi 60 GHz disabled"
+	else
+		logger -t r9000-button-ctl "60 GHz WiGig enabled."
+		echo "Wi-Fi 60 GHz enabled"
+	fi
+	return 0
+}
+
 action_wifi_all() {
 	local devs="" dev band dis target=0
 	for dev in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
@@ -134,6 +204,267 @@ action_wifi_all() {
 		echo "All Wi-Fi enabled"
 	fi
 	return 0
+}
+
+guest_cfg_iface() {
+	local v
+	v="$(uci -q get r9000.guest.iface)"
+	echo "${v:-guest_2g}"
+}
+
+guest_cfg_led() {
+	local v
+	v="$(uci -q get r9000.guest.led)"
+	echo "${v:-white:wlan-2}"
+}
+
+guest_cfg_duration() {
+	local v
+	v="$(uci -q get r9000.guest.duration)"
+	case "$v" in ''|*[!0-9]*) v=86400 ;; esac
+	[ "$v" -lt 60 ] && v=60
+	echo "$v"
+}
+
+guest_set_led() {
+	local state="$1" led dir maxb
+	led="$(guest_cfg_led)"
+	[ -n "$led" ] || return 0
+	dir="/sys/class/leds/${led}"
+	[ -d "$dir" ] || return 0
+
+	# Respect LED night mode when turning on
+	if [ "$state" = "1" ] && [ -f /var/run/r9000-leds.state ]; then
+		return 0
+	fi
+
+	echo none > "$dir/trigger" 2>/dev/null || true
+	if [ "$state" = "1" ]; then
+		maxb="$(cat "$dir/max_brightness" 2>/dev/null)"
+		case "$maxb" in ''|*[!0-9]*) maxb=1 ;; esac
+		echo "$maxb" > "$dir/brightness" 2>/dev/null || true
+	else
+		echo 0 > "$dir/brightness" 2>/dev/null || true
+	fi
+}
+
+guest_ensure_cron() {
+	local cfile="/etc/crontabs/root"
+	mkdir -p /etc/crontabs
+	[ -f "$cfile" ] || : > "$cfile"
+	if ! grep -q "$GUEST_CRON_TAG" "$cfile" 2>/dev/null; then
+		echo "* * * * * /usr/bin/r9000-button-ctl guest tick >/dev/null 2>&1 $GUEST_CRON_TAG" >> "$cfile"
+		/etc/init.d/cron reload >/dev/null 2>&1 || /etc/init.d/cron restart >/dev/null 2>&1 || true
+	fi
+}
+
+guest_sync_peers() {
+	local cmd="$1" expiry="$2" peers sync_cmd peer
+	peers="$(uci -q get r9000.guest.peer 2>/dev/null)"
+	[ -n "$peers" ] || return 0
+	[ -f "$GUEST_SYNC_KEY" ] || return 0
+	sync_cmd="$(uci -q get r9000.guest.sync_cmd 2>/dev/null)"
+	[ -n "$sync_cmd" ] || sync_cmd="/usr/bin/guest-wifi-ctl"
+
+	for peer in $peers; do
+		(
+			if [ "$cmd" = "on" ]; then
+				timeout 4 dbclient -y -y -T -q -i "$GUEST_SYNC_KEY" "root@${peer}" "${sync_cmd} on ${expiry} --no-sync" >/dev/null 2>&1
+			else
+				timeout 4 dbclient -y -y -T -q -i "$GUEST_SYNC_KEY" "root@${peer}" "${sync_cmd} off --no-sync" >/dev/null 2>&1
+			fi
+		) </dev/null >/dev/null 2>&1 &
+	done
+}
+
+guest_find_ifname() {
+	local ssid="$1" cur_if="" line
+	[ -n "$ssid" ] || return 1
+	iw dev 2>/dev/null | while IFS= read -r line; do
+		case "$line" in
+			*"Interface "*)
+				cur_if="${line#*Interface }"
+				cur_if="${cur_if%% *}"
+				;;
+			*"ssid ${ssid}")
+				echo "$cur_if"
+				return 0
+				;;
+		esac
+	done
+}
+
+guest_kick_weak_clients() {
+	local ssid ifname kick_dbm mac sig
+	ssid="$(uci -q get "wireless.$(guest_cfg_iface).ssid")"
+	[ -n "$ssid" ] || return 0
+	ifname="$(guest_find_ifname "$ssid")"
+	[ -n "$ifname" ] || return 0
+
+	kick_dbm="$(uci -q get r9000.guest.rssi_kick)"
+	case "$kick_dbm" in
+		-[0-9]*) ;;
+		*) kick_dbm="-78" ;;
+	esac
+
+	iw dev "$ifname" station dump 2>/dev/null | awk -v lim="$kick_dbm" '
+		/^Station / { mac=$2; sig="" }
+		/signal:/ {
+			s=$2
+			if (s ~ /^-[0-9]+$/ && (s + 0) < (lim + 0)) {
+				print mac
+			}
+		}
+	' | while read -r mac; do
+		[ -n "$mac" ] || continue
+		ubus call "hostapd.${ifname}" del_client "{\"addr\":\"${mac}\",\"reason\":5,\"deauth\":true,\"ban_time\":10000}" >/dev/null 2>&1 || true
+		logger -t r9000-guest "Kicked out-of-range guest STA ${mac} on ${ifname} (limit ${kick_dbm} dBm)."
+	done
+}
+
+guest_set_state() {
+	local want="$1" expiry_arg="$2" nosync="$3"
+	local iface dev now dur expiry r_assoc r_probe ssid
+	iface="$(guest_cfg_iface)"
+
+	if [ -z "$(uci -q get "wireless.${iface}")" ]; then
+		echo "Guest Wi-Fi interface 'wireless.${iface}' is not configured" >&2
+		return 1
+	fi
+
+	dev="$(uci -q get "wireless.${iface}.device")"
+	now="$(date +%s)"
+
+	if [ "$want" = "on" ]; then
+		dur="$(guest_cfg_duration)"
+		case "$expiry_arg" in
+			''|*[!0-9]*) expiry=$((now + dur)) ;;
+			*)
+				if [ "$expiry_arg" -gt "$now" ]; then
+					expiry="$expiry_arg"
+				else
+					expiry=$((now + dur))
+				fi
+				;;
+		esac
+
+		r_assoc="$(uci -q get r9000.guest.rssi_assoc)"
+		r_probe="$(uci -q get r9000.guest.rssi_probe)"
+		case "$r_assoc" in -[0-9]*) ;; *) r_assoc="-72" ;; esac
+		case "$r_probe" in -[0-9]*) ;; *) r_probe="-74" ;; esac
+
+		uci set "wireless.${iface}.disabled=0"
+		uci set "wireless.${iface}.isolate=1"
+		uci set "wireless.${iface}.disassoc_low_ack=1"
+		uci set "wireless.${iface}.rssi_reject_assoc_rssi=${r_assoc}"
+		uci set "wireless.${iface}.rssi_ignore_probe_request=${r_probe}"
+		uci commit wireless
+		echo "$expiry" > "$GUEST_EXPIRY_FILE"
+		guest_ensure_cron
+		guest_set_led 1
+
+		if [ -n "$dev" ]; then
+			wifi reload "$dev" >/dev/null 2>&1 || wifi up "$dev" >/dev/null 2>&1 || true
+		else
+			wifi reload >/dev/null 2>&1 || true
+		fi
+
+		[ "$nosync" = "1" ] || guest_sync_peers on "$expiry"
+
+		ssid="$(uci -q get "wireless.${iface}.ssid")"
+		logger -t r9000-guest "Guest Wi-Fi '${ssid}' enabled until epoch ${expiry}."
+		echo "Guest Wi-Fi enabled (24h)"
+		return 0
+	else
+		uci set "wireless.${iface}.disabled=1"
+		uci commit wireless
+		rm -f "$GUEST_EXPIRY_FILE"
+		guest_set_led 0
+
+		if [ -n "$dev" ]; then
+			wifi reload "$dev" >/dev/null 2>&1 || true
+		else
+			wifi reload >/dev/null 2>&1 || true
+		fi
+
+		[ "$nosync" = "1" ] || guest_sync_peers off 0
+
+		logger -t r9000-guest "Guest Wi-Fi disabled."
+		echo "Guest Wi-Fi disabled"
+		return 0
+	fi
+}
+
+guest_cmd() {
+	local sub="$1" arg2="$2" arg3="$3" nosync=0 expiry="" iface dis now exp rem
+	[ "$arg2" = "--no-sync" ] && nosync=1
+	[ "$arg3" = "--no-sync" ] && nosync=1
+	case "$arg2" in
+		''|--*) ;;
+		*) expiry="$arg2" ;;
+	esac
+
+	iface="$(guest_cfg_iface)"
+	dis="$(uci -q get "wireless.${iface}.disabled")"
+
+	case "$sub" in
+		on)
+			guest_set_state on "$expiry" "$nosync"
+			;;
+		off)
+			guest_set_state off 0 "$nosync"
+			;;
+		toggle)
+			if [ "$dis" != "1" ] && [ -n "$(uci -q get "wireless.${iface}")" ]; then
+				guest_set_state off 0 "$nosync"
+			else
+				guest_set_state on "" "$nosync"
+			fi
+			;;
+		tick)
+			[ -f "$GUEST_EXPIRY_FILE" ] || {
+				[ "$dis" = "0" ] && guest_set_state off 0 1
+				return 0
+			}
+			exp="$(cat "$GUEST_EXPIRY_FILE" 2>/dev/null)"
+			case "$exp" in ''|*[!0-9]*) exp=0 ;; esac
+			now="$(date +%s)"
+			if [ "$now" -ge "$exp" ]; then
+				logger -t r9000-guest "Guest Wi-Fi timer expired; disabling."
+				guest_set_state off 0 1
+				return 0
+			fi
+			if [ "$dis" = "1" ]; then
+				guest_set_state on "$exp" 1
+				return 0
+			fi
+			guest_set_led 1
+			guest_kick_weak_clients
+			return 0
+			;;
+		status)
+			now="$(date +%s)"
+			exp="$(cat "$GUEST_EXPIRY_FILE" 2>/dev/null)"
+			case "$exp" in ''|*[!0-9]*) exp=0 ;; esac
+			if [ "$dis" != "1" ] && [ "$exp" -gt "$now" ]; then
+				rem=$((exp - now))
+				echo "active remaining=${rem}s expiry=${exp}"
+			elif [ "$dis" != "1" ] && [ -n "$(uci -q get "wireless.${iface}")" ]; then
+				echo "active remaining=0s expiry=0"
+			else
+				echo "inactive"
+			fi
+			return 0
+			;;
+		*)
+			echo "Usage: $0 guest {on [expiry] [--no-sync]|off [--no-sync]|toggle|tick|status}" >&2
+			return 1
+			;;
+	esac
+}
+
+action_guest_24h() {
+	guest_cmd toggle
 }
 
 action_dump1090() {
@@ -218,9 +549,11 @@ action_wps() {
 
 run_action() {
 	case "$1" in
+		guest_24h)   action_guest_24h ;;
 		led_night)   action_led_night ;;
 		fan_boost)   action_fan_boost ;;
 		wifi_5g)     action_wifi_5g ;;
+		wifi_60g)    action_wifi_60g ;;
 		wifi_all)    action_wifi_all ;;
 		dump1090)    action_dump1090 ;;
 		usb_standby) action_usb_standby ;;
@@ -237,7 +570,7 @@ case "$1" in
 		case "$btn" in
 			wps)
 				act="$(uci -q get r9000.buttons.wps_action)"
-				[ -n "$act" ] || act="led_night"
+				[ -n "$act" ] || act="guest_24h"
 				run_action "$act"
 				;;
 			wifi)
@@ -254,8 +587,12 @@ case "$1" in
 	run)
 		run_action "$2"
 		;;
+	guest)
+		shift
+		guest_cmd "$@"
+		;;
 	*)
-		echo "Usage: $0 {trigger <wps|wifi>|run <action>}" >&2
+		echo "Usage: $0 {trigger <wps|wifi>|run <action>|guest <on|off|toggle|tick|status>}" >&2
 		exit 1
 		;;
 esac

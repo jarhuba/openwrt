@@ -715,3 +715,63 @@ msgstr ""
 
 msgid "mounted"
 msgstr ""
+
+msgid "10m range limit"
+msgstr ""
+
+msgid "802.11ad 60 GHz WiGig (32-element phased array, short-range line-of-sight)."
+msgstr ""
+
+msgid "Click the fan for Fan Tuning, 5/2.4 GHz for Wi-Fi Repair, 60 GHz WiGig to toggle ON/OFF, or front/rear buttons to trigger actions."
+msgstr ""
+
+msgid "Click to toggle 60 GHz WiGig ON/OFF"
+msgstr ""
+
+msgid "Disable 60 GHz WiGig"
+msgstr ""
+
+msgid "Enable 60 GHz WiGig"
+msgstr ""
+
+msgid "Guest 2.4 GHz Wi-Fi (24h open, 10m range, synced)"
+msgstr ""
+
+msgid "Guest 24h"
+msgstr ""
+
+msgid "Guest 24h Wi-Fi disabled (synced to peers)."
+msgstr ""
+
+msgid "Guest 24h Wi-Fi enabled for 24h (~10m range, synced to peers)."
+msgstr ""
+
+msgid "Hardware"
+msgstr ""
+
+msgid "MAC temperature"
+msgstr ""
+
+msgid "RF temperature"
+msgstr ""
+
+msgid "Standard"
+msgstr ""
+
+msgid "Starting…"
+msgstr ""
+
+msgid "Switching…"
+msgstr ""
+
+msgid "Synced peers"
+msgstr ""
+
+msgid "Wi-Fi 60 GHz WiGig On/Off (802.11ad)"
+msgstr ""
+
+msgid "Wi-Fi 60 GHz WiGig disabled."
+msgstr ""
+
+msgid "Wi-Fi 60 GHz WiGig enabled."
+msgstr ""

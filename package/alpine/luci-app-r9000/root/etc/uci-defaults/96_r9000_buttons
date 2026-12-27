@@ -5,11 +5,30 @@
 if [ ! -f /etc/config/r9000 ]; then
 	cat > /etc/config/r9000 <<'EOF'
 config buttons 'buttons'
-	option wps_action 'led_night'
+	option wps_action 'guest_24h'
 	option wifi_action 'fan_boost'
 	option fan_boost_rpm '3000'
 	option fan_boost_duration '60'
+
+config guest 'guest'
+	option duration '86400'
+	option iface 'guest_2g'
+	option ssid 'OpenWrt_Guests'
+	option rssi_assoc '-72'
+	option rssi_probe '-74'
+	option rssi_kick '-78'
+	option led 'white:wlan-2'
+	option sync_cmd '/usr/bin/guest-wifi-ctl'
 EOF
+fi
+
+# Ensure unified guest-wifi-ctl wrapper exists for cross-router WPS sync
+if [ ! -x /usr/bin/guest-wifi-ctl ]; then
+	cat > /usr/bin/guest-wifi-ctl <<'EOF'
+#!/bin/sh
+exec /usr/bin/r9000-button-ctl guest "$@"
+EOF
+	chmod 0755 /usr/bin/guest-wifi-ctl
 fi
 
 # Prevent duplicate WPS toggle from legacy 50-r9000-led-toggle hotplug script

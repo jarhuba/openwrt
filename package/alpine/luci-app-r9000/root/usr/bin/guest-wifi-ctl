@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/bin/r9000-button-ctl guest "$@"

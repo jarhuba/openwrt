@@ -10,6 +10,7 @@ import { statvfs } from 'luci.core';
 import * as nl80211 from 'nl80211';
 
 const FAN_TEST_LOCK = '/var/run/r9000-fan-test.lock';
+const GUEST_EXPIRY_FILE = '/etc/r9000-guest.expiry';
 
 function read_trim(path) {
 	let s = readfile(path);
@@ -436,6 +437,25 @@ function chan_width_name(cw) {
 	}
 }
 
+function get_wil6210_temps(phy) {
+	let raw = readfile(`/sys/kernel/debug/ieee80211/${phy}/wil6210/temp`);
+	if (!raw)
+		return null;
+
+	let mac_mc = null;
+	let radio_mc = null;
+	let m1 = match(raw, /T_mac\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)/);
+	if (m1)
+		mac_mc = int((+m1[1]) * 1000);
+	let m2 = match(raw, /T_radio\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)/);
+	if (m2)
+		radio_mc = int((+m2[1]) * 1000);
+
+	if (mac_mc == null && radio_mc == null)
+		return null;
+	return { mac_mc, radio_mc };
+}
+
 function get_wifi_status(sensors, ubus) {
 	let phys_by_idx = {};
 	let phys_by_name = {};
@@ -465,6 +485,7 @@ function get_wifi_status(sensors, ubus) {
 				let pname = w.wiphy_name || `phy${w.wiphy}`;
 				let ppath = phy_path(pname);
 				let slot = ppath ? basename(ppath) : null;
+				let wtemps = get_wil6210_temps(pname);
 				entry = {
 					wiphy: w.wiphy,
 					phy: pname,
@@ -473,7 +494,8 @@ function get_wifi_status(sensors, ubus) {
 					avail_rx: null,
 					tx_ant: null,
 					rx_ant: null,
-					temp_mc: temp_by_phy[pname] ?? null,
+					temp_mc: temp_by_phy[pname] ?? (wtemps ? wtemps.mac_mc : null),
+					radio_temp_mc: wtemps ? wtemps.radio_mc : null,
 					fw_stats: get_ath10k_fw_stats(pname),
 					interfaces: []
 				};
@@ -671,6 +693,9 @@ function get_wifi_status(sensors, ubus) {
 
 		let fws = pentry ? pentry.fw_stats : null;
 		let is_up = (primary_if != null && primary_if.freq > 0 && !dfs_cac_active && hostapd_status != 'DFS');
+		let width_str = primary_if ? primary_if.width : '';
+		if (band == '60g' && is_up && (!width_str || width_str == '20 MHz (no HT)'))
+			width_str = '2160 MHz (DMG)';
 
 		push(radios, {
 			uci_name: name,
@@ -688,13 +713,14 @@ function get_wifi_status(sensors, ubus) {
 			tx_ant: pentry ? pentry.tx_ant : null,
 			rx_ant: pentry ? pentry.rx_ant : null,
 			temp_mc: pentry ? pentry.temp_mc : null,
+			radio_temp_mc: pentry ? pentry.radio_temp_mc : null,
 			up: is_up,
 			dfs_cac_active,
 			dfs_cac_left,
 			hostapd_status,
 			channel: primary_if ? primary_if.channel : 0,
 			freq: primary_if ? primary_if.freq : 0,
-			width: primary_if ? primary_if.width : '',
+			width: width_str,
 			txpower_dbm: primary_if ? primary_if.txpower_dbm : null,
 			noise,
 			busy_pct,
@@ -883,9 +909,11 @@ function get_storage_smart() {
 }
 
 const VALID_BUTTON_ACTIONS = [
+	'guest_24h',
 	'led_night',
 	'fan_boost',
 	'wifi_5g',
+	'wifi_60g',
 	'wifi_all',
 	'dump1090',
 	'usb_standby',
@@ -898,9 +926,87 @@ function is_valid_button_action(act) {
 	return (type(act) == 'string' && index(VALID_BUTTON_ACTIONS, act) >= 0);
 }
 
+function get_guest_status(ubus) {
+	let g = {
+		configured: false,
+		active: false,
+		iface: 'guest_2g',
+		ssid: 'OpenWrt_Guests',
+		expiry: 0,
+		remaining_sec: 0,
+		duration_sec: 86400,
+		rssi_assoc: -72,
+		rssi_kick: -78,
+		led: 'white:wlan-2',
+		peers: [],
+		clients: 0
+	};
+
+	try {
+		let uci = cursor();
+		if (uci.load('r9000')) {
+			let gs = uci.get_all('r9000', 'guest');
+			if (gs) {
+				if (gs.iface) g.iface = gs.iface;
+				if (gs.ssid) g.ssid = gs.ssid;
+				if (gs.duration != null && match(`${gs.duration}`, /^[0-9]+$/))
+					g.duration_sec = +gs.duration;
+				if (gs.rssi_assoc != null && match(`${gs.rssi_assoc}`, /^-?[0-9]+$/))
+					g.rssi_assoc = +gs.rssi_assoc;
+				if (gs.rssi_kick != null && match(`${gs.rssi_kick}`, /^-?[0-9]+$/))
+					g.rssi_kick = +gs.rssi_kick;
+				if (gs.led) g.led = gs.led;
+				if (type(gs.peer) == 'array')
+					g.peers = gs.peer;
+				else if (type(gs.peer) == 'string' && length(gs.peer))
+					g.peers = [ gs.peer ];
+			}
+		}
+
+		let wuci = cursor();
+		if (wuci.load('wireless')) {
+			let ws = wuci.get_all('wireless', g.iface);
+			if (ws && ws['.type'] == 'wifi-iface') {
+				g.configured = true;
+				if (ws.ssid) g.ssid = ws.ssid;
+				g.active = (ws.disabled != '1');
+			}
+		}
+	} catch (e) {}
+
+	let exp = read_int(GUEST_EXPIRY_FILE);
+	if (exp != null && exp > 0) {
+		g.expiry = exp;
+		let now = time();
+		if (exp > now)
+			g.remaining_sec = exp - now;
+	}
+
+	if (g.active && g.ssid) {
+		try {
+			let ifaces = nl80211.request(
+				nl80211.const.NL80211_CMD_GET_INTERFACE,
+				nl80211.const.NLM_F_DUMP
+			) || [];
+			for (let wif in ifaces) {
+				if (wif && wif.ssid == g.ssid && wif.ifname) {
+					let stas = nl80211.request(
+						nl80211.const.NL80211_CMD_GET_STATION,
+						nl80211.const.NLM_F_DUMP,
+						{ dev: wif.ifname }
+					) || [];
+					g.clients += length(stas);
+				}
+			}
+		} catch (e) {}
+	}
+
+	return g;
+}
+
 function get_buttons_config() {
 	let cfg = {
-		wps_action: 'led_night',
+		wps_action: 'guest_24h',
 		wifi_action: 'fan_boost',
 		fan_boost_rpm: 3000,
 		fan_boost_duration: 60
@@ -942,6 +1048,7 @@ const methods = {
 				leds: get_leds(),
 				leds_night_mode: access('/var/run/r9000-leds.state') ? true : false,
 				buttons: get_buttons_config(),
+				guest: get_guest_status(ubus),
 				ports: get_ethernet_ports(),
 				usb: get_usb_ports(),
 				mounts: get_usb_mounts(),
