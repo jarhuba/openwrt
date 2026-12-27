@@ -131,6 +131,7 @@ define Device/netgear_r9000
 	DEVICE_PACKAGES := \
 		ath10k-firmware-qca9984 \
 		kmod-ath10k \
+		kmod-crypto-hw-alpine \
 		kmod-dsa-qca8k \
 		kmod-gpio-pca953x \
 		kmod-hwmon-g762 \

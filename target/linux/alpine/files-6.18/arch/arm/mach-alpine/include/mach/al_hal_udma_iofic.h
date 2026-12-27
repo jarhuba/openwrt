@@ -57,6 +57,28 @@ enum al_udma_iofic_level {
 #define AL_INT_GROUP_A_GROUP_C_SUM	AL_BIT(1)
 #define AL_INT_GROUP_A_GROUP_D_SUM	AL_BIT(2)
 
+/*******************************************************************************
+ * MSIX entry indices
+ ******************************************************************************/
+#define AL_INT_MSIX_GROUP_A_SUM_D_IDX	2
+#define AL_INT_MSIX_RX_COMPLETION_START	3
+
+/*******************************************************************************
+ * Primary interrupt controller, group D bits
+ ******************************************************************************/
+#define AL_INT_GROUP_D_CROSS_MAIL_BOXES	\
+			(AL_BIT(0) | AL_BIT(1) | AL_BIT(2) | AL_BIT(3))
+#define AL_INT_GROUP_D_M2S		AL_BIT(8)
+#define AL_INT_GROUP_D_S2M		AL_BIT(9)
+#define AL_INT_GROUP_D_SW_TIMER_INT	AL_BIT(10)
+#define AL_INT_GROUP_D_APP_EXT_INT	AL_BIT(11)
+#define AL_INT_GROUP_D_ALL			\
+			(AL_INT_GROUP_D_CROSS_MAIL_BOXES | \
+			 AL_INT_GROUP_D_M2S | \
+			 AL_INT_GROUP_D_S2M | \
+			 AL_INT_GROUP_D_SW_TIMER_INT | \
+			 AL_INT_GROUP_D_APP_EXT_INT)
+
 /*
  * Until this point, all description above is for Groups A/B/C/D in the PRIMARY
  * Interrupt controller.

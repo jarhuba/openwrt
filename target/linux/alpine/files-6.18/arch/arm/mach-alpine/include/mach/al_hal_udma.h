@@ -28,6 +28,9 @@
 #define AL_UDMA_MIN_Q_SIZE 	4
 #define AL_UDMA_MAX_Q_SIZE 	(1 << 16) /* hw can do more, but we limit it */
 
+/* Default Max number of descriptors supported per action */
+#define AL_UDMA_DEFAULT_MAX_ACTN_DESCS	16
+
 #define DMA_RING_ID_MASK	0x3
 /* New registers ?? */
 /* Statistics - TBD */
@@ -58,6 +61,7 @@ union al_udma_desc {
 /* TX desc length and control fields */
 
 #define AL_M2S_DESC_CONCAT		AL_BIT(31)	/* concatenate */
+#define AL_M2S_DESC_DMB			AL_BIT(30)
 						/** Data Memory Barrier */
 #define AL_M2S_DESC_NO_SNOOP_H		AL_BIT(29)
 #define AL_M2S_DESC_INT_EN		AL_BIT(28)	/** enable interrupt */
@@ -66,6 +70,9 @@ union al_udma_desc {
 #define AL_M2S_DESC_RING_ID_SHIFT	24
 #define AL_M2S_DESC_RING_ID_MASK 	(0x3 << AL_M2S_DESC_RING_ID_SHIFT)
 #define AL_M2S_DESC_META_DATA		AL_BIT(23)
+#define AL_M2S_DESC_DUMMY		AL_BIT(22) /* for Metdata only */
+#define AL_M2S_DESC_LEN_ADJ_SHIFT	20
+#define AL_M2S_DESC_LEN_ADJ_MASK	(0x7 << AL_M2S_DESC_LEN_ADJ_SHIFT)
 #define AL_M2S_DESC_LEN_SHIFT		0
 #define AL_M2S_DESC_LEN_MASK		(0xfffff << AL_M2S_DESC_LEN_SHIFT)
 
@@ -93,12 +100,20 @@ union al_udma_cdesc {
 /* TX/RX common completion desc ctrl_meta feilds */
 #define AL_UDMA_CDESC_ERROR		AL_BIT(31)
 #define AL_UDMA_CDESC_LAST		AL_BIT(27)
+#define AL_UDMA_CDESC_FIRST		AL_BIT(26)
 /* word 2 */
 #define AL_UDMA_CDESC_BUF2_USED		AL_BIT(31)
 /** Basic Buffer structure */
 struct al_buf {
 	al_phys_addr_t addr; /**< Buffer physical address */
 	uint32_t len; /**< Buffer lenght in bytes */
+};
+
+/** Block is a set of buffers that belong to same source or destination */
+struct al_block {
+	struct al_buf *bufs; /**< The buffers of the block */
+	uint32_t num; /**< Number of buffers of the block */
+	uint16_t vmid; /**< VMID assigned to the block descriptors */
 };
 
 /** UDMA type */
@@ -433,6 +448,7 @@ static INLINE int al_udma_desc_action_add(struct al_udma_q *udma_q,
 	return 0;
 }
 
+#define cdesc_is_first(flags) ((flags) & AL_UDMA_CDESC_FIRST)
 #define cdesc_is_last(flags) ((flags) & AL_UDMA_CDESC_LAST)
 
 /**
