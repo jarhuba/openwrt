@@ -1,3 +1,44 @@
+## Netgear R9000 — OpenWrt Main (`alpine/generic` DSA, PR #24057)
+
+<p align="center">
+  <img src="docs/img/r9000-card.svg" alt="Netgear Nighthawk X10 R9000 LuCI Hardware Panel" width="780" />
+</p>
+
+### Credits & Upstream Attribution
+
+This branch builds upon **[OpenWrt (`openwrt/openwrt`)](https://github.com/openwrt/openwrt)** (`GPL-2.0`) and **[PR #24057 (`sanderpqr/openwrt`)](https://github.com/openwrt/openwrt/pull/24057)** (`alpine/generic` target + DSA support for Netgear R9000/XR700 & Check Point L-71/L-72), preserving original licenses, copyright headers, and git history from:
+- **[Sander van Deijck (`sanderpqr/openwrt`)](https://github.com/sanderpqr/openwrt)** — upstream `alpine/generic` Linux 6.18 target, `al_eth` 64-bit stats, and `qca8k` DSA integration for Netgear R9000/XR700.
+- **[Alexander Egorenkov (`egorenar/openwrt`)](https://github.com/egorenar/openwrt)** — original Netgear R9000 / Annapurna Labs Alpine DTS & kernel work.
+- **Kenneth Kasilag** (`GPL-3.0`) — original `alpine-fan-control` daemon & R9000 GPIO LED/button DTS work.
+- **[Jerry KuKu (`jerrykuku/luci-theme-argon`)](https://github.com/jerrykuku/luci-theme-argon)** (`Apache-2.0`) — Argon v3.2.1 LuCI theme.
+
+### Support This Project
+
+Optional donations support custom integration, `luci-app-r9000`, and testing here. To support upstream OpenWrt directly, visit [openwrt.org/donate](https://openwrt.org/donate).
+
+- ❤️ **GitHub Sponsors:** [github.com/sponsors/jarhuba](https://github.com/sponsors/jarhuba)
+- ☕ **Buy Me a Coffee (International — USD / Cards / Apple & Google Pay):** [buymeacoffee.com/jarhuba](https://buymeacoffee.com/jarhuba)
+- ☕ **BuyCoffee.to (Poland — BLIK / PLN / Cards):** [buycoffee.to/jaroslaw-huba](https://buycoffee.to/jaroslaw-huba)
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://buymeacoffee.com/jarhuba" target="_blank" rel="noopener noreferrer">
+        <img src="docs/buymeacoffee-qr.png" alt="Buy Me a Coffee QR — jarhuba" width="160" />
+      </a><br />
+      <sub><strong>Buy Me a Coffee</strong> (International)</sub>
+    </td>
+    <td align="center">
+      <a href="https://buycoffee.to/jaroslaw-huba" target="_blank" rel="noopener noreferrer">
+        <img src="docs/buycoffee-qr.png" alt="BuyCoffee.to QR — Jaroslaw Huba" width="140" />
+      </a><br />
+      <sub><strong>BuyCoffee.to</strong> (Poland / BLIK)</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ![OpenWrt logo](include/logo.png)
 
 OpenWrt Project is a Linux operating system targeting embedded devices. Instead
