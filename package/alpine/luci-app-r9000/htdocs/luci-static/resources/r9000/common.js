@@ -845,6 +845,7 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 		{ keys: ['white:power', 'white:system'],                  label: 'PWR' },
 		{ keys: ['white:wan'],                                    label: 'WAN' },
 		{ keys: ['white:wlan-1', 'white:radio', 'ath10k-phy1', 'ath10k-phy0'], label: 'WIFI' },
+		{ keys: ['wil6210-60g'],                                  label: '60G', virtual60g: true },
 		{ keys: ['white:wlan-2', 'white:guest'],                  label: 'GUEST' },
 		{ keys: ['white:usb-1', 'white:usb1'],                    label: 'USB1' },
 		{ keys: ['white:usb-2', 'white:usb2'],                    label: 'USB2' },
@@ -864,33 +865,39 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 		var ld = ledDefs[i];
 		var ledKey = ld.keys[0];
 		var linfo = null;
-		for (var k = 0; k < ld.keys.length; k++) {
-			if (leds[ld.keys[k]]) {
-				ledKey = ld.keys[k];
-				linfo = leds[ledKey];
-				break;
+		var isOn = false;
+		if (ld.virtual60g) {
+			isOn = !!(r60 && r60.up && !r60.disabled && !status.leds_night_mode);
+			linfo = { brightness: isOn ? 1 : 0, trigger: 'wil6210-led2' };
+		} else {
+			for (var k = 0; k < ld.keys.length; k++) {
+				if (leds[ld.keys[k]]) {
+					ledKey = ld.keys[k];
+					linfo = leds[ledKey];
+					break;
+				}
 			}
+			linfo = linfo || { brightness: 0, trigger: 'none' };
+			isOn = (linfo.brightness > 0);
 		}
-		linfo = linfo || { brightness: 0, trigger: 'none' };
-		var isOn = (linfo.brightness > 0);
-		var lx = 225 + i * 40;
+		var lx = 223 + i * 35.5;
 		var ly = 343.5;
 		var ledNodes = [
 			S('title', {}, ledKey + ': ' + (isOn ? _('ON') : _('OFF')) + ' (trigger: ' + (linfo.trigger || 'none') + ')')
 		];
 		if (isOn) {
-			ledNodes.push(S('ellipse', { cx: lx, cy: ly, rx: 15, ry: 7.5, fill: 'url(#r9k-led-glow)' }));
+			ledNodes.push(S('ellipse', { cx: lx, cy: ly, rx: 13.5, ry: 7.5, fill: 'url(#r9k-led-glow)' }));
 		}
 		ledNodes.push(S('text', {
 			x: lx, y: 334,
 			'text-anchor': 'middle',
 			fill: isOn ? '#e2e8f0' : '#475569',
-			'font-size': 7,
+			'font-size': 6.8,
 			'font-weight': '700',
-			'letter-spacing': '0.04em'
+			'letter-spacing': '0.03em'
 		}, ld.label));
 		ledNodes.push(S('rect', {
-			x: lx - 10, y: ly - 2.1, width: 20, height: 4.2, rx: 2.1,
+			x: lx - 8.5, y: ly - 2.1, width: 17, height: 4.2, rx: 2.1,
 			fill: isOn ? '#ffffff' : '#1a2333',
 			stroke: isOn ? '#e0f2fe' : '#334155',
 			'stroke-width': 0.7

@@ -1,0 +1,32 @@
+#!/bin/sh
+# Configure Netgear R9000 60 GHz (wil6210) hardware LED when the WiGig interface comes up
+[ "$ACTION" = "add" ] || [ "$ACTION" = "move" ] || exit 0
+case "$INTERFACE" in
+	phy*-ap*|wlan*) ;;
+	*) exit 0 ;;
+esac
+
+lid="$(cat /sys/module/wil6210/parameters/led_id 2>/dev/null)"
+case "$lid" in
+	0|1|2) ;;
+	*) exit 0 ;;
+esac
+
+[ -f /var/run/r9000-leds.state ] && exit 0
+
+for d in /sys/kernel/debug/ieee80211/*/wil6210; do
+	[ -f "$d/led_cfg" ] || continue
+	phy="${d%/wil6210}"
+	phy="${phy##*/}"
+	case "$INTERFACE" in
+		"${phy}-"*|wlan*)
+			(
+				sleep 2
+				[ -f /var/run/r9000-leds.state ] && exit 0
+				echo 0 > "$d/led_polarity" 2>/dev/null || true
+				echo "10000 0 100 100 80 80" > "$d/led_blink_time" 2>/dev/null || true
+				echo 1 > "$d/led_cfg" 2>/dev/null || true
+			) </dev/null >/dev/null 2>&1 &
+			;;
+	esac
+done

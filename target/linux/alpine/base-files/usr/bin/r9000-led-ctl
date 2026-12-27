@@ -18,6 +18,34 @@ get_active_trigger() {
 	esac
 }
 
+wigig_led_set() {
+	local state="$1" lid d dev dis
+	lid="$(cat /sys/module/wil6210/parameters/led_id 2>/dev/null)"
+	case "$lid" in
+		0|1|2) ;;
+		*) return 0 ;;
+	esac
+	# Only touch WMI when a 60g radio is enabled (avoid FW-not-ready logs)
+	dis="1"
+	for dev in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+		[ "$(uci -q get "wireless.${dev}.band")" = "60g" ] || continue
+		dis="$(uci -q get "wireless.${dev}.disabled")"
+		break
+	done
+	[ "$dis" = "1" ] && return 0
+
+	for d in /sys/kernel/debug/ieee80211/*/wil6210; do
+		[ -f "$d/led_cfg" ] || continue
+		if [ "$state" = "1" ]; then
+			echo 0 > "$d/led_polarity" 2>/dev/null || true
+			echo "10000 0 100 100 80 80" > "$d/led_blink_time" 2>/dev/null || true
+			echo 1 > "$d/led_cfg" 2>/dev/null || true
+		else
+			echo 0 > "$d/led_cfg" 2>/dev/null || true
+		fi
+	done
+}
+
 leds_off() {
 	local d name trig bright
 	if [ ! -f "$STATE_FILE" ]; then
@@ -36,6 +64,7 @@ leds_off() {
 		echo none > "$d/trigger" 2>/dev/null
 		echo 0 > "$d/brightness" 2>/dev/null
 	done
+	wigig_led_set 0
 
 	logger -t r9000-led-ctl "LED night mode enabled (all LEDs off)."
 }
@@ -59,6 +88,8 @@ leds_on() {
 	for d in /sys/class/leds/white:power /sys/class/leds/white:system; do
 		[ -w "$d/brightness" ] && echo 255 > "$d/brightness" 2>/dev/null
 	done
+	wigig_led_set 1
+	[ -x /usr/bin/r9000-button-ctl ] && [ -f /etc/r9000-guest.expiry ] && /usr/bin/r9000-button-ctl guest tick >/dev/null 2>&1 || true
 
 	logger -t r9000-led-ctl "LED night mode disabled (LEDs restored)."
 }
