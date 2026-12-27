@@ -1,0 +1,44 @@
+#!/bin/sh
+
+. /lib/functions.sh
+
+case "$(board_name)" in
+netgear,r9000|\
+netgear,xr700)
+	;;
+*)
+	exit 0
+	;;
+esac
+
+[ -f /etc/config/wireless ] || exit 0
+
+changed=0
+
+migrate_path() {
+	local cfg="$1"
+	local path new_path
+
+	config_get path "$cfg" path
+	[ -n "$path" ] || return
+
+	case "$path" in
+	soc/fd800000.pcie-external0/*)
+		new_path="soc/fd800000.pcie/${path#soc/fd800000.pcie-external0/}"
+		uci set "wireless.${cfg}.path=${new_path}"
+		changed=1
+		;;
+	soc/fd840000.pcie-external2/*)
+		new_path="soc/fd840000.pcie/${path#soc/fd840000.pcie-external2/}"
+		uci set "wireless.${cfg}.path=${new_path}"
+		changed=1
+		;;
+	esac
+}
+
+config_load wireless
+config_foreach migrate_path wifi-device
+
+[ "$changed" -eq 1 ] && uci commit wireless
+
+exit 0
