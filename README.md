@@ -4,6 +4,10 @@
   <img src="docs/img/r9000-card.svg" alt="Netgear Nighthawk X10 R9000 LuCI Hardware Panel" width="780" />
 </p>
 
+### Documentation & Benchmarks
+
+- 🔐 **[`al_crypto` Hardware Crypto Benchmarks (AL314, Linux 6.18)](docs/AL-CRYPTO-BENCHMARKS.md)** — bit-exact verification (182/182 vectors) and CPU NEON vs HW `tcrypt` / OpenSSL `AF_ALG` results (up to **858 MB/s / 14.1×** speedup).
+
 ### Credits & Upstream Attribution
 
 This branch builds upon **[OpenWrt (`openwrt/openwrt`)](https://github.com/openwrt/openwrt)** (`GPL-2.0`) and **[PR #24057 (`sanderpqr/openwrt`)](https://github.com/openwrt/openwrt/pull/24057)** (`alpine/generic` target + DSA support for Netgear R9000/XR700 & Check Point L-71/L-72), preserving original licenses, copyright headers, and git history from:
