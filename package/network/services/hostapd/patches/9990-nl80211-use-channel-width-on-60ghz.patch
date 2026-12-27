@@ -1,0 +1,32 @@
+From: Jaroslaw Huba <jarhuba@gmail.com>
+Subject: [PATCH] nl80211: use NL80211_ATTR_CHANNEL_WIDTH on 60 GHz band
+
+Linux 7.2+ cfg80211 (backports-7.2) rejects NL80211_ATTR_WIPHY_CHANNEL_TYPE
+with -EINVAL on NL80211_BAND_60GHZ (and NL80211_BAND_S1GHZ), causing
+hostapd 802.11ad (hw_mode=ad) AP startup to fail with "Could not set channel
+for kernel driver".
+
+Send NL80211_ATTR_CHANNEL_WIDTH (NL80211_CHAN_WIDTH_20_NOHT) and
+NL80211_ATTR_CENTER_FREQ1 instead of legacy NL80211_ATTR_WIPHY_CHANNEL_TYPE
+when configuring a 60 GHz (IEEE 802.11ad) channel without EDMG.
+
+Signed-off-by: Jaroslaw Huba <jarhuba@gmail.com>
+---
+ src/drivers/driver_nl80211.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+--- a/src/drivers/driver_nl80211.c
++++ b/src/drivers/driver_nl80211.c
+@@ -5964,6 +5964,12 @@ static int nl80211_put_freq_params(struc
+ 		    nla_put_u8(msg, NL80211_ATTR_WIPHY_EDMG_BW_CONFIG,
+ 			       freq->edmg.bw_config))
+ 			return -1;
++	} else if (hw_mode == HOSTAPD_MODE_IEEE80211AD) {
++		if (nla_put_u32(msg, NL80211_ATTR_CHANNEL_WIDTH,
++				NL80211_CHAN_WIDTH_20_NOHT) ||
++		    nla_put_u32(msg, NL80211_ATTR_CENTER_FREQ1,
++				freq->freq))
++			return -ENOBUFS;
+ 	} else {
+ 		wpa_printf(MSG_DEBUG, "  * channel_type=%d",
+ 			   NL80211_CHAN_NO_HT);
