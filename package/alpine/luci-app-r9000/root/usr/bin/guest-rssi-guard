@@ -6,7 +6,7 @@
 
 'use strict';
 
-import { writefile, unlink } from 'fs';
+import { readlink, writefile, unlink } from 'fs';
 import { connect } from 'ubus';
 import * as nl80211 from 'nl80211';
 import * as uloop from 'uloop';
@@ -51,7 +51,7 @@ if (!u) {
 	exit(1);
 }
 
-writefile(PID_FILE, `${getpid()}\n`);
+writefile(PID_FILE, `${readlink('/proc/self') || ''}\n`);
 
 let active_if = null;
 let sub = null;
