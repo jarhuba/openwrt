@@ -85,4 +85,45 @@ EOF
 	chmod 0755 /etc/rc.button/rfkill
 fi
 
+# Ensure separate 5 GHz, 2.4 GHz, and 60 GHz Wi-Fi LED entries exist in /etc/config/system
+if [ -f /etc/config/system ]; then
+	if ! uci -q get system.led_wlan5g >/dev/null; then
+		uci batch <<'EOF'
+set system.led_wlan5g='led'
+set system.led_wlan5g.name='WLAN 5 GHz'
+set system.led_wlan5g.sysfs='ath10k-phy1'
+set system.led_wlan5g.trigger='netdev'
+set system.led_wlan5g.dev='phy1-ap0'
+add_list system.led_wlan5g.mode='link'
+add_list system.led_wlan5g.mode='tx'
+add_list system.led_wlan5g.mode='rx'
+EOF
+	fi
+	if ! uci -q get system.led_wlan2g >/dev/null; then
+		uci batch <<'EOF'
+set system.led_wlan2g='led'
+set system.led_wlan2g.name='WLAN 2.4 GHz'
+set system.led_wlan2g.sysfs='ath10k-phy2'
+set system.led_wlan2g.trigger='netdev'
+set system.led_wlan2g.dev='phy2-ap0'
+add_list system.led_wlan2g.mode='link'
+add_list system.led_wlan2g.mode='tx'
+add_list system.led_wlan2g.mode='rx'
+EOF
+	fi
+	if ! uci -q get system.led_wlan60g >/dev/null; then
+		uci batch <<'EOF'
+set system.led_wlan60g='led'
+set system.led_wlan60g.name='WLAN 60 GHz'
+set system.led_wlan60g.sysfs='wil6210-phy0'
+set system.led_wlan60g.trigger='netdev'
+set system.led_wlan60g.dev='phy0-ap0'
+add_list system.led_wlan60g.mode='link'
+add_list system.led_wlan60g.mode='tx'
+add_list system.led_wlan60g.mode='rx'
+EOF
+	fi
+	uci commit system >/dev/null 2>&1 || true
+fi
+
 exit 0

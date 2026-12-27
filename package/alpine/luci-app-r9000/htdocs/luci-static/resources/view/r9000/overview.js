@@ -326,16 +326,47 @@ function renderUsbAndLeds(status) {
 		])
 	];
 
+	var radios = status.radios || [];
+	var phy2g = null, phy5g = null, phy60g = null;
+	for (i = 0; i < radios.length; i++) {
+		if (radios[i].band === '2g' && radios[i].phy)
+			phy2g = 'ath10k-' + radios[i].phy;
+		else if (radios[i].band === '5g' && radios[i].phy)
+			phy5g = 'ath10k-' + radios[i].phy;
+		else if (radios[i].band === '60g' && radios[i].phy)
+			phy60g = 'wil6210-' + radios[i].phy;
+	}
+
+	function ledFriendlyLabel(lk) {
+		if (lk === 'white:power' || lk === 'white:system') return _('Power');
+		if (lk === 'white:wan') return 'WAN';
+		if (lk === 'white:sfp') return '10G SFP+';
+		if (phy2g && lk === phy2g) return 'Wi-Fi 2.4 GHz';
+		if (phy5g && lk === phy5g) return 'Wi-Fi 5 GHz';
+		if ((phy60g && lk === phy60g) || lk.indexOf('wil6210-') === 0) return 'WiGig 60 GHz';
+		if (lk === 'white:wlan-2' || lk === 'white:guest') return _('Guest Wi-Fi');
+		if (lk === 'white:wlan-1' || lk === 'white:radio') return _('Wi-Fi Button');
+		if (lk === 'white:wps') return 'WPS';
+		if (lk === 'white:usb-1' || lk === 'white:usb1') return 'USB 1';
+		if (lk === 'white:usb-2' || lk === 'white:usb2') return 'USB 2';
+		return '';
+	}
+
 	var preferredLedOrder = [
-		'white:power', 'white:system', 'white:wan', 'white:sfp',
-		'white:wlan-1', 'white:radio', 'white:wlan-2', 'white:guest',
-		'ath10k-phy0', 'ath10k-phy1', 'ath10k-phy2', 'wil6210-phy0',
-		'white:wps', 'white:usb-1', 'white:usb1', 'white:usb-2', 'white:usb2'
+		'white:power', 'white:system', 'white:wan', 'white:sfp'
 	];
+	if (phy2g) preferredLedOrder.push(phy2g);
+	if (phy5g) preferredLedOrder.push(phy5g);
+	if (phy60g) preferredLedOrder.push(phy60g);
+	preferredLedOrder = preferredLedOrder.concat([
+		'ath10k-phy2', 'ath10k-phy1', 'ath10k-phy0', 'wil6210-phy0',
+		'white:wlan-2', 'white:guest', 'white:wlan-1', 'white:radio',
+		'white:wps', 'white:usb-1', 'white:usb1', 'white:usb-2', 'white:usb2'
+	]);
 	var seenLeds = {};
 	var ledKeys = [];
 	for (i = 0; i < preferredLedOrder.length; i++) {
-		if (leds[preferredLedOrder[i]]) {
+		if (leds[preferredLedOrder[i]] && !seenLeds[preferredLedOrder[i]]) {
 			ledKeys.push(preferredLedOrder[i]);
 			seenLeds[preferredLedOrder[i]] = true;
 		}
@@ -355,8 +386,11 @@ function renderUsbAndLeds(status) {
 		var lk = ledKeys[i];
 		var li = leds[lk] || { brightness: 0, trigger: 'none' };
 		var on = li.brightness > 0;
+		var friendly = ledFriendlyLabel(lk);
 		ledRows.push(E('tr', { 'class': 'tr' }, [
-			E('td', { 'class': 'td' }, E('code', {}, lk)),
+			E('td', { 'class': 'td' }, friendly
+				? [ E('strong', {}, friendly), ' ', E('code', { 'style': 'opacity:0.75;font-size:0.85em' }, lk) ]
+				: E('code', {}, lk)),
 			E('td', { 'class': 'td' }, E('span', {
 				'class': 'r9000-badge ' + (on ? 'r9000-badge-ok' : 'r9000-badge-muted')
 			}, on ? _('ON') : _('OFF'))),

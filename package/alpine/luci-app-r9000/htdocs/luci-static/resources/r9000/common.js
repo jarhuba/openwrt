@@ -140,21 +140,28 @@ function normalizeMask(val) {
 	var n = parseInt(String(val), 0);
 	if (isNaN(n) || n <= 0)
 		return 15;
-	if (n >= 15)
-		return 15;
-	if (n >= 7)
-		return 7;
-	if (n >= 3)
-		return 3;
-	return 1;
+	n = n & 15;
+	return n > 0 ? n : 15;
 }
 
 function maskToChains(mask) {
 	var m = normalizeMask(mask);
-	if (m === 15) return 4;
-	if (m === 7) return 3;
-	if (m === 3) return 2;
-	return 1;
+	var c = 0;
+	for (var b = 0; b < 4; b++) {
+		if (m & (1 << b))
+			c++;
+	}
+	return c || 1;
+}
+
+function maskToAntList(mask) {
+	var m = normalizeMask(mask);
+	var list = [];
+	for (var b = 0; b < 4; b++) {
+		if (m & (1 << b))
+			list.push(b + 1);
+	}
+	return list;
 }
 
 function chainsToMask(chains) {
@@ -165,9 +172,13 @@ function chainsToMask(chains) {
 }
 
 function maskLabel(mask) {
-	var c = maskToChains(mask);
-	var hex = '0x' + normalizeMask(mask).toString(16);
-	return c + '\u00d7' + c + ' (' + hex + ')';
+	var m = normalizeMask(mask);
+	var c = maskToChains(m);
+	var hex = '0x' + m.toString(16);
+	if (m === 15)
+		return '4\u00d74 (0xf)';
+	var ants = maskToAntList(m).map(function(idx) { return 'A' + idx; }).join(',');
+	return c + '\u00d7' + c + ' (' + hex + ' \u00b7 ' + ants + ')';
 }
 
 function bandTitle(band) {
@@ -253,11 +264,9 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 			r60 = radios[i];
 	}
 
-	var activeChains = 0;
-	if (r5 && r5.up && !r5.disabled)
-		activeChains = Math.max(activeChains, maskToChains(r5.tx_ant || r5.txantenna_cfg || 0xf));
-	if (r2 && r2.up && !r2.disabled)
-		activeChains = Math.max(activeChains, maskToChains(r2.tx_ant || r2.txantenna_cfg || 0xf));
+	var mask5 = (r5 && r5.up && !r5.disabled) ? normalizeMask(r5.tx_ant || r5.txantenna_cfg || 0xf) : 0;
+	var mask2 = (r2 && r2.up && !r2.disabled) ? normalizeMask(r2.tx_ant || r2.txantenna_cfg || 0xf) : 0;
+	var activeMask = mask5 | mask2;
 
 	var rpm = fan.rpm || 0;
 	var spinDuration = rpm > 100 ? Math.max(0.28, Math.min(2.6, 1500 / rpm)).toFixed(2) + 's' : null;
@@ -422,9 +431,17 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 
 	for (i = 0; i < antDefs.length; i++) {
 		var a = antDefs[i];
-		var antOn = (a.idx <= activeChains);
+		var antBit = 1 << (a.idx - 1);
+		var antOn5 = !!(mask5 & antBit);
+		var antOn2 = !!(mask2 & antBit);
+		var antOn = !!(activeMask & antBit);
+		var antStateStr = (antOn5 && antOn2)
+			? _('Active')
+			: (!antOn
+				? _('Disabled')
+				: ('5 GHz: ' + (antOn5 ? _('ON') : _('OFF')) + ' \u00b7 2.4 GHz: ' + (antOn2 ? _('ON') : _('OFF'))));
 		var antChildren = [
-			S('title', {}, _('Antenna %d (Chain %d): %s').format(a.idx, a.idx - 1, antOn ? _('Active') : _('Disabled'))),
+			S('title', {}, _('Antenna %d (Chain %d): %s').format(a.idx, a.idx - 1, antStateStr)),
 			// Elbow / rear hinge mount
 			S('polygon', {
 				points: a.elbow,
@@ -840,22 +857,23 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 		' R9000'
 	]));
 
-	// Authentic Nighthawk X10 slim horizontal white pill-bar LED strip (inside front gunmetal triangle, matching Photo 4/5!)
+	// Authentic Nighthawk X10 slim horizontal white pill-bar LED strip (separate 2.4G, 5G, 60G & Guest LEDs!)
 	var ledDefs = [
-		{ keys: ['white:power', 'white:system'],                  label: 'PWR' },
-		{ keys: ['white:wan'],                                    label: 'WAN' },
-		{ keys: ['white:wlan-1', 'white:radio', 'ath10k-phy1', 'ath10k-phy0'], label: 'WIFI' },
-		{ keys: ['wil6210-60g'],                                  label: '60G', virtual60g: true },
-		{ keys: ['white:wlan-2', 'white:guest'],                  label: 'GUEST' },
-		{ keys: ['white:usb-1', 'white:usb1'],                    label: 'USB1' },
-		{ keys: ['white:usb-2', 'white:usb2'],                    label: 'USB2' },
-		{ keys: ['white:sfp'],                                    label: '10G' },
-		{ keys: ['white:wps'],                                    label: 'WPS' }
+		{ keys: ['white:power', 'white:system'], label: 'PWR' },
+		{ keys: ['white:wan'],                   label: 'WAN' },
+		{ label: '2.4G', radioBand: '2g', radio: r2, fallbackKeys: ['ath10k-phy2'] },
+		{ label: '5G',   radioBand: '5g', radio: r5, fallbackKeys: ['ath10k-phy1'] },
+		{ label: '60G',  virtual60g: true },
+		{ keys: ['white:wlan-2', 'white:guest'], label: 'GUEST' },
+		{ keys: ['white:usb-1', 'white:usb1'],   label: 'USB1' },
+		{ keys: ['white:usb-2', 'white:usb2'],   label: 'USB2' },
+		{ keys: ['white:sfp'],                   label: '10G' },
+		{ keys: ['white:wps'],                   label: 'WPS' }
 	];
 
 	// Recessed horizontal LED channel bezel across front triangle
 	elements.push(S('rect', {
-		x: 204, y: 322, width: 322, height: 31, rx: 6,
+		x: 196, y: 322, width: 332, height: 31, rx: 6,
 		fill: 'rgba(5,8,15,0.62)',
 		stroke: 'rgba(100,116,139,0.28)',
 		'stroke-width': 0.9
@@ -863,7 +881,7 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 
 	for (i = 0; i < ledDefs.length; i++) {
 		var ld = ledDefs[i];
-		var ledKey = ld.keys[0];
+		var ledKey = (ld.keys && ld.keys[0]) ? ld.keys[0] : ld.label;
 		var linfo = null;
 		var isOn = false;
 		if (ld.virtual60g) {
@@ -885,6 +903,31 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 				isOn = !!(r60 && r60.up && !r60.disabled && !status.leds_night_mode);
 				linfo = { brightness: isOn ? 1 : 0, trigger: 'wil6210' };
 			}
+		} else if (ld.radioBand) {
+			var rr = ld.radio;
+			var akey = (rr && rr.phy && leds['ath10k-' + rr.phy]) ? ('ath10k-' + rr.phy) : null;
+			if (!akey && ld.fallbackKeys) {
+				for (var fk = 0; fk < ld.fallbackKeys.length; fk++) {
+					if (leds[ld.fallbackKeys[fk]]) {
+						akey = ld.fallbackKeys[fk];
+						break;
+					}
+				}
+			}
+			if (akey && leds[akey]) {
+				ledKey = ld.label + ' (' + akey + ')';
+				linfo = leds[akey];
+				// Under legacy phyXtpt trigger, brightness may momentarily be 0 when idle;
+				// reflect radio UP state unless night mode is enabled.
+				if (linfo.trigger && linfo.trigger.slice(-3) === 'tpt' && rr && rr.up && !rr.disabled && !status.leds_night_mode)
+					isOn = true;
+				else
+					isOn = (linfo.brightness > 0);
+			} else {
+				ledKey = ld.label;
+				isOn = !!(rr && rr.up && !rr.disabled && !status.leds_night_mode);
+				linfo = { brightness: isOn ? 255 : 0, trigger: 'radio' };
+			}
 		} else {
 			for (var k = 0; k < ld.keys.length; k++) {
 				if (leds[ld.keys[k]]) {
@@ -896,24 +939,24 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 			linfo = linfo || { brightness: 0, trigger: 'none' };
 			isOn = (linfo.brightness > 0);
 		}
-		var lx = 223 + i * 35.5;
+		var lx = 216 + i * 32.4;
 		var ly = 343.5;
 		var ledNodes = [
 			S('title', {}, ledKey + ': ' + (isOn ? _('ON') : _('OFF')) + ' (trigger: ' + (linfo.trigger || 'none') + ')')
 		];
 		if (isOn) {
-			ledNodes.push(S('ellipse', { cx: lx, cy: ly, rx: 13.5, ry: 7.5, fill: 'url(#r9k-led-glow)' }));
+			ledNodes.push(S('ellipse', { cx: lx, cy: ly, rx: 12.5, ry: 7.5, fill: 'url(#r9k-led-glow)' }));
 		}
 		ledNodes.push(S('text', {
 			x: lx, y: 334,
 			'text-anchor': 'middle',
 			fill: isOn ? '#e2e8f0' : '#475569',
-			'font-size': 6.8,
+			'font-size': 6.4,
 			'font-weight': '700',
-			'letter-spacing': '0.03em'
+			'letter-spacing': '0.02em'
 		}, ld.label));
 		ledNodes.push(S('rect', {
-			x: lx - 8.5, y: ly - 2.1, width: 17, height: 4.2, rx: 2.1,
+			x: lx - 7.5, y: ly - 2.1, width: 15, height: 4.2, rx: 2.1,
 			fill: isOn ? '#ffffff' : '#1a2333',
 			stroke: isOn ? '#e0f2fe' : '#334155',
 			'stroke-width': 0.7
@@ -1374,6 +1417,7 @@ return baseclass.extend({
 	formatDuration: formatDuration,
 	normalizeMask: normalizeMask,
 	maskToChains: maskToChains,
+	maskToAntList: maskToAntList,
 	chainsToMask: chainsToMask,
 	maskLabel: maskLabel,
 	bandTitle: bandTitle,

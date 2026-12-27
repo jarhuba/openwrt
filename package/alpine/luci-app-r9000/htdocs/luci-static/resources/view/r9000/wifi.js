@@ -8,9 +8,65 @@
 
 var STBC_BF_OPTS = [ 'tx_stbc', 'tx_stbc_2by1', 'su_beamformer', 'mu_beamformer' ];
 
-function renderAntennaPickerSVG(activeChains, isDisabled, onSelectChains) {
+var ALL_MASK_OPTIONS = [
+	{ v: 'all', label: function() { return _('4\u00d74 \u2014 All antennas (Default, 0xf)'); } },
+	{ v: '0xe', label: function() { return _('3\u00d73 \u2014 Antennas 2, 3, 4 (0xe, disables ANT 1)'); } },
+	{ v: '0xd', label: function() { return _('3\u00d73 \u2014 Antennas 1, 3, 4 (0xd, disables ANT 2)'); } },
+	{ v: '0xb', label: function() { return _('3\u00d73 \u2014 Antennas 1, 2, 4 (0xb, disables ANT 3)'); } },
+	{ v: '0x7', label: function() { return _('3\u00d73 \u2014 Antennas 1, 2, 3 (0x7, disables ANT 4)'); } },
+	{ v: '0xc', label: function() { return _('2\u00d72 \u2014 Antennas 3, 4 (0xc, disables ANT 1\u20132)'); } },
+	{ v: '0xa', label: function() { return _('2\u00d72 \u2014 Antennas 2, 4 (0xa, disables ANT 1, 3)'); } },
+	{ v: '0x9', label: function() { return _('2\u00d72 \u2014 Antennas 1, 4 (0x9, disables ANT 2\u20133)'); } },
+	{ v: '0x6', label: function() { return _('2\u00d72 \u2014 Antennas 2, 3 (0x6, disables ANT 1, 4)'); } },
+	{ v: '0x5', label: function() { return _('2\u00d72 \u2014 Antennas 1, 3 (0x5, disables ANT 2, 4)'); } },
+	{ v: '0x3', label: function() { return _('2\u00d72 \u2014 Antennas 1, 2 (0x3, disables ANT 3\u20134)'); } },
+	{ v: '0x8', label: function() { return _('1\u00d71 \u2014 Antenna 4 only (0x8, disables ANT 1\u20133)'); } },
+	{ v: '0x4', label: function() { return _('1\u00d71 \u2014 Antenna 3 only (0x4, disables ANT 1\u20132, 4)'); } },
+	{ v: '0x2', label: function() { return _('1\u00d71 \u2014 Antenna 2 only (0x2, disables ANT 1, 3\u20134)'); } },
+	{ v: '0x1', label: function() { return _('1\u00d71 \u2014 Antenna 1 only (0x1, disables ANT 2\u20134)'); } }
+];
+
+function mapChainSignalsToAnts(liveMask, chainSignals) {
+	var out = {};
+	if (!chainSignals || !chainSignals.length)
+		return out;
+	var ants = r9000.maskToAntList(liveMask);
+	if (ants.length !== chainSignals.length) {
+		if (chainSignals.length === 4)
+			ants = [ 1, 2, 3, 4 ];
+		else
+			return out;
+	}
+	for (var i = 0; i < ants.length; i++)
+		out[ants[i]] = chainSignals[i];
+	return out;
+}
+
+function findWeakChainInfo(liveMask, chainSignals) {
+	var byAnt = mapChainSignalsToAnts(liveMask, chainSignals);
+	var keys = Object.keys(byAnt);
+	if (keys.length < 2)
+		return null;
+	var maxVal = -999, minVal = 999, minAnt = null;
+	for (var i = 0; i < keys.length; i++) {
+		var ant = parseInt(keys[i], 10);
+		var val = byAnt[ant];
+		if (val > maxVal) maxVal = val;
+		if (val < minVal) { minVal = val; minAnt = ant; }
+	}
+	var spread = maxVal - minVal;
+	if (spread < 18 || minAnt == null)
+		return null;
+	return { ant: minAnt, chain: minAnt - 1, minVal: minVal, maxVal: maxVal, spread: spread, byAnt: byAnt };
+}
+
+function renderAntennaPickerSVG(activeMask, isDisabled, liveMask, chainSignals, onToggleAnt) {
 	var S = r9000.S;
 	var uid = 'r9kw-' + Math.random().toString(36).slice(2, 7);
+	var mask = r9000.normalizeMask(activeMask);
+	var activeChains = r9000.maskToChains(mask);
+	var sigByAnt = mapChainSignalsToAnts(liveMask, chainSignals);
+	var weakInfo = findWeakChainInfo(liveMask, chainSignals);
 	var nodes = [
 		S('defs', {}, [
 			S('pattern', { id: uid + '-mesh', width: 4.5, height: 4.5, patternUnits: 'userSpaceOnUse' }, [
@@ -29,6 +85,10 @@ function renderAntennaPickerSVG(activeChains, isDisabled, onSelectChains) {
 			S('radialGradient', { id: uid + '-glow', cx: '50%', cy: '50%', r: '50%' }, [
 				S('stop', { offset: '0%', 'stop-color': '#38bdf8', 'stop-opacity': '0.65' }),
 				S('stop', { offset: '100%', 'stop-color': '#0ea5e9', 'stop-opacity': '0' })
+			]),
+			S('radialGradient', { id: uid + '-warn-glow', cx: '50%', cy: '50%', r: '50%' }, [
+				S('stop', { offset: '0%', 'stop-color': '#f59e0b', 'stop-opacity': '0.7' }),
+				S('stop', { offset: '100%', 'stop-color': '#ef4444', 'stop-opacity': '0' })
 			])
 		])
 	];
@@ -70,20 +130,31 @@ function renderAntennaPickerSVG(activeChains, isDisabled, onSelectChains) {
 
 	for (var i = 0; i < ants.length; i++) {
 		(function(a) {
-			var on = (!isDisabled && a.idx <= activeChains);
+			var bit = 1 << (a.idx - 1);
+			var on = (!isDisabled && !!(mask & bit));
+			var rssi = sigByAnt[a.idx];
+			var isWeak = (on && weakInfo && weakInfo.ant === a.idx);
+			var ledCol = isWeak ? '#f59e0b' : (on ? '#38bdf8' : '#1e293b');
+			var capCol = isWeak ? '#fcd34d' : (on ? '#7dd3fc' : '#334155');
+			var pillFill = isWeak ? 'rgba(245,158,11,0.22)' : (on ? 'rgba(14,165,233,0.18)' : 'rgba(15,23,42,0.82)');
+			var pillStroke = isWeak ? 'rgba(245,158,11,0.75)' : (on ? 'rgba(56,189,248,0.58)' : '#334155');
+			var pillText = isWeak ? '#fcd34d' : (on ? '#7dd3fc' : '#64748b');
+			var tip = _('Antenna %d (Chain %d): %s').format(a.idx, a.idx - 1, on ? _('ON') : _('OFF')) +
+				(rssi != null ? (' · ' + rssi + ' dBm') : '') +
+				' \u2014 ' + _('Click to toggle this antenna');
 			var gKids = [
-				S('title', {}, _('Click to enable %d\u00d7%d (Antennas 1\u2013%d)').format(a.idx, a.idx, a.idx)),
+				S('title', {}, tip),
 				S('polygon', {
 					points: a.body,
 					fill: on ? '#263244' : '#111722',
-					stroke: on ? '#64748b' : '#263042',
+					stroke: isWeak ? '#f59e0b' : (on ? '#64748b' : '#263042'),
 					'stroke-width': 1
 				})
 			];
 			if (on) {
-				gKids.push(S('ellipse', { cx: a.gx, cy: a.gy, rx: 11, ry: 28, fill: 'url(#' + uid + '-glow)' }));
+				gKids.push(S('ellipse', { cx: a.gx, cy: a.gy, rx: 11, ry: 28, fill: 'url(#' + uid + (isWeak ? '-warn-glow)' : '-glow)') }));
 			}
-			// Segmented blue LED dots on antenna edge
+			// Segmented blue/amber LED dots on antenna edge
 			for (var s = 0; s < 6; s++) {
 				var t0 = s / 6, t1 = (s + 0.58) / 6;
 				gKids.push(S('line', {
@@ -91,32 +162,32 @@ function renderAntennaPickerSVG(activeChains, isDisabled, onSelectChains) {
 					y1: (a.led[1] + (a.led[3] - a.led[1]) * t0).toFixed(1),
 					x2: (a.led[0] + (a.led[2] - a.led[0]) * t1).toFixed(1),
 					y2: (a.led[1] + (a.led[3] - a.led[1]) * t1).toFixed(1),
-					stroke: on ? '#38bdf8' : '#1e293b',
+					stroke: ledCol,
 					'stroke-width': 2.2,
 					'stroke-linecap': 'round'
 				}));
 			}
 			gKids.push(S('line', {
 				x1: a.cap[0], y1: a.cap[1], x2: a.cap[2], y2: a.cap[3],
-				stroke: on ? '#7dd3fc' : '#334155', 'stroke-width': 1.8, 'stroke-linecap': 'round'
+				stroke: capCol, 'stroke-width': 1.8, 'stroke-linecap': 'round'
 			}));
 			gKids.push(S('rect', {
-				x: a.lx - 19, y: a.ly - 7, width: 38, height: 14, rx: 7,
-				fill: on ? 'rgba(14,165,233,0.18)' : 'rgba(15,23,42,0.82)',
-				stroke: on ? 'rgba(56,189,248,0.58)' : '#334155',
+				x: a.lx - 21, y: a.ly - 7, width: 42, height: 14, rx: 7,
+				fill: pillFill,
+				stroke: pillStroke,
 				'stroke-width': 0.9
 			}));
 			gKids.push(S('text', {
 				x: a.lx, y: a.ly + 2.8,
 				'text-anchor': 'middle',
-				fill: on ? '#7dd3fc' : '#64748b',
-				'font-size': 7.8,
+				fill: pillText,
+				'font-size': 7.5,
 				'font-weight': '700'
-			}, 'ANT ' + a.idx));
+			}, rssi != null ? ('A' + a.idx + ' ' + rssi) : ('ANT ' + a.idx)));
 
 			var g = S('g', { 'class': 'r9000-ant-click' }, gKids);
 			g.addEventListener('click', function() {
-				onSelectChains(a.idx);
+				onToggleAnt(a.idx);
 			});
 			nodes.push(g);
 		})(ants[i]);
@@ -139,29 +210,38 @@ function renderAntennaPickerSVG(activeChains, isDisabled, onSelectChains) {
 		fill: 'url(#' + uid + '-front)', stroke: 'rgba(148,163,184,0.34)', 'stroke-width': 0.9
 	}));
 
-	// Slim white front LED bar matching active chain count
-	for (var k = 0; k < 6; k++) {
-		var lit = (!isDisabled && k < activeChains);
+	// Slim white front LED bar matching active antenna bits (A1..A4)
+	for (var k = 0; k < 4; k++) {
+		var lit = (!isDisabled && !!(mask & (1 << k)));
 		nodes.push(S('rect', {
-			x: 156 + k * 22, y: 171, width: 14, height: 3, rx: 1.5,
+			x: 173 + k * 26, y: 171, width: 16, height: 3, rx: 1.5,
 			fill: lit ? '#ffffff' : '#1e293b'
 		}));
 	}
 
-	// Center MIMO mode badge over X junction
+	// Center MIMO mode + hex bitmask badge over X junction
 	nodes.push(S('circle', {
-		cx: 220, cy: 136, r: 22,
+		cx: 220, cy: 136, r: 23,
 		fill: '#070b13',
-		stroke: isDisabled ? '#991b1b' : '#38bdf8',
+		stroke: isDisabled ? '#991b1b' : (mask === 15 ? '#38bdf8' : '#f59e0b'),
 		'stroke-width': 2
 	}));
 	nodes.push(S('text', {
-		x: 220, y: 141,
+		x: 220, y: isDisabled ? 141 : 136,
 		'text-anchor': 'middle',
 		fill: isDisabled ? '#f87171' : '#7dd3fc',
-		'font-size': 13,
+		'font-size': 12.5,
 		'font-weight': '800'
 	}, isDisabled ? 'OFF' : (activeChains + '\u00d7' + activeChains)));
+	if (!isDisabled) {
+		nodes.push(S('text', {
+			x: 220, y: 148,
+			'text-anchor': 'middle',
+			fill: mask === 15 ? '#94a3b8' : '#fcd34d',
+			'font-size': 8.2,
+			'font-weight': '700'
+		}, '0x' + mask.toString(16)));
+	}
 
 	return S('svg', {
 		viewBox: '0 -4 440 206',
@@ -223,7 +303,19 @@ function classifyRadioHealth(r) {
 			cls: 'r9000-badge-err',
 			label: _('RF / LNA Fault Suspected'),
 			alertCls: 'r9000-alert-err',
-			alertMsg: reason + ' ' + _('On Netgear R9000 this typically indicates a failed active-antenna LNA or RF power rail (e.g. R122/R123). Try stepping down antenna chains below (3\u00d73 \u2192 2\u00d72 \u2192 1\u00d71) to isolate a single bad antenna, or disable this radio if all 4 chains are attenuated.')
+			alertMsg: reason + ' ' + _('On Netgear R9000 this typically indicates a failed active-antenna LNA or RF power rail (e.g. R122/R123). Click individual antennas above to isolate a bad chain, or disable this radio if all 4 chains are attenuated.')
+		};
+	}
+
+	var weakChain = findWeakChainInfo(r.tx_ant || r.txantenna_cfg || 0xf, r.chain_signal);
+	if (weakChain) {
+		var skipMask = r9000.normalizeMask(r.tx_ant || r.txantenna_cfg || 0xf) & ~(1 << weakChain.chain);
+		return {
+			cls: 'r9000-badge-warn',
+			label: _('Weak Antenna (A%d)').format(weakChain.ant),
+			alertCls: 'r9000-alert-warn',
+			alertMsg: _('Antenna %d (Chain %d) is %d dB weaker than the strongest active chain (%d dBm vs %d dBm). Click ANT %d above to mask it out (0x%s) and reduce TX retries.').format(
+				weakChain.ant, weakChain.chain, weakChain.spread, weakChain.minVal, weakChain.maxVal, weakChain.ant, skipMask.toString(16))
 		};
 	}
 
@@ -282,20 +374,20 @@ return view.extend({
 		var wigigBusy = false;
 		var cardsHost = E('div', { 'class': 'r9000-radio-grid', 'id': 'r9000-wifi-cards' });
 
-		function getFormChains(uciName, fallbackMask) {
+		function getFormMask(uciName, fallbackMask) {
 			if (radioSection) {
 				var el = radioSection.getUIElement(uciName, 'txantenna');
 				if (el) {
 					var val = el.getValue();
 					if (val === 'all' || val === '' || val == null)
-						return 4;
-					return r9000.maskToChains(val);
+						return 15;
+					return r9000.normalizeMask(val);
 				}
 			}
 			var v = uci.get('wireless', uciName, 'txantenna');
 			if (v == null || v === '' || v === 'all')
-				return r9000.maskToChains(fallbackMask);
-			return r9000.maskToChains(v);
+				return r9000.normalizeMask(fallbackMask);
+			return r9000.normalizeMask(v);
 		}
 
 		function isFormDisabled(uciName, fallbackDisabled) {
@@ -308,11 +400,11 @@ return view.extend({
 			return (v != null) ? (v === '1') : !!fallbackDisabled;
 		}
 
-		function setRadioChains(uciName, chains) {
+		function setRadioMask(uciName, mask) {
 			if (!radioSection)
 				return;
-			var mask = r9000.chainsToMask(chains);
-			var uciVal = (mask === 15) ? 'all' : String(mask);
+			var mval = r9000.normalizeMask(mask);
+			var uciVal = (mval === 15) ? 'all' : ('0x' + mval.toString(16));
 			var txEl = radioSection.getUIElement(uciName, 'txantenna');
 			var rxEl = radioSection.getUIElement(uciName, 'rxantenna');
 			if (txEl) {
@@ -326,6 +418,15 @@ return view.extend({
 			renderCards();
 		}
 
+		function toggleRadioAnt(uciName, antIdx, fallbackMask) {
+			var cur = getFormMask(uciName, fallbackMask);
+			var bit = 1 << (antIdx - 1);
+			var next = cur ^ bit;
+			if (next === 0)
+				return; // Keep at least one active antenna (use Disable radio to turn off completely)
+			setRadioMask(uciName, next);
+		}
+
 		function renderCards() {
 			var radios = latestStatus.radios || [];
 			var cards = [];
@@ -335,7 +436,8 @@ return view.extend({
 					var isQca = (r.band === '2g' || r.band === '5g');
 					var is60g = (r.band === '60g');
 					var health = classifyRadioHealth(r);
-					var curChains = getFormChains(r.uci_name, r.tx_ant || r.txantenna_cfg);
+					var curMask = getFormMask(r.uci_name, r.tx_ant || r.txantenna_cfg);
+					var liveMask = r9000.normalizeMask(r.tx_ant || r.txantenna_cfg || 0xf);
 					var curDisabled = isFormDisabled(r.uci_name, r.disabled);
 
 					var chainRssi = '-';
@@ -397,29 +499,61 @@ return view.extend({
 					}
 
 					if (isQca) {
-						var pickerButtons = [];
-						var modes = [
-							{ c: 4, label: '4\u00d74 (0xf)' },
-							{ c: 3, label: '3\u00d73 (0x7)' },
-							{ c: 2, label: '2\u00d72 (0x3)' },
-							{ c: 1, label: '1\u00d71 (0x1)' }
+						var antToggleButtons = [];
+						for (var ai = 1; ai <= 4; ai++) {
+							(function(antIdx) {
+								var bit = 1 << (antIdx - 1);
+								var on = (!curDisabled && !!(curMask & bit));
+								var onlyOne = (r9000.maskToChains(curMask) === 1 && on);
+								antToggleButtons.push(E('button', {
+									'type': 'button',
+									'class': 'r9000-ant-btn' + (on ? ' r9000-ant-btn-active' : ' r9000-ant-btn-off'),
+									'disabled': (curDisabled || onlyOne) ? 'disabled' : null,
+									'title': onlyOne
+										? _('At least one antenna must remain enabled (use Disable radio to turn off completely)')
+										: _('Click to toggle Antenna %d (Chain %d)').format(antIdx, antIdx - 1),
+									'click': function() { toggleRadioAnt(r.uci_name, antIdx, liveMask); }
+								}, 'A' + antIdx + (on ? ' \u2713' : ' \u2715')));
+							})(ai);
+						}
+
+						var presetButtons = [];
+						if (curMask !== 15 && !curDisabled) {
+							presetButtons.push(E('button', {
+								'type': 'button',
+								'class': 'r9000-ant-btn r9000-ant-btn-restore',
+								'title': _('Re-enable all 4 antennas (e.g. after hardware/antenna repair)'),
+								'click': function() { setRadioMask(r.uci_name, 15); }
+							}, '\u21ba ' + _('Restore 4\u00d74 (0xf)')));
+						} else {
+							presetButtons.push(E('button', {
+								'type': 'button',
+								'class': 'r9000-ant-btn' + (!curDisabled && curMask === 15 ? ' r9000-ant-btn-active' : ''),
+								'click': function() { setRadioMask(r.uci_name, 15); }
+							}, '4\u00d74 (0xf)'));
+						}
+						var quickPresets = [
+							{ m: 0xd, label: '3\u00d73 -A2 (0xd)' },
+							{ m: 0xe, label: '3\u00d73 -A1 (0xe)' },
+							{ m: 0x7, label: '3\u00d73 -A4 (0x7)' }
 						];
-						for (var j = 0; j < modes.length; j++) {
-							(function(md) {
-								var active = (!curDisabled && curChains === md.c);
-								pickerButtons.push(E('button', {
+						for (var j = 0; j < quickPresets.length; j++) {
+							(function(qp) {
+								var active = (!curDisabled && curMask === qp.m);
+								presetButtons.push(E('button', {
 									'type': 'button',
 									'class': 'r9000-ant-btn' + (active ? ' r9000-ant-btn-active' : ''),
-									'click': function() { setRadioChains(r.uci_name, md.c); }
-								}, md.label));
-							})(modes[j]);
+									'click': function() { setRadioMask(r.uci_name, qp.m); }
+								}, qp.label));
+							})(quickPresets[j]);
 						}
 
 						cardChildren.push(E('div', { 'class': 'r9000-antenna-picker' }, [
-							renderAntennaPickerSVG(curChains, curDisabled, function(c) {
-								setRadioChains(r.uci_name, c);
+							renderAntennaPickerSVG(curMask, curDisabled, liveMask, r.chain_signal, function(antIdx) {
+								toggleRadioAnt(r.uci_name, antIdx, liveMask);
 							}),
-							E('div', { 'class': 'r9000-ant-buttons' }, pickerButtons)
+							E('div', { 'class': 'r9000-ant-buttons' }, antToggleButtons),
+							E('div', { 'class': 'r9000-ant-buttons r9000-ant-presets' }, presetButtons)
 						]));
 					}
 
@@ -477,7 +611,7 @@ return view.extend({
 
 			return E('div', { 'class': 'r9000-wrap', 'style': 'margin-bottom:1rem' }, [
 				E('div', { 'class': 'r9000-alert r9000-alert-info' },
-					_('Note on ath10k (QCA9984): mainline ath10k only accepts contiguous antenna masks from Antenna 1 (4\u00d74 = 0xf, 3\u00d73 = 0x7, 2\u00d72 = 0x3, 1\u00d71 = 0x1). For long-term stability on QCA9984, 4\u00d74 or disabling a faulty band is recommended; stepped-down masks are best used for diagnostics. In 1\u00d71 mode TX-STBC and beamformer options are adjusted automatically so hostapd starts cleanly.')),
+					_('Per-antenna chainmask control (patched ath10k QCA9984): click any individual antenna (A1\u2013A4) to mask out a faulty chain without disabling healthy higher-numbered antennas (e.g. 0xd disables only ANT 2; 0xe disables only ANT 1). All changes are saved purely in UCI wireless configuration \u2014 click Restore 4\u00d74 (0xf) and Save & Apply anytime after hardware repair.')),
 				cardsHost
 			]);
 		};
@@ -501,11 +635,9 @@ return view.extend({
 		o.onchange = renderCards;
 
 		o = radioSection.option(form.ListValue, 'txantenna', _('TX antenna chainmask'),
-			_('Active transmit antenna chains (contiguous QCA9984 mask).'));
-		o.value('all', _('4\u00d74 \u2014 All antennas (Default, 0xf)'));
-		o.value('7', _('3\u00d73 \u2014 Antennas 1\u20133 (0x7, disables ANT 4)'));
-		o.value('3', _('2\u00d72 \u2014 Antennas 1\u20132 (0x3, disables ANT 3\u20134)'));
-		o.value('1', _('1\u00d71 \u2014 Antenna 1 only (0x1, disables ANT 2\u20134)'));
+			_('Active transmit antenna chains (any 4-bit QCA9984 mask 0x1\u20130xf).'));
+		for (var mi = 0; mi < ALL_MASK_OPTIONS.length; mi++)
+			o.value(ALL_MASK_OPTIONS[mi].v, ALL_MASK_OPTIONS[mi].label());
 		o.default = 'all';
 		o.rmempty = false;
 		o.cfgvalue = function(section_id) {
@@ -513,20 +645,21 @@ return view.extend({
 			if (v == null || v === '' || v === 'all')
 				return 'all';
 			var n = r9000.normalizeMask(v);
-			return (n === 15) ? 'all' : String(n);
+			return (n === 15) ? 'all' : ('0x' + n.toString(16));
 		};
 		o.write = function(section_id, formvalue) {
-			if (!formvalue || formvalue === 'all' || formvalue === '15') {
+			var n = r9000.normalizeMask(formvalue);
+			if (!formvalue || formvalue === 'all' || n === 15) {
 				uci.unset('wireless', section_id, 'txantenna');
 			} else {
-				uci.set('wireless', section_id, 'txantenna', formvalue);
+				uci.set('wireless', section_id, 'txantenna', '0x' + n.toString(16));
 			}
 
 			// Single-chain TX (1x1) cannot use TX-STBC or multi-antenna beamformers;
-			// disable them automatically so hostapd does not abort with
-			// "Driver does not support configured HT capability [TX-STBC]".
+			// disable them automatically so hostapd always starts cleanly.
+			var singleChain = (r9000.maskToChains(n) <= 1);
 			for (var k = 0; k < STBC_BF_OPTS.length; k++) {
-				if (formvalue === '1')
+				if (singleChain)
 					uci.set('wireless', section_id, STBC_BF_OPTS[k], '0');
 				else
 					uci.unset('wireless', section_id, STBC_BF_OPTS[k]);
@@ -536,10 +669,8 @@ return view.extend({
 
 		o = radioSection.option(form.ListValue, 'rxantenna', _('RX antenna chainmask'),
 			_('Active receive antenna chains (usually matched to TX chainmask).'));
-		o.value('all', _('4\u00d74 \u2014 All antennas (Default, 0xf)'));
-		o.value('7', _('3\u00d73 \u2014 Antennas 1\u20133 (0x7, disables ANT 4)'));
-		o.value('3', _('2\u00d72 \u2014 Antennas 1\u20132 (0x3, disables ANT 3\u20134)'));
-		o.value('1', _('1\u00d71 \u2014 Antenna 1 only (0x1, disables ANT 2\u20134)'));
+		for (var ri = 0; ri < ALL_MASK_OPTIONS.length; ri++)
+			o.value(ALL_MASK_OPTIONS[ri].v, ALL_MASK_OPTIONS[ri].label());
 		o.default = 'all';
 		o.rmempty = false;
 		o.cfgvalue = function(section_id) {
@@ -547,13 +678,14 @@ return view.extend({
 			if (v == null || v === '' || v === 'all')
 				return 'all';
 			var n = r9000.normalizeMask(v);
-			return (n === 15) ? 'all' : String(n);
+			return (n === 15) ? 'all' : ('0x' + n.toString(16));
 		};
 		o.write = function(section_id, formvalue) {
-			if (!formvalue || formvalue === 'all' || formvalue === '15')
+			var n = r9000.normalizeMask(formvalue);
+			if (!formvalue || formvalue === 'all' || n === 15)
 				uci.unset('wireless', section_id, 'rxantenna');
 			else
-				uci.set('wireless', section_id, 'rxantenna', formvalue);
+				uci.set('wireless', section_id, 'rxantenna', '0x' + n.toString(16));
 		};
 		o.onchange = renderCards;
 

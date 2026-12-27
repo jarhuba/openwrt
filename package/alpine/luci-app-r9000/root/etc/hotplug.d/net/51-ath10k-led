@@ -1,0 +1,22 @@
+#!/bin/sh
+# Bind native ath10k-<phy> Linux LED class devices (separate 5 GHz and 2.4 GHz
+# front-panel LEDs) to their AP netdev (solid ON when up, blinks on TX/RX).
+[ "$ACTION" = "add" ] || [ "$ACTION" = "move" ] || exit 0
+[ -f /var/run/r9000-leds.state ] && exit 0
+
+case "$INTERFACE" in
+	phy*-ap*)
+		phy="${INTERFACE%%-*}"
+		led="/sys/class/leds/ath10k-${phy}"
+		[ -d "$led" ] || exit 0
+		cur_dev="$(cat "$led/device_name" 2>/dev/null || true)"
+		if [ -n "$cur_dev" ] && [ "$cur_dev" != "$INTERFACE" ] && [ -d "/sys/class/net/$cur_dev" ]; then
+			exit 0
+		fi
+		echo netdev > "$led/trigger" 2>/dev/null || exit 0
+		echo "$INTERFACE" > "$led/device_name" 2>/dev/null || true
+		echo 1 > "$led/link" 2>/dev/null || true
+		echo 1 > "$led/tx" 2>/dev/null || true
+		echo 1 > "$led/rx" 2>/dev/null || true
+		;;
+esac
