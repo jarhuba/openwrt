@@ -1,0 +1,30 @@
+From: Jaroslaw Huba <jarhuba@gmail.com>
+Subject: [PATCH] wifi: wil6210: avoid cfg80211_chandef_create() on 60 GHz band
+
+Linux 7.2+ cfg80211 triggers WARN_ON() in cfg80211_chandef_create() when
+called with a 60 GHz channel, causing a kernel warning trace whenever
+wil6210 probes.
+
+Initialize wil->monitor_chandef directly instead of calling
+cfg80211_chandef_create().
+
+Signed-off-by: Jaroslaw Huba <jarhuba@gmail.com>
+---
+ drivers/net/wireless/ath/wil6210/cfg80211.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+--- a/drivers/net/wireless/ath/wil6210/cfg80211.c
++++ b/drivers/net/wireless/ath/wil6210/cfg80211.c
+@@ -2814,7 +2814,11 @@ struct wil6210_priv *wil_cfg80211_init(s
+ 
+ 	/* default monitor channel */
+ 	ch = wiphy->bands[NL80211_BAND_60GHZ]->channels;
+-	cfg80211_chandef_create(&wil->monitor_chandef, ch, NL80211_CHAN_NO_HT);
++	wil->monitor_chandef = (struct cfg80211_chan_def) {
++		.chan = ch,
++		.width = NL80211_CHAN_WIDTH_20_NOHT,
++		.center_freq1 = ch->center_freq,
++	};
+ 
+ 	return wil;
+ }
