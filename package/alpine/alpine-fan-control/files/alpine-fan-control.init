@@ -1,0 +1,49 @@
+#!/bin/sh /etc/rc.common
+
+START=99
+USE_PROCD=1
+
+start_instance() {
+	local cfg="$1"
+	local enable min_temp min_speed mid_temp mid_speed max_temp max_speed hysteresis interval debug
+
+	config_get_bool enable "$cfg" enable 0
+	if [ "$enable" -eq 0 ]; then
+		logger -t alpine-fan-control "Service is disabled in /etc/config/alpine-fan-control."
+		return 0
+	fi
+
+	config_get min_temp "$cfg" min_temp 40
+	config_get min_speed "$cfg" min_speed 0
+	config_get mid_temp "$cfg" mid_temp 50
+	config_get mid_speed "$cfg" mid_speed 2500
+	config_get max_temp "$cfg" max_temp 65
+	config_get max_speed "$cfg" max_speed 4000
+	config_get hysteresis "$cfg" hysteresis 2
+	config_get interval "$cfg" interval 5
+	config_get_bool debug "$cfg" debug 0
+
+	# Convert degrees Celsius to millidegrees Celsius
+	min_temp=$((min_temp * 1000))
+	mid_temp=$((mid_temp * 1000))
+	max_temp=$((max_temp * 1000))
+	hysteresis=$((hysteresis * 1000))
+
+	procd_open_instance "$cfg"
+	procd_set_param command /usr/bin/alpine-fan-controller \
+		"$min_temp" "$min_speed" \
+		"$mid_temp" "$mid_speed" \
+		"$max_temp" "$max_speed" \
+		"$interval" "$debug" "$hysteresis"
+	procd_set_param respawn
+	procd_close_instance
+}
+
+start_service() {
+	config_load alpine-fan-control
+	config_foreach start_instance alpine-fan-control
+}
+
+service_triggers() {
+	procd_add_reload_trigger "alpine-fan-control"
+}

@@ -1,0 +1,60 @@
+From 1c1a208e65000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jiale Yao <yaojiale02@163.com>
+Date: Tue, 13 Oct 2026 00:00:00 +0000
+Subject: [PATCH] wifi: ath10k: avoid IDR mutation during TX cleanup
+
+ath10k_htt_flush_tx_queue() walks pending_tx with idr_for_each().
+Its callback calls ath10k_txrx_tx_unref(), which removes the current
+entry from pending_tx through ath10k_htt_tx_free_msdu_id().
+
+idr_for_each() keeps radix-tree iterator state across the callback.
+Removing the current entry can therefore invalidate that state and
+make the remaining walk unsafe.
+
+Use idr_for_each_entry(), which starts a fresh lookup after each
+callback.
+
+Backported from upstream Linux commit 1c1a208e65.
+
+Signed-off-by: Jiale Yao <yaojiale02@163.com>
+---
+ drivers/net/wireless/ath/ath10k/htt_tx.c | 12 +++++++-----
+ 1 file changed, 7 insertions(+), 5 deletions(-)
+
+--- a/drivers/net/wireless/ath/ath10k/htt_tx.c
++++ b/drivers/net/wireless/ath/ath10k/htt_tx.c
+@@ -505,9 +505,8 @@ int ath10k_htt_tx_start(struct ath10k_ht
+ 	return ret;
+ }
+ 
+-static int ath10k_htt_tx_clean_up_pending(int msdu_id, void *skb, void *ctx)
++static void ath10k_htt_tx_clean_up_pending(int msdu_id, struct ath10k *ar)
+ {
+-	struct ath10k *ar = ctx;
+ 	struct ath10k_htt *htt = &ar->htt;
+ 	struct htt_tx_done tx_done = {};
+ 
+@@ -517,8 +516,6 @@ static int ath10k_htt_tx_clean_up_pendin
+ 	tx_done.status = HTT_TX_COMPL_STATE_DISCARD;
+ 
+ 	ath10k_txrx_tx_unref(htt, &tx_done);
+-
+-	return 0;
+ }
+ 
+ void ath10k_htt_tx_destroy(struct ath10k_htt *htt)
+@@ -535,8 +532,13 @@ void ath10k_htt_tx_destroy(struct ath10k
+ 
+ static void ath10k_htt_flush_tx_queue(struct ath10k_htt *htt)
+ {
++	struct sk_buff *msdu;
++	int msdu_id;
++
+ 	ath10k_htc_stop_hl(htt->ar);
+-	idr_for_each(&htt->pending_tx, ath10k_htt_tx_clean_up_pending, htt->ar);
++
++	idr_for_each_entry(&htt->pending_tx, msdu, msdu_id)
++		ath10k_htt_tx_clean_up_pending(msdu_id, htt->ar);
+ }
+ 
+ void ath10k_htt_tx_stop(struct ath10k_htt *htt)

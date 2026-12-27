@@ -1,0 +1,31 @@
+From 51222df62c000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Shunsuke Nagashima <shunsuke@nagashi.ma>
+Date: Fri, 13 Nov 2026 00:00:00 +0000
+Subject: [PATCH] wifi: ath10k: fix status of bundled mgmt tx completions
+
+ath10k_wmi_event_mgmt_tx_bundle_compl() takes the completion status of
+each report from desc_ids[i] instead of status[i]. Any non-zero status
+is handled as "not acked", so a bundled report is marked as acked if
+and only if its descriptor id is 0, whatever status the firmware
+returned.
+
+Take the status from status[i].
+
+Backported from upstream Linux commit 51222df62c.
+
+Signed-off-by: Shunsuke Nagashima <shunsuke@nagashi.ma>
+---
+ drivers/net/wireless/ath/ath10k/wmi.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+--- a/drivers/net/wireless/ath/ath10k/wmi.c
++++ b/drivers/net/wireless/ath/ath10k/wmi.c
+@@ -2512,7 +2512,7 @@ int ath10k_wmi_event_mgmt_tx_bundle_comp
+ 	for (i = 0; i < num_reports; i++) {
+ 		memset(&param, 0, sizeof(struct mgmt_tx_compl_params));
+ 		param.desc_id = __le32_to_cpu(arg.desc_ids[i]);
+-		param.status = __le32_to_cpu(arg.desc_ids[i]);
++		param.status = __le32_to_cpu(arg.status[i]);
+ 
+ 		if (test_bit(WMI_SERVICE_TX_DATA_ACK_RSSI, ar->wmi.svc_map))
+ 			param.ack_rssi = __le32_to_cpu(arg.ack_rssi[i]);

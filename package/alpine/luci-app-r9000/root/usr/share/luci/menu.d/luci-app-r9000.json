@@ -1,0 +1,50 @@
+{
+	"admin/system/r9000": {
+		"title": "R9000 Configuration",
+		"order": 75,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-r9000" ]
+		}
+	},
+
+	"admin/system/r9000/overview": {
+		"title": "Hardware Overview",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "r9000/overview"
+		},
+		"depends": {
+			"acl": [ "luci-app-r9000" ]
+		}
+	},
+
+	"admin/system/r9000/fan": {
+		"title": "Fan Tuning",
+		"order": 20,
+		"action": {
+			"type": "view",
+			"path": "r9000/fan"
+		},
+		"depends": {
+			"acl": [ "luci-app-r9000" ],
+			"uci": { "alpine-fan-control": true }
+		}
+	},
+
+	"admin/system/r9000/wifi": {
+		"title": "Wi-Fi Repair",
+		"order": 30,
+		"action": {
+			"type": "view",
+			"path": "r9000/wifi"
+		},
+		"depends": {
+			"acl": [ "luci-app-r9000" ],
+			"uci": { "wireless": true }
+		}
+	}
+}

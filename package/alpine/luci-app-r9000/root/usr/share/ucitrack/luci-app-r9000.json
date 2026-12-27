@@ -1,0 +1,4 @@
+{
+	"config": "alpine-fan-control",
+	"init": "alpine-fan-control"
+}
