@@ -1,0 +1,177 @@
+From: OpenWrt R9000 Contributors <openwrt@localhost>
+Subject: [PATCH] wil6210: expose Sparrow B0 hardware LED via Linux led_classdev
+
+On QCA9500 Sparrow B0 router cards (such as the Netgear Nighthawk X10 R9000),
+the 60 GHz status LED is wired directly to Sparrow GPIO7 / LED2. Standard
+upstream linux-firmware wil6210.fw (5.2.0.18) rejects WMI_LED_CFG_CMDID
+(0x0858) with WMI_COMMAND_NOT_SUPPORTED_EVENTID (0xffff), leaving the
+physical 60 GHz LED permanently off.
+
+Expose the Sparrow B0 hardware LED directly via the standard Linux LED class
+(/sys/class/leds/wil6210-<wiphy>, matching ath10k-phyX) by driving the
+always-on Sparrow RGF_USER GPIO7/LED2 registers in BAR0. This works cleanly
+with upstream wil6210.fw 5.2.0.18, supports standard netdev link/tx/rx
+triggers, and restores the LED state across firmware resets.
+
+--- a/drivers/net/wireless/ath/wil6210/wil6210.h
++++ b/drivers/net/wireless/ath/wil6210/wil6210.h
+@@ -11,6 +11,7 @@
+ #include <linux/netdevice.h>
+ #include <linux/wireless.h>
+ #include <net/cfg80211.h>
++#include <linux/leds.h>
+ #include <linux/timex.h>
+ #include <linux/types.h>
+ #include <linux/irqreturn.h>
+@@ -1062,6 +1063,13 @@
+ 	u32 max_ampdu_size;
+ 	u8 multicast_to_unicast;
+ 	s32 cqm_rssi_thold;
++#if IS_REACHABLE(CONFIG_LEDS_CLASS)
++	struct led_classdev led_cdev;
++	char led_name[32];
++	spinlock_t led_lock;
++	bool led_registered;
++	bool led_on;
++#endif
+ };
+ 
+ #define wil_to_wiphy(i) (i->wiphy)
+@@ -1445,4 +1453,13 @@
+ void wil_clear_fw_log_addr(struct wil6210_priv *wil);
+ int wmi_set_cqm_rssi_config(struct wil6210_priv *wil,
+ 			    s32 rssi_thold, u32 rssi_hyst);
++#if IS_REACHABLE(CONFIG_LEDS_CLASS)
++void wil_led_register(struct wil6210_priv *wil);
++void wil_led_unregister(struct wil6210_priv *wil);
++void wil_led_hw_sync(struct wil6210_priv *wil);
++#else
++static inline void wil_led_register(struct wil6210_priv *wil) {}
++static inline void wil_led_unregister(struct wil6210_priv *wil) {}
++static inline void wil_led_hw_sync(struct wil6210_priv *wil) {}
++#endif
+ #endif /* __WIL6210_H__ */
+--- a/drivers/net/wireless/ath/wil6210/main.c
++++ b/drivers/net/wireless/ath/wil6210/main.c
+@@ -1787,6 +1787,8 @@
+ 		}
+ 	}
+ 
++	wil_led_hw_sync(wil);
++
+ 	return rc;
+ 
+ out:
+@@ -2011,3 +2013,92 @@
+ 	else
+ 		wil_init_txrx_ops_legacy_dma(wil);
+ }
++
++#if IS_REACHABLE(CONFIG_LEDS_CLASS)
++/* Sparrow B0 RGF_USER GPIO7 / LED2 direct register control */
++#define RGF_SPARROW_LED_MUX		(0x880284)
++#define RGF_SPARROW_LED_MUX_OFF		(0x00000600)
++#define RGF_SPARROW_LED_MODE		(0x880294)
++#define RGF_SPARROW_LED_MODE_OFF	BIT(0)
++#define RGF_SPARROW_GPIO_OE		(0x880b6c)
++#define RGF_SPARROW_GPIO_OUT		(0x880b7c)
++#define RGF_SPARROW_LED2_BIT		BIT(7)
++
++static void wil_sparrow_led_apply_locked(struct wil6210_priv *wil, bool on)
++{
++	if (!wil->csr || wil->hw_version != HW_VER_SPARROW_B0)
++		return;
++	if (test_bit(wil_status_suspended, wil->status) ||
++	    test_bit(wil_status_resetting, wil->status))
++		return;
++
++	if (on) {
++		wil_s(wil, RGF_SPARROW_GPIO_OE, RGF_SPARROW_LED2_BIT);
++		wil_c(wil, RGF_SPARROW_GPIO_OUT, RGF_SPARROW_LED2_BIT);
++		wil_c(wil, RGF_SPARROW_LED_MUX, RGF_SPARROW_LED_MUX_OFF);
++		wil_c(wil, RGF_SPARROW_LED_MODE, RGF_SPARROW_LED_MODE_OFF);
++	} else {
++		wil_s(wil, RGF_SPARROW_GPIO_OUT, RGF_SPARROW_LED2_BIT);
++		wil_s(wil, RGF_SPARROW_LED_MUX, RGF_SPARROW_LED_MUX_OFF);
++		wil_s(wil, RGF_SPARROW_LED_MODE, RGF_SPARROW_LED_MODE_OFF);
++	}
++}
++
++static void wil_led_brightness_set(struct led_classdev *cdev,
++				   enum led_brightness brightness)
++{
++	struct wil6210_priv *wil = container_of(cdev, struct wil6210_priv,
++						led_cdev);
++	unsigned long flags;
++
++	spin_lock_irqsave(&wil->led_lock, flags);
++	wil->led_on = (brightness != LED_OFF);
++	wil_sparrow_led_apply_locked(wil, wil->led_on);
++	spin_unlock_irqrestore(&wil->led_lock, flags);
++}
++
++void wil_led_hw_sync(struct wil6210_priv *wil)
++{
++	unsigned long flags;
++
++	if (!wil->led_registered)
++		return;
++
++	spin_lock_irqsave(&wil->led_lock, flags);
++	wil_sparrow_led_apply_locked(wil, wil->led_on);
++	spin_unlock_irqrestore(&wil->led_lock, flags);
++}
++
++void wil_led_register(struct wil6210_priv *wil)
++{
++	int rc;
++
++	if (wil->hw_version != HW_VER_SPARROW_B0)
++		return;
++
++	spin_lock_init(&wil->led_lock);
++	snprintf(wil->led_name, sizeof(wil->led_name), "wil6210-%s",
++		 wiphy_name(wil->wiphy));
++	wil->led_cdev.name = wil->led_name;
++	wil->led_cdev.max_brightness = 1;
++	wil->led_cdev.brightness = LED_OFF;
++	wil->led_cdev.brightness_set = wil_led_brightness_set;
++	wil->led_on = false;
++
++	rc = led_classdev_register(wil_to_dev(wil), &wil->led_cdev);
++	if (rc)
++		wil_err(wil, "failed to register LED %s: %d\n",
++			wil->led_name, rc);
++	else
++		wil->led_registered = true;
++}
++
++void wil_led_unregister(struct wil6210_priv *wil)
++{
++	if (!wil->led_registered)
++		return;
++
++	led_classdev_unregister(&wil->led_cdev);
++	wil->led_registered = false;
++}
++#endif
+--- a/drivers/net/wireless/ath/wil6210/netdev.c
++++ b/drivers/net/wireless/ath/wil6210/netdev.c
+@@ -482,6 +482,8 @@
+ 	if (rc < 0)
+ 		goto free_dummy;
+ 
++	wil_led_register(wil);
++
+ 	return 0;
+ 
+ free_dummy:
+@@ -553,6 +555,8 @@
+ 
+ 	wil_dbg_misc(wil, "if_remove\n");
+ 
++	wil_led_unregister(wil);
++
+ 	rtnl_lock();
+ 	wiphy_lock(wiphy);
+ 	wil_vif_remove(wil, 0);

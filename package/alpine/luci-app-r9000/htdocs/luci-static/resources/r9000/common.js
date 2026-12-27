@@ -867,8 +867,24 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 		var linfo = null;
 		var isOn = false;
 		if (ld.virtual60g) {
-			isOn = !!(r60 && r60.up && !r60.disabled && !status.leds_night_mode);
-			linfo = { brightness: isOn ? 1 : 0, trigger: 'wil6210-led2' };
+			var wkey = (r60 && r60.phy && leds['wil6210-' + r60.phy]) ? ('wil6210-' + r60.phy) : null;
+			if (!wkey) {
+				var lks = Object.keys(leds);
+				for (var wi = 0; wi < lks.length; wi++) {
+					if (lks[wi].indexOf('wil6210-') === 0) {
+						wkey = lks[wi];
+						break;
+					}
+				}
+			}
+			if (wkey && leds[wkey]) {
+				ledKey = wkey;
+				linfo = leds[wkey];
+				isOn = (linfo.brightness > 0);
+			} else {
+				isOn = !!(r60 && r60.up && !r60.disabled && !status.leds_night_mode);
+				linfo = { brightness: isOn ? 1 : 0, trigger: 'wil6210' };
+			}
 		} else {
 			for (var k = 0; k < ld.keys.length; k++) {
 				if (leds[ld.keys[k]]) {

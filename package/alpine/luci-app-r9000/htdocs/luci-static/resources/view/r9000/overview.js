@@ -329,7 +329,7 @@ function renderUsbAndLeds(status) {
 	var preferredLedOrder = [
 		'white:power', 'white:system', 'white:wan', 'white:sfp',
 		'white:wlan-1', 'white:radio', 'white:wlan-2', 'white:guest',
-		'ath10k-phy0', 'ath10k-phy1', 'ath10k-phy2',
+		'ath10k-phy0', 'ath10k-phy1', 'ath10k-phy2', 'wil6210-phy0',
 		'white:wps', 'white:usb-1', 'white:usb1', 'white:usb-2', 'white:usb2'
 	];
 	var seenLeds = {};

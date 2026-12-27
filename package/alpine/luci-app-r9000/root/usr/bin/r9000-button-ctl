@@ -116,28 +116,6 @@ action_wifi_5g() {
 	return 0
 }
 
-wigig_set_led() {
-	local state="$1" lid d
-	lid="$(cat /sys/module/wil6210/parameters/led_id 2>/dev/null)"
-	case "$lid" in
-		0|1|2) ;;
-		*) return 0 ;;
-	esac
-	if [ "$state" = "1" ] && [ -f /var/run/r9000-leds.state ]; then
-		return 0
-	fi
-	for d in /sys/kernel/debug/ieee80211/*/wil6210; do
-		[ -f "$d/led_cfg" ] || continue
-		if [ "$state" = "1" ]; then
-			echo 0 > "$d/led_polarity" 2>/dev/null || true
-			echo "10000 0 100 100 80 80" > "$d/led_blink_time" 2>/dev/null || true
-			echo 1 > "$d/led_cfg" 2>/dev/null || true
-		else
-			echo 0 > "$d/led_cfg" 2>/dev/null || true
-		fi
-	done
-}
-
 action_wifi_60g() {
 	local dev="" d band dis target=0 vif found_vif=0 vdev vdis
 	for d in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
@@ -162,7 +140,6 @@ action_wifi_60g() {
 	fi
 
 	if [ "$target" = "1" ]; then
-		wigig_set_led 0
 		uci set "wireless.${dev}.disabled=1"
 		for vif in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
 			vdev="$(uci -q get "wireless.${vif}.device")"
@@ -199,10 +176,6 @@ action_wifi_60g() {
 		logger -t r9000-button-ctl "60 GHz WiGig disabled."
 		echo "Wi-Fi 60 GHz disabled"
 	else
-		(
-			sleep 3
-			wigig_set_led 1
-		) </dev/null >/dev/null 2>&1 &
 		logger -t r9000-button-ctl "60 GHz WiGig enabled."
 		echo "Wi-Fi 60 GHz enabled"
 	fi

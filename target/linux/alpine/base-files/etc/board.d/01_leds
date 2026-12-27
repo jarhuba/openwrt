@@ -21,6 +21,7 @@ netgear,r9000)
 	ucidef_set_led_usbport "usb2" "USB 2" "white:usb-2" "usb1-port2" "usb2-port2"
 	ucidef_set_led_wlan "wlan1" "WLAN 5 GHz" "ath10k-phy1" "phy1tpt"
 	ucidef_set_led_wlan "wlan2" "WLAN 2.4 GHz" "ath10k-phy2" "phy2tpt"
+	ucidef_set_led_netdev "wlan60g" "WLAN 60 GHz" "wil6210-phy0" "phy0-ap0"
 	;;
 esac
 
