@@ -853,3 +853,108 @@ msgstr ""
 
 msgid "1×1 — Antenna 2 only (0x2, disables ANT 1, 3–4)"
 msgstr ""
+
+msgid "Antenna Blue LEDs (×4)"
+msgstr ""
+
+msgid "Amber"
+msgstr ""
+
+msgid "White"
+msgstr ""
+
+msgid "Ant LEDs"
+msgstr ""
+
+msgid "Toggle all 4 blue antenna paddle LEDs (shared PCA9554 pin 0)."
+msgstr ""
+
+msgid "Watchdog"
+msgstr ""
+
+msgid "Monitors wil6210 WMI/firmware errors and auto-recovers 60 GHz only while 60 GHz is enabled."
+msgstr ""
+
+msgid "Link-loss Watchdog"
+msgstr ""
+
+msgid "Active (monitoring)"
+msgstr ""
+
+msgid "Standby (60 GHz OFF)"
+msgstr ""
+
+msgid "Last"
+msgstr ""
+
+msgid "Blue Antenna Paddle LEDs (×4)"
+msgstr ""
+
+msgid "Night mode"
+msgstr ""
+
+msgid "Turn OFF Blue LEDs"
+msgstr ""
+
+msgid "Turn ON Blue LEDs"
+msgstr ""
+
+msgid "All 4 paddle blue LEDs are wired in parallel to one PCA9554 GPIO pin on R9000 hardware (cannot be toggled per antenna). Individual RF chains A1–A4 remain independently selectable above."
+msgstr ""
+
+msgid "Switch White & Amber Port LEDs"
+msgstr ""
+
+msgid "QCA8337 HW offload"
+msgstr ""
+
+msgid "Saved (needs new DTB)"
+msgstr ""
+
+msgid "Auto — White 1000M / Amber 100M & 10M (blink)"
+msgstr ""
+
+msgid "Steady — White 1000M / Amber 100M & 10M (no blink)"
+msgstr ""
+
+msgid "Amber only — all active links Amber (blink)"
+msgstr ""
+
+msgid "White only — all active links White (blink)"
+msgstr ""
+
+msgid "Off — disable switch port LEDs"
+msgstr ""
+
+msgid "Controls QCA8337 white (1000M) and amber (100M/10M) Ethernet port LEDs via native Linux qca8k hardware offload (saved in /etc/config/r9000)."
+msgstr ""
+
+msgid "Factory ART Calibration (board-2.bin)"
+msgstr ""
+
+msgid "Reboot required"
+msgstr ""
+
+msgid "Active (Factory ART)"
+msgstr ""
+
+msgid "Upstream default"
+msgstr ""
+
+msgid "Applying…"
+msgstr ""
+
+msgid "Restore Upstream BDF"
+msgstr ""
+
+msgid "Enable Factory ART BDF"
+msgstr ""
+
+msgid "Factory ART board-2.bin generated from NAND ART. Reboot router to load it into ath10k."
+msgstr ""
+
+msgid "Upstream ath10k board-2.bin restored. Reboot router to apply."
+msgstr ""
+
+msgid "Generates ath10k QCA9984 board-2.bin on-device from this router's own NAND ART partition (CUS239 5 GHz + CUS260 2.4 GHz, XOR-verified) with factory PA/LNA calibration tables and zero proprietary blobs in firmware."
+msgstr ""

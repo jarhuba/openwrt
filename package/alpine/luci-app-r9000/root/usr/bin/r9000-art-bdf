@@ -1,0 +1,225 @@
+#!/usr/bin/ucode
+// Build an ath10k QCA9984 board-2.bin strictly from this router's own factory
+// NAND ART partition (0x1000 = CUS239_5G / bmi-board-id=1, 0x5000 = CUS260_2G / bmi-board-id=2).
+// Contains ZERO proprietary binaries; validates length (12064 B) and 16-bit XOR checksum (0xffff).
+//
+// Usage: r9000-art-bdf {apply|restore|status}
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+'use strict';
+
+import { access, open, readfile, rename, stat, unlink } from 'fs';
+
+const FW_DIR = '/lib/firmware/ath10k/QCA9984/hw1.0';
+const BOARD_BIN = `${FW_DIR}/board-2.bin`;
+const BOARD_BAK = `${FW_DIR}/board-2.bin.upstream`;
+const BOARD_TMP = `${FW_DIR}/.board-2.bin.tmp`;
+const PENDING_FILE = '/var/run/r9000-art-bdf.pending';
+
+const BDF_LEN = 12064; // 0x2f20
+const OFF_5G = 0x1000;
+const OFF_2G = 0x5000;
+const NAME_5G = 'bus=pci,bmi-chip-id=0,bmi-board-id=1';
+const NAME_2G = 'bus=pci,bmi-chip-id=0,bmi-board-id=2';
+const EXPECTED_SIZE = 24268; // 20 + 2 * (8 + 8 + 36 + 8 + 12064)
+
+function u32le(n) {
+	return chr(
+		n & 0xff,
+		(n >> 8) & 0xff,
+		(n >> 16) & 0xff,
+		(n >> 24) & 0xff
+	);
+}
+
+function pad4(s) {
+	let rem = length(s) & 3;
+	if (rem == 0)
+		return s;
+	let pad = '';
+	for (let i = 0; i < (4 - rem); i++)
+		pad += '\x00';
+	return s + pad;
+}
+
+function build_ie(id, payload) {
+	return u32le(id) + u32le(length(payload)) + pad4(payload);
+}
+
+function find_art_mtd() {
+	let txt = readfile('/proc/mtd');
+	if (!txt)
+		return null;
+	for (let line in split(txt, '\n')) {
+		let m = match(line, /^(mtd[0-9]+):\s+[0-9a-fA-F]+\s+[0-9a-fA-F]+\s+"ART"/);
+		if (m)
+			return `/dev/${m[1]}`;
+	}
+	return null;
+}
+
+function read_art_block(dev, offset) {
+	let fd = open(dev, 'r');
+	if (!fd)
+		return null;
+	if (!fd.seek(offset, 0)) {
+		fd.close();
+		return null;
+	}
+	let data = fd.read(BDF_LEN);
+	fd.close();
+	if (!data || length(data) != BDF_LEN)
+		return null;
+
+	// Verify embedded 16-bit LE length == 0x2f20 and 16-bit XOR checksum == 0xffff
+	let hdr_len = ord(data, 0) | (ord(data, 1) << 8);
+	if (hdr_len != BDF_LEN)
+		return null;
+
+	let x = 0;
+	for (let i = 0; i < BDF_LEN; i += 2) {
+		x ^= (ord(data, i) | (ord(data, i + 1) << 8));
+	}
+	if (x != 0xffff)
+		return null;
+
+	return data;
+}
+
+function build_board2(bdf5g, bdf2g) {
+	let ie5 = build_ie(0, build_ie(0, NAME_5G) + build_ie(1, bdf5g));
+	let ie2 = build_ie(0, build_ie(0, NAME_2G) + build_ie(1, bdf2g));
+	// ATH10K_BOARD_MAGIC (17 bytes incl. NUL), padded to 20 bytes
+	return 'QCA-ATH10K-BOARD\x00\x00\x00\x00' + ie5 + ie2;
+}
+
+function write_atomic(path, tmp, content) {
+	let fd = open(tmp, 'w', 0o644);
+	if (!fd)
+		return false;
+	let nw = fd.write(content);
+	fd.close();
+	if (nw != length(content)) {
+		unlink(tmp);
+		return false;
+	}
+	if (!rename(tmp, path)) {
+		unlink(tmp);
+		return false;
+	}
+	return true;
+}
+
+function is_art_installed() {
+	let st = stat(BOARD_BIN);
+	return (st && st.size == EXPECTED_SIZE && access(BOARD_BAK));
+}
+
+function cmd_apply() {
+	let mtd = find_art_mtd();
+	if (!mtd) {
+		warn("r9000-art-bdf: ART MTD partition not found\n");
+		return 1;
+	}
+
+	let bdf5g = read_art_block(mtd, OFF_5G);
+	let bdf2g = read_art_block(mtd, OFF_2G);
+	if (!bdf5g || !bdf2g) {
+		warn(`r9000-art-bdf: invalid ART calibration blocks in ${mtd}\n`);
+		return 1;
+	}
+
+	let packed = build_board2(bdf5g, bdf2g);
+	if (length(packed) != EXPECTED_SIZE) {
+		warn("r9000-art-bdf: internal size mismatch\n");
+		return 1;
+	}
+
+	// Preserve original upstream board-2.bin once before replacing
+	if (!access(BOARD_BAK) && access(BOARD_BIN)) {
+		let orig = readfile(BOARD_BIN);
+		if (orig && length(orig) > 0 && length(orig) != EXPECTED_SIZE) {
+			if (!write_atomic(BOARD_BAK, `${BOARD_BAK}.tmp`, orig)) {
+				warn(`r9000-art-bdf: failed to back up ${BOARD_BIN}\n`);
+				return 1;
+			}
+		}
+	}
+
+	// Avoid rewriting if identical
+	let cur = readfile(BOARD_BIN);
+	if (cur == packed) {
+		print("unchanged\n");
+		return 0;
+	}
+
+	if (!write_atomic(BOARD_BIN, BOARD_TMP, packed)) {
+		warn(`r9000-art-bdf: failed to write ${BOARD_BIN}\n`);
+		return 1;
+	}
+
+	let pf = open(PENDING_FILE, 'w');
+	if (pf) {
+		pf.write("apply\n");
+		pf.close();
+	}
+	print("applied\n");
+	return 0;
+}
+
+function cmd_restore() {
+	if (!access(BOARD_BAK)) {
+		print("unchanged\n");
+		return 0;
+	}
+	let orig = readfile(BOARD_BAK);
+	if (!orig || length(orig) == 0) {
+		warn(`r9000-art-bdf: backup ${BOARD_BAK} is empty\n`);
+		return 1;
+	}
+	let cur = readfile(BOARD_BIN);
+	if (cur == orig) {
+		print("unchanged\n");
+		return 0;
+	}
+	if (!write_atomic(BOARD_BIN, BOARD_TMP, orig)) {
+		warn(`r9000-art-bdf: failed to restore ${BOARD_BIN}\n`);
+		return 1;
+	}
+	let pf = open(PENDING_FILE, 'w');
+	if (pf) {
+		pf.write("restore\n");
+		pf.close();
+	}
+	print("restored\n");
+	return 0;
+}
+
+function cmd_status() {
+	let mtd = find_art_mtd();
+	let art_ok = false;
+	if (mtd) {
+		art_ok = !!(read_art_block(mtd, OFF_5G) && read_art_block(mtd, OFF_2G));
+	}
+	let installed = is_art_installed();
+	let pending = access(PENDING_FILE) ? true : false;
+	print(sprintf('{"art_mtd":%s,"art_valid":%s,"installed":%s,"backup":%s,"reboot_required":%s}\n',
+		mtd ? `"${mtd}"` : 'null',
+		art_ok ? 'true' : 'false',
+		installed ? 'true' : 'false',
+		access(BOARD_BAK) ? 'true' : 'false',
+		pending ? 'true' : 'false'));
+	return 0;
+}
+
+let action = ARGV[0] || 'status';
+if (action == 'apply')
+	exit(cmd_apply());
+else if (action == 'restore')
+	exit(cmd_restore());
+else if (action == 'status')
+	exit(cmd_status());
+else {
+	warn("Usage: r9000-art-bdf {apply|restore|status}\n");
+	exit(1);
+}

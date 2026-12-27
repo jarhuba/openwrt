@@ -1,17 +1,38 @@
 #!/bin/sh
 # Bind native wil6210-<phy> Linux LED class device to its 60 GHz netdev (link + tx + rx)
-[ "$ACTION" = "add" ] || [ "$ACTION" = "move" ] || exit 0
-[ -f /var/run/r9000-leds.state ] && exit 0
+# and start/stop the 60 GHz WiGig link-loss watchdog automatically with the radio.
 
 case "$INTERFACE" in
 	phy*-ap*)
 		phy="${INTERFACE%%-*}"
 		led="/sys/class/leds/wil6210-${phy}"
-		[ -d "$led" ] || exit 0
-		echo netdev > "$led/trigger" 2>/dev/null || exit 0
+		;;
+	*)
+		exit 0
+		;;
+esac
+
+if [ "$ACTION" = "add" ] || [ "$ACTION" = "move" ]; then
+	[ -d "$led" ] || exit 0
+	if [ ! -f /var/run/r9000-leds.state ]; then
+		echo netdev > "$led/trigger" 2>/dev/null || true
 		echo "$INTERFACE" > "$led/device_name" 2>/dev/null || true
 		echo 1 > "$led/link" 2>/dev/null || true
 		echo 1 > "$led/tx" 2>/dev/null || true
 		echo 1 > "$led/rx" 2>/dev/null || true
-		;;
-esac
+	fi
+	if [ -x /etc/init.d/r9000-wigig-wd ] && [ "$(uci -q get r9000.wigig.watchdog)" != "0" ]; then
+		/etc/init.d/r9000-wigig-wd start >/dev/null 2>&1 &
+	fi
+elif [ "$ACTION" = "remove" ]; then
+	# Stop watchdog if 60 GHz is disabled in UCI (keep running if enabled so it detects crashes)
+	if [ -x /etc/init.d/r9000-wigig-wd ]; then
+		dev=""
+		for d in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+			[ "$(uci -q get "wireless.${d}.band")" = "60g" ] && { dev="$d"; break; }
+		done
+		if [ -n "$dev" ] && [ "$(uci -q get "wireless.${dev}.disabled")" = "1" ]; then
+			/etc/init.d/r9000-wigig-wd stop >/dev/null 2>&1 &
+		fi
+	fi
+fi

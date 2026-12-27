@@ -344,11 +344,18 @@ function renderUsbAndLeds(status) {
 		if (phy2g && lk === phy2g) return 'Wi-Fi 2.4 GHz';
 		if (phy5g && lk === phy5g) return 'Wi-Fi 5 GHz';
 		if ((phy60g && lk === phy60g) || lk.indexOf('wil6210-') === 0) return 'WiGig 60 GHz';
+		if (lk === 'blue:antenna') return _('Antenna Blue LEDs (×4)');
 		if (lk === 'white:wlan-2' || lk === 'white:guest') return _('Guest Wi-Fi');
 		if (lk === 'white:wlan-1' || lk === 'white:radio') return _('Wi-Fi Button');
 		if (lk === 'white:wps') return 'WPS';
 		if (lk === 'white:usb-1' || lk === 'white:usb1') return 'USB 1';
 		if (lk === 'white:usb-2' || lk === 'white:usb2') return 'USB 2';
+		var qm = lk.match(/^qca8k-[^:]+:[^:]+:(white|amber):(lan-[1-6]|wan)$/);
+		if (qm) {
+			var colorName = (qm[1] === 'amber') ? _('Amber') : _('White');
+			var portName = (qm[2] === 'wan') ? 'WAN PHY' : qm[2].replace('lan-', 'LAN ');
+			return portName + ' (' + colorName + ')';
+		}
 		return '';
 	}
 
@@ -360,6 +367,7 @@ function renderUsbAndLeds(status) {
 	if (phy60g) preferredLedOrder.push(phy60g);
 	preferredLedOrder = preferredLedOrder.concat([
 		'ath10k-phy2', 'ath10k-phy1', 'ath10k-phy0', 'wil6210-phy0',
+		'blue:antenna',
 		'white:wlan-2', 'white:guest', 'white:wlan-1', 'white:radio',
 		'white:wps', 'white:usb-1', 'white:usb1', 'white:usb-2', 'white:usb2'
 	]);
@@ -436,8 +444,10 @@ return view.extend({
 		var extrasHost = E('div', { 'id': 'r9000-extras-host' });
 		var smartHost = E('div', { 'id': 'r9000-smart-host' });
 		var guestBtnHost = E('span', { 'id': 'r9000-guest-btn-host' });
+		var antLedBtnHost = E('span', { 'id': 'r9000-ant-led-btn-host' });
 		var ledBtnHost = E('span', { 'id': 'r9000-led-btn-host' });
 		var ledBusy = false;
+		var antLedBusy = false;
 		var btnBusy = false;
 
 		function actionNoticeText(actionId, res) {
@@ -664,6 +674,34 @@ return view.extend({
 			dom.content(guestBtnHost, btn);
 		}
 
+		function renderAntLedButton(hwLeds, nightMode) {
+			var on = (!hwLeds || hwLeds.antenna_led_live !== false) && !nightMode;
+			var btn = E('button', {
+				'type': 'button',
+				'class': 'r9000-led-btn' + (on ? '' : ' r9000-led-btn-night'),
+				'disabled': (antLedBusy || nightMode) ? 'disabled' : null,
+				'title': _('Toggle all 4 blue antenna paddle LEDs (shared PCA9554 pin 0).'),
+				'click': function() {
+					if (antLedBusy || nightMode)
+						return;
+					antLedBusy = true;
+					renderAntLedButton(hwLeds, nightMode);
+					var curLan = (hwLeds && hwLeds.lan_led_mode) || 'auto';
+					r9000.setHwLeds(!on, curLan).then(function() {
+						return r9000.fetchAll();
+					}).then(function(data) {
+						antLedBusy = false;
+						updateView(data);
+					}).catch(function() {
+						antLedBusy = false;
+						renderAntLedButton(hwLeds, nightMode);
+					});
+				}
+			}, _('Ant LEDs') + ': ' + (on ? _('ON') : _('OFF')));
+
+			dom.content(antLedBtnHost, btn);
+		}
+
 		function renderLedButton(nightMode) {
 			var btn = E('button', {
 				'type': 'button',
@@ -700,6 +738,7 @@ return view.extend({
 			dom.content(servicesHost, renderServicesGrid(status));
 			dom.content(extrasHost, renderUsbAndLeds(status));
 			renderGuestButton(status.guest);
+			renderAntLedButton(status.hw_leds, !!status.leds_night_mode);
 			renderLedButton(!!status.leds_night_mode);
 		}
 
@@ -743,6 +782,7 @@ return view.extend({
 					]),
 					E('div', { 'class': 'r9000-hero-actions' }, [
 						guestBtnHost,
+						antLedBtnHost,
 						ledBtnHost,
 						E('div', { 'class': 'r9000-live-pill' }, [
 							E('span', { 'class': 'r9000-live-dot' }),

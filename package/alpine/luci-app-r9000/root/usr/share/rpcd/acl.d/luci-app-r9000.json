@@ -10,7 +10,7 @@
 		},
 		"write": {
 			"ubus": {
-				"luci.r9000": [ "set_leds_mode", "test_fan", "trigger_button", "set_buttons_config" ],
+				"luci.r9000": [ "set_leds_mode", "set_hw_leds", "set_wigig_watchdog", "set_art_bdf", "test_fan", "trigger_button", "set_buttons_config" ],
 				"system": [ "reboot" ]
 			},
 			"uci": [ "alpine-fan-control", "wireless", "r9000" ]

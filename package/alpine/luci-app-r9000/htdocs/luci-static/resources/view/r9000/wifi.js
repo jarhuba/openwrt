@@ -3,6 +3,7 @@
 'require form';
 'require poll';
 'require uci';
+'require ui';
 'require view';
 'require r9000.common as r9000';
 
@@ -372,7 +373,11 @@ return view.extend({
 		var m, s, o, radioSection;
 		var latestStatus = initial.status || {};
 		var wigigBusy = false;
+		var wdBusy = false;
+		var hwLedBusy = false;
+		var artBusy = false;
 		var cardsHost = E('div', { 'class': 'r9000-radio-grid', 'id': 'r9000-wifi-cards' });
+		var hwHost = E('div', { 'id': 'r9000-hw-controls' });
 
 		function getFormMask(uciName, fallbackMask) {
 			if (radioSection) {
@@ -469,32 +474,60 @@ return view.extend({
 
 					if (is60g) {
 						var enabled60 = (!r.disabled && (r.up || r.has_enabled_iface));
+						var wd = latestStatus.wigig_watchdog || { enabled: true, running: false };
+						var wdEnabled = (wd.enabled !== false);
 						cardChildren.push(E('div', { 'class': 'r9000-wigig-bar' }, [
 							E('span', { 'class': 'r9000-metric-sub' },
 								_('802.11ad 60 GHz WiGig (32-element phased array, short-range line-of-sight).')),
-							E('button', {
-								'type': 'button',
-								'class': 'btn cbi-button ' + (enabled60 ? 'cbi-button-reset' : 'cbi-button-apply'),
-								'disabled': wigigBusy ? 'disabled' : null,
-								'click': function() {
-									if (wigigBusy)
-										return;
-									wigigBusy = true;
-									renderCards();
-									r9000.triggerButton('', 'wifi_60g').then(function() {
-										return r9000.fetchAll();
-									}).then(function(data) {
-										wigigBusy = false;
-										latestStatus = data.status || {};
+							E('div', { 'class': 'r9000-hw-controls' }, [
+								E('button', {
+									'type': 'button',
+									'class': 'btn cbi-button ' + (enabled60 ? 'cbi-button-reset' : 'cbi-button-apply'),
+									'disabled': wigigBusy ? 'disabled' : null,
+									'click': function() {
+										if (wigigBusy)
+											return;
+										wigigBusy = true;
 										renderCards();
-									}).catch(function() {
-										wigigBusy = false;
+										r9000.triggerButton('', 'wifi_60g').then(function() {
+											return r9000.fetchAll();
+										}).then(function(data) {
+											wigigBusy = false;
+											latestStatus = data.status || {};
+											renderCards();
+										}).catch(function() {
+											wigigBusy = false;
+											renderCards();
+										});
+									}
+								}, wigigBusy
+									? _('Switching…')
+									: (enabled60 ? _('Disable 60 GHz WiGig') : _('Enable 60 GHz WiGig'))),
+								E('button', {
+									'type': 'button',
+									'class': 'btn cbi-button',
+									'disabled': wdBusy ? 'disabled' : null,
+									'title': _('Monitors wil6210 WMI/firmware errors and auto-recovers 60 GHz only while 60 GHz is enabled.'),
+									'click': function() {
+										if (wdBusy)
+											return;
+										wdBusy = true;
 										renderCards();
-									});
-								}
-							}, wigigBusy
-								? _('Switching…')
-								: (enabled60 ? _('Disable 60 GHz WiGig') : _('Enable 60 GHz WiGig')))
+										r9000.setWigigWatchdog(!wdEnabled).then(function() {
+											return r9000.fetchAll();
+										}).then(function(data) {
+											wdBusy = false;
+											latestStatus = data.status || {};
+											renderCards();
+										}).catch(function() {
+											wdBusy = false;
+											renderCards();
+										});
+									}
+								}, wdBusy
+									? _('Saving…')
+									: (_('Watchdog') + ': ' + (wdEnabled ? _('ON') : _('OFF'))))
+							])
 						]));
 					}
 
@@ -557,12 +590,22 @@ return view.extend({
 						]));
 					}
 
+					var wdInfo = latestStatus.wigig_watchdog || { enabled: true, running: false };
+					var wdStateText = wdInfo.running
+						? _('Active (monitoring)')
+						: (wdInfo.enabled !== false ? _('Standby (60 GHz OFF)') : _('Disabled'));
+					var wdStateCls = wdInfo.running ? 'r9000-diag-ok' : '';
+					if (wdInfo.last_recovery_reason) {
+						wdStateText += ' · ' + _('Last') + ': ' + wdInfo.last_recovery_reason;
+					}
+
 					var diagRows = is60g ? [
 						diagRow(_('Standard'), 'IEEE 802.11ad (DMG)'),
 						diagRow(_('Channel / width'), r.channel ? ('ch ' + r.channel + (r.freq ? (' · ' + r.freq + ' MHz') : '') + (r.width ? (' (' + r.width + ')') : '')) : '-'),
 						diagRow(_('MAC temperature'), r9000.formatTemp(r.temp_mc)),
 						diagRow(_('RF temperature'), r9000.formatTemp(r.radio_temp_mc)),
 						diagRow(_('Clients / Avg RSSI'), r.clients + (r.avg_signal != null ? (' (' + r.avg_signal + ' dBm)') : '')),
+						diagRow(_('Link-loss Watchdog'), wdStateText, wdStateCls),
 						diagRow(_('Hardware'), 'QCA9500 Sparrow (wil6210)')
 					] : [
 						diagRow(_('Driver TX / RX mask'), (r.tx_ant != null ? r9000.maskLabel(r.tx_ant) : '-') + ' / ' + (r.rx_ant != null ? r9000.maskLabel(r.rx_ant) : '-')),
@@ -589,6 +632,175 @@ return view.extend({
 			dom.content(cardsHost, cards.length ? cards : E('em', {}, _('No wireless radios found.')));
 		}
 
+		function confirmReboot() {
+			ui.showModal(_('Reboot Router'), [
+				E('p', {}, _('Are you sure you want to reboot Netgear Nighthawk X10 R9000 now? Active network and NAS connections will briefly disconnect.')),
+				E('div', { 'class': 'right' }, [
+					E('button', { 'type': 'button', 'class': 'btn', 'click': ui.hideModal }, _('Cancel')),
+					' ',
+					E('button', {
+						'type': 'button',
+						'class': 'btn cbi-button-negative important',
+						'click': function() {
+							ui.hideModal();
+							ui.showModal(_('Rebooting…'), [
+								E('p', { 'class': 'spinning' }, _('Waiting for device to restart…'))
+							]);
+							r9000.rebootDevice().then(function() { ui.awaitReconnect(); });
+						}
+					}, _('Reboot now'))
+				])
+			]);
+		}
+
+		function renderHwControls() {
+			var hw = latestStatus.hw_leds || { antenna_led: true, antenna_led_live: true, lan_led_mode: 'auto', has_qca8k_leds: false };
+			var art = latestStatus.art_bdf || { enabled: true, installed: false, reboot_required: false, art_present: false };
+			var night = !!latestStatus.leds_night_mode;
+			var antOn = (hw.antenna_led !== false);
+			var antLive = (hw.antenna_led_live !== false) && !night;
+			var lanMode = hw.lan_led_mode || 'auto';
+
+			var lanModes = [
+				{ v: 'auto',   label: _('Auto — White 1000M / Amber 100M & 10M (blink)') },
+				{ v: 'steady', label: _('Steady — White 1000M / Amber 100M & 10M (no blink)') },
+				{ v: 'amber',  label: _('Amber only — all active links Amber (blink)') },
+				{ v: 'white',  label: _('White only — all active links White (blink)') },
+				{ v: 'off',    label: _('Off — disable switch port LEDs') }
+			];
+			var lanOpts = [];
+			for (var li = 0; li < lanModes.length; li++) {
+				lanOpts.push(E('option', {
+					'value': lanModes[li].v,
+					'selected': lanModes[li].v === lanMode ? 'selected' : null
+				}, lanModes[li].label));
+			}
+			var lanSelect = E('select', {
+				'class': 'cbi-input-select',
+				'disabled': hwLedBusy ? 'disabled' : null,
+				'change': function(ev) {
+					if (hwLedBusy)
+						return;
+					var nextMode = ev.currentTarget.value;
+					hwLedBusy = true;
+					renderHwControls();
+					r9000.setHwLeds(antOn, nextMode).then(function() {
+						return r9000.fetchAll();
+					}).then(function(data) {
+						hwLedBusy = false;
+						latestStatus = data.status || {};
+						renderHwControls();
+					}).catch(function() {
+						hwLedBusy = false;
+						renderHwControls();
+					});
+				}
+			}, lanOpts);
+
+			var artBadgeCls = art.reboot_required
+				? 'r9000-badge-warn'
+				: (art.installed ? 'r9000-badge-ok' : 'r9000-badge-muted');
+			var artBadgeLabel = art.reboot_required
+				? _('Reboot required')
+				: (art.installed ? _('Active (Factory ART)') : _('Upstream default'));
+
+			var artButtons = [
+				E('button', {
+					'type': 'button',
+					'class': 'btn cbi-button ' + (art.enabled ? 'cbi-button-reset' : 'cbi-button-apply'),
+					'disabled': (artBusy || !art.art_present) ? 'disabled' : null,
+					'click': function() {
+						if (artBusy)
+							return;
+						artBusy = true;
+						renderHwControls();
+						r9000.setArtBdf(!art.enabled).then(function(res) {
+							if (res && res.ok) {
+								ui.addNotification(null, E('p', {}, !art.enabled
+									? _('Factory ART board-2.bin generated from NAND ART. Reboot router to load it into ath10k.')
+									: _('Upstream ath10k board-2.bin restored. Reboot router to apply.')), 'info');
+							}
+							return r9000.fetchAll();
+						}).then(function(data) {
+							artBusy = false;
+							latestStatus = data.status || {};
+							renderHwControls();
+						}).catch(function() {
+							artBusy = false;
+							renderHwControls();
+						});
+					}
+				}, artBusy
+					? _('Applying…')
+					: (art.enabled ? _('Restore Upstream BDF') : _('Enable Factory ART BDF')))
+			];
+			if (art.reboot_required) {
+				artButtons.push(E('button', {
+					'type': 'button',
+					'class': 'btn cbi-button cbi-button-negative',
+					'click': confirmReboot
+				}, _('Reboot now')));
+			}
+
+			dom.content(hwHost, E('div', { 'class': 'r9000-hw-grid' }, [
+				E('div', { 'class': 'r9000-hw-card' }, [
+					E('div', { 'class': 'r9000-hw-head' }, [
+						E('strong', {}, _('Blue Antenna Paddle LEDs (×4)')),
+						E('span', {
+							'class': 'r9000-badge ' + (antLive ? 'r9000-badge-info' : 'r9000-badge-muted')
+						}, night ? _('Night mode') : (antLive ? _('ON') : _('OFF')))
+					]),
+					E('div', { 'class': 'r9000-hw-controls' }, [
+						E('button', {
+							'type': 'button',
+							'class': 'btn cbi-button ' + (antOn ? 'cbi-button-reset' : 'cbi-button-apply'),
+							'disabled': hwLedBusy ? 'disabled' : null,
+							'click': function() {
+								if (hwLedBusy)
+									return;
+								hwLedBusy = true;
+								renderHwControls();
+								r9000.setHwLeds(!antOn, lanMode).then(function() {
+									return r9000.fetchAll();
+								}).then(function(data) {
+									hwLedBusy = false;
+									latestStatus = data.status || {};
+									renderHwControls();
+								}).catch(function() {
+									hwLedBusy = false;
+									renderHwControls();
+								});
+							}
+						}, hwLedBusy
+							? _('Saving…')
+							: (antOn ? _('Turn OFF Blue LEDs') : _('Turn ON Blue LEDs')))
+					]),
+					E('div', { 'class': 'r9000-hw-note' },
+						_('All 4 paddle blue LEDs are wired in parallel to one PCA9554 GPIO pin on R9000 hardware (cannot be toggled per antenna). Individual RF chains A1–A4 remain independently selectable above.'))
+				]),
+				E('div', { 'class': 'r9000-hw-card' }, [
+					E('div', { 'class': 'r9000-hw-head' }, [
+						E('strong', {}, _('Switch White & Amber Port LEDs')),
+						E('span', {
+							'class': 'r9000-badge ' + (hw.has_qca8k_leds ? 'r9000-badge-ok' : 'r9000-badge-info')
+						}, hw.has_qca8k_leds ? _('QCA8337 HW offload') : _('Saved (needs new DTB)'))
+					]),
+					E('div', { 'class': 'r9000-hw-controls' }, [ lanSelect ]),
+					E('div', { 'class': 'r9000-hw-note' },
+						_('Controls QCA8337 white (1000M) and amber (100M/10M) Ethernet port LEDs via native Linux qca8k hardware offload (saved in /etc/config/r9000).'))
+				]),
+				E('div', { 'class': 'r9000-hw-card' }, [
+					E('div', { 'class': 'r9000-hw-head' }, [
+						E('strong', {}, _('Factory ART Calibration (board-2.bin)')),
+						E('span', { 'class': 'r9000-badge ' + artBadgeCls }, artBadgeLabel)
+					]),
+					E('div', { 'class': 'r9000-hw-controls' }, artButtons),
+					E('div', { 'class': 'r9000-hw-note' },
+						_('Generates ath10k QCA9984 board-2.bin on-device from this router\'s own NAND ART partition (CUS239 5 GHz + CUS260 2.4 GHz, XOR-verified) with factory PA/LNA calibration tables and zero proprietary blobs in firmware.'))
+				])
+			]));
+		}
+
 		m = new form.Map(
 			'wireless',
 			_('R9000 Configuration') + ' \u2014 ' + _('Wi-Fi Repair & Antenna Control'),
@@ -599,6 +811,7 @@ return view.extend({
 		s.anonymous = true;
 		s.render = function() {
 			renderCards();
+			renderHwControls();
 
 			poll.add(function() {
 				return r9000.fetchAll().then(function(data) {
@@ -612,7 +825,8 @@ return view.extend({
 			return E('div', { 'class': 'r9000-wrap', 'style': 'margin-bottom:1rem' }, [
 				E('div', { 'class': 'r9000-alert r9000-alert-info' },
 					_('Per-antenna chainmask control (patched ath10k QCA9984): click any individual antenna (A1\u2013A4) to mask out a faulty chain without disabling healthy higher-numbered antennas (e.g. 0xd disables only ANT 2; 0xe disables only ANT 1). All changes are saved purely in UCI wireless configuration \u2014 click Restore 4\u00d74 (0xf) and Save & Apply anytime after hardware repair.')),
-				cardsHost
+				cardsHost,
+				hwHost
 			]);
 		};
 

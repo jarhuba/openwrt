@@ -23,6 +23,27 @@ var callSetLedsMode = rpc.declare({
 	expect: {}
 });
 
+var callSetHwLeds = rpc.declare({
+	object: 'luci.r9000',
+	method: 'set_hw_leds',
+	params: [ 'antenna_led', 'lan_led_mode' ],
+	expect: {}
+});
+
+var callSetWigigWatchdog = rpc.declare({
+	object: 'luci.r9000',
+	method: 'set_wigig_watchdog',
+	params: [ 'enabled' ],
+	expect: {}
+});
+
+var callSetArtBdf = rpc.declare({
+	object: 'luci.r9000',
+	method: 'set_art_bdf',
+	params: [ 'enabled' ],
+	expect: {}
+});
+
 var callTestFan = rpc.declare({
 	object: 'luci.r9000',
 	method: 'test_fan',
@@ -429,12 +450,15 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 		}
 	];
 
+	var antBlueEnabled = !status.leds_night_mode && (!status.hw_leds || status.hw_leds.antenna_led_live !== false);
+
 	for (i = 0; i < antDefs.length; i++) {
 		var a = antDefs[i];
 		var antBit = 1 << (a.idx - 1);
 		var antOn5 = !!(mask5 & antBit);
 		var antOn2 = !!(mask2 & antBit);
 		var antOn = !!(activeMask & antBit);
+		var antLedLit = antOn && antBlueEnabled;
 		var antStateStr = (antOn5 && antOn2)
 			? _('Active')
 			: (!antOn
@@ -474,7 +498,7 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 			})
 		];
 
-		if (antOn) {
+		if (antLedLit) {
 			antChildren.push(S('ellipse', {
 				cx: a.glowX, cy: a.glowY, rx: 18, ry: 54,
 				fill: 'url(#r9k-ant-blue-glow)'
@@ -493,17 +517,17 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 			antChildren.push(S('line', {
 				x1: sx0.toFixed(1), y1: sy0.toFixed(1),
 				x2: sx1.toFixed(1), y2: sy1.toFixed(1),
-				stroke: antOn ? '#38bdf8' : '#1e293b',
+				stroke: antLedLit ? '#38bdf8' : '#1e293b',
 				'stroke-width': 2.6,
 				'stroke-linecap': 'round',
-				opacity: antOn ? (1 - t0 * 0.25).toFixed(2) : '0.6'
+				opacity: antLedLit ? (1 - t0 * 0.25).toFixed(2) : '0.6'
 			}));
 		}
 		// Top-cap blue LED accent line
 		antChildren.push(S('line', {
 			x1: a.capLine[0], y1: a.capLine[1],
 			x2: a.capLine[2], y2: a.capLine[3],
-			stroke: antOn ? '#7dd3fc' : '#334155',
+			stroke: antLedLit ? '#7dd3fc' : '#334155',
 			'stroke-width': 2.2,
 			'stroke-linecap': 'round'
 		}));
@@ -707,8 +731,8 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 	}, 'USB 3.0'));
 
 	var usbSlots = [
-		{ key: 'usb1', label: 'USB 1', y: 252, edgeX: 158 },
-		{ key: 'usb2', label: 'USB 2', y: 306, edgeX: 136 }
+		{ key: 'usb2', label: 'USB 2', y: 252, edgeX: 158 },
+		{ key: 'usb1', label: 'USB 1', y: 306, edgeX: 136 }
 	];
 	for (i = 0; i < usbSlots.length; i++) {
 		var us = usbSlots[i];
@@ -1361,6 +1385,18 @@ function setLedsMode(mode) {
 	return L.resolveDefault(callSetLedsMode(mode || 'toggle'), {});
 }
 
+function setHwLeds(antennaLed, lanLedMode) {
+	return L.resolveDefault(callSetHwLeds(antennaLed, lanLedMode), { ok: false });
+}
+
+function setWigigWatchdog(enabled) {
+	return L.resolveDefault(callSetWigigWatchdog(!!enabled), { ok: false });
+}
+
+function setArtBdf(enabled) {
+	return L.resolveDefault(callSetArtBdf(!!enabled), { ok: false });
+}
+
 function testFan(rpm, duration) {
 	return L.resolveDefault(callTestFan(rpm || 3000, duration || 5), { ok: false });
 }
@@ -1404,6 +1440,9 @@ return baseclass.extend({
 	fetchAll: fetchAll,
 	fetchStorage: fetchStorage,
 	setLedsMode: setLedsMode,
+	setHwLeds: setHwLeds,
+	setWigigWatchdog: setWigigWatchdog,
+	setArtBdf: setArtBdf,
 	testFan: testFan,
 	triggerButton: triggerButton,
 	setButtonsConfig: setButtonsConfig,

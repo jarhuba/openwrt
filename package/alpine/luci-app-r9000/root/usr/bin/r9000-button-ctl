@@ -173,9 +173,11 @@ action_wifi_60g() {
 	wifi reload "$dev" >/dev/null 2>&1 || wifi up "$dev" >/dev/null 2>&1 || true
 
 	if [ "$target" = "1" ]; then
+		[ -x /etc/init.d/r9000-wigig-wd ] && /etc/init.d/r9000-wigig-wd stop >/dev/null 2>&1 || true
 		logger -t r9000-button-ctl "60 GHz WiGig disabled."
 		echo "Wi-Fi 60 GHz disabled"
 	else
+		[ -x /etc/init.d/r9000-wigig-wd ] && /etc/init.d/r9000-wigig-wd restart >/dev/null 2>&1 || true
 		logger -t r9000-button-ctl "60 GHz WiGig enabled."
 		echo "Wi-Fi 60 GHz enabled"
 	fi

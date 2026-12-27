@@ -19,7 +19,41 @@ config guest 'guest'
 	option rssi_kick '-78'
 	option led 'white:wlan-2'
 	option sync_cmd '/usr/bin/guest-wifi-ctl'
+
+config leds 'leds'
+	option antenna_led '1'
+	option lan_led_mode 'auto'
+
+config wigig 'wigig'
+	option watchdog '1'
+
+config wifi 'wifi'
+	option art_bdf '1'
 EOF
+fi
+
+# Ensure newer r9000 UCI sections exist on upgraded installations
+if [ -f /etc/config/r9000 ]; then
+	if ! uci -q get r9000.leds >/dev/null; then
+		uci batch <<'EOF'
+set r9000.leds='leds'
+set r9000.leds.antenna_led='1'
+set r9000.leds.lan_led_mode='auto'
+EOF
+	fi
+	if ! uci -q get r9000.wigig >/dev/null; then
+		uci batch <<'EOF'
+set r9000.wigig='wigig'
+set r9000.wigig.watchdog='1'
+EOF
+	fi
+	if ! uci -q get r9000.wifi >/dev/null; then
+		uci batch <<'EOF'
+set r9000.wifi='wifi'
+set r9000.wifi.art_bdf='1'
+EOF
+	fi
+	uci commit r9000 >/dev/null 2>&1 || true
 fi
 
 # Ensure unified guest-wifi-ctl wrapper exists for cross-router WPS sync
@@ -86,7 +120,11 @@ EOF
 fi
 
 # Ensure separate 5 GHz, 2.4 GHz, and 60 GHz Wi-Fi LED entries exist in /etc/config/system
+# and remove legacy led_radio (white:wlan-1) that unexpectedly lit up after 5 GHz DFS CAC
 if [ -f /etc/config/system ]; then
+	if [ "$(uci -q get system.led_radio.sysfs)" = "white:wlan-1" ]; then
+		uci delete system.led_radio >/dev/null 2>&1 || true
+	fi
 	if ! uci -q get system.led_wlan5g >/dev/null; then
 		uci batch <<'EOF'
 set system.led_wlan5g='led'
@@ -124,6 +162,13 @@ add_list system.led_wlan60g.mode='rx'
 EOF
 	fi
 	uci commit system >/dev/null 2>&1 || true
+fi
+
+# Enable hardware services & generate factory ART board-2.bin on first boot if enabled
+[ -x /etc/init.d/r9000-hw ] && /etc/init.d/r9000-hw enable >/dev/null 2>&1 || true
+[ -x /etc/init.d/r9000-wigig-wd ] && /etc/init.d/r9000-wigig-wd enable >/dev/null 2>&1 || true
+if [ "$(uci -q get r9000.wifi.art_bdf)" != "0" ] && [ -x /usr/bin/r9000-art-bdf ]; then
+	/usr/bin/r9000-art-bdf apply >/dev/null 2>&1 || true
 fi
 
 exit 0

@@ -1,8 +1,18 @@
 #!/bin/sh
-# Night-mode LED controller for Netgear Nighthawk X10 R9000 / XR700
-# Usage: r9000-led-ctl [on|off|toggle|status]
+# LED controller for Netgear Nighthawk X10 R9000 / XR700
+# Supports:
+#   - Night mode (all front/antenna/switch LEDs off/on)
+#   - Blue paddle antenna LEDs (PCA9554 pin 0: blue:antenna or GPIO fallback)
+#   - QCA8337 White + Amber LAN/WAN switch port LEDs (auto/steady/amber/white/off)
+#
+# Usage:
+#   r9000-led-ctl {on|off|toggle|status}
+#   r9000-led-ctl antenna {on|off|toggle|status}
+#   r9000-led-ctl lan {auto|steady|amber|white|off|status}
+#   r9000-led-ctl apply
 
 STATE_FILE="/var/run/r9000-leds.state"
+ANT_LED="/sys/class/leds/blue:antenna"
 
 get_active_trigger() {
 	local trig
@@ -18,11 +28,190 @@ get_active_trigger() {
 	esac
 }
 
+find_pca_antenna_gpio() {
+	local c lbl base
+	for c in /sys/class/gpio/gpiochip*; do
+		[ -d "$c" ] || continue
+		lbl="$(cat "$c/label" 2>/dev/null)"
+		case "$lbl" in
+		0-0020|*pca9554*|*pca953*)
+			base="$(cat "$c/base" 2>/dev/null)"
+			case "$base" in
+			''|*[!0-9]*) ;;
+			*) echo "$base"; return 0 ;;
+			esac
+			;;
+		esac
+	done
+	return 1
+}
+
+antenna_set() {
+	local want="$1" maxb pin gdir
+	if [ -d "$ANT_LED" ]; then
+		echo none > "$ANT_LED/trigger" 2>/dev/null || true
+		if [ "$want" = "off" ] || [ "$want" = "0" ]; then
+			echo 0 > "$ANT_LED/brightness" 2>/dev/null || true
+		else
+			maxb="$(cat "$ANT_LED/max_brightness" 2>/dev/null)"
+			case "$maxb" in ''|*[!0-9]*) maxb=255 ;; esac
+			echo "$maxb" > "$ANT_LED/brightness" 2>/dev/null || true
+		fi
+		return 0
+	fi
+
+	# Fallback for older DTB without leds-pca node: drive PCA9554 pin 0 via sysfs GPIO
+	pin="$(find_pca_antenna_gpio)" || return 1
+	gdir="/sys/class/gpio/gpio${pin}"
+	if [ ! -d "$gdir" ]; then
+		echo "$pin" > /sys/class/gpio/export 2>/dev/null || return 1
+	fi
+	echo out > "$gdir/direction" 2>/dev/null || true
+	if [ "$want" = "off" ] || [ "$want" = "0" ]; then
+		echo 0 > "$gdir/value" 2>/dev/null || true
+	else
+		echo 1 > "$gdir/value" 2>/dev/null || true
+	fi
+	return 0
+}
+
+antenna_status() {
+	local val pin gdir
+	if [ -d "$ANT_LED" ]; then
+		val="$(cat "$ANT_LED/brightness" 2>/dev/null || echo 0)"
+		[ "${val:-0}" -gt 0 ] && echo "on" || echo "off"
+		return 0
+	fi
+	pin="$(find_pca_antenna_gpio)" || { echo "unknown"; return 1; }
+	gdir="/sys/class/gpio/gpio${pin}"
+	if [ -f "$gdir/value" ]; then
+		val="$(cat "$gdir/value" 2>/dev/null || echo 1)"
+		[ "$val" = "0" ] && echo "off" || echo "on"
+		return 0
+	fi
+	# Hardware default on PCA9554 pin 0 after boot is ON unless UCI explicitly disabled it
+	val="$(uci -q get r9000.leds.antenna_led)"
+	[ "$val" = "0" ] && echo "off" || echo "on"
+	return 0
+}
+
+has_qca8k_leds() {
+	local d
+	for d in /sys/class/leds/qca8k-*; do
+		[ -d "$d" ] && return 0
+	done
+	return 1
+}
+
+qca8k_led_netdev_name() {
+	local name="$1"
+	case "$name" in
+	*:lan-1) echo "lan1" ;;
+	*:lan-2) echo "lan2" ;;
+	*:lan-3) echo "lan3" ;;
+	*:lan-4) echo "lan4" ;;
+	*:lan-5) echo "lan5" ;;
+	*:lan-6) echo "lan6" ;;
+	*:wan)   echo "wan" ;;
+	*)       echo "" ;;
+	esac
+}
+
+qca8k_set_hw_netdev() {
+	local dir="$1" dev="$2" l10="$3" l100="$4" l1000="$5" tx="$6" rx="$7"
+	echo netdev > "$dir/trigger" 2>/dev/null || return 1
+	[ -n "$dev" ] && [ -w "$dir/device_name" ] && echo "$dev" > "$dir/device_name" 2>/dev/null || true
+	# Clear generic link so qca8k_parse_netdev() engages 100% hardware offload
+	[ -w "$dir/link" ] && echo 0 > "$dir/link" 2>/dev/null || true
+	[ -w "$dir/link_10" ] && echo "$l10" > "$dir/link_10" 2>/dev/null || true
+	[ -w "$dir/link_100" ] && echo "$l100" > "$dir/link_100" 2>/dev/null || true
+	[ -w "$dir/link_1000" ] && echo "$l1000" > "$dir/link_1000" 2>/dev/null || true
+	[ -w "$dir/tx" ] && echo "$tx" > "$dir/tx" 2>/dev/null || true
+	[ -w "$dir/rx" ] && echo "$rx" > "$dir/rx" 2>/dev/null || true
+	return 0
+}
+
+lan_leds_set() {
+	local mode="$1" d name dev is_amber=0
+	has_qca8k_leds || return 0
+
+	case "$mode" in
+	auto|steady|amber|white|off) ;;
+	*) mode="auto" ;;
+	esac
+
+	for d in /sys/class/leds/qca8k-*; do
+		[ -d "$d" ] || continue
+		name="${d##*/}"
+		dev="$(qca8k_led_netdev_name "$name")"
+		case "$name" in
+		*:amber:*) is_amber=1 ;;
+		*)         is_amber=0 ;;
+		esac
+
+		case "$mode" in
+		auto)
+			if [ "$is_amber" = "1" ]; then
+				qca8k_set_hw_netdev "$d" "$dev" 1 1 0 1 1
+			else
+				qca8k_set_hw_netdev "$d" "$dev" 0 0 1 1 1
+			fi
+			;;
+		steady)
+			if [ "$is_amber" = "1" ]; then
+				qca8k_set_hw_netdev "$d" "$dev" 1 1 0 0 0
+			else
+				qca8k_set_hw_netdev "$d" "$dev" 0 0 1 0 0
+			fi
+			;;
+		amber)
+			if [ "$is_amber" = "1" ]; then
+				qca8k_set_hw_netdev "$d" "$dev" 1 1 1 1 1
+			else
+				echo none > "$d/trigger" 2>/dev/null || true
+				echo 0 > "$d/brightness" 2>/dev/null || true
+			fi
+			;;
+		white)
+			if [ "$is_amber" = "1" ]; then
+				echo none > "$d/trigger" 2>/dev/null || true
+				echo 0 > "$d/brightness" 2>/dev/null || true
+			else
+				qca8k_set_hw_netdev "$d" "$dev" 1 1 1 1 1
+			fi
+			;;
+		off)
+			echo none > "$d/trigger" 2>/dev/null || true
+			echo 0 > "$d/brightness" 2>/dev/null || true
+			;;
+		esac
+	done
+	return 0
+}
+
+apply_uci_config() {
+	[ -f "$STATE_FILE" ] && return 0
+
+	local ant_cfg lan_cfg
+	ant_cfg="$(uci -q get r9000.leds.antenna_led)"
+	lan_cfg="$(uci -q get r9000.leds.lan_led_mode)"
+	[ -n "$ant_cfg" ] || ant_cfg="1"
+	[ -n "$lan_cfg" ] || lan_cfg="auto"
+
+	if [ "$ant_cfg" = "0" ]; then
+		antenna_set off >/dev/null 2>&1 || true
+	else
+		antenna_set on >/dev/null 2>&1 || true
+	fi
+
+	lan_leds_set "$lan_cfg" >/dev/null 2>&1 || true
+}
+
 leds_off() {
 	local d name trig bright
 	if [ ! -f "$STATE_FILE" ]; then
 		: > "$STATE_FILE"
-		for d in /sys/class/leds/white:* /sys/class/leds/ath10k-phy* /sys/class/leds/wil6210-phy*; do
+		for d in /sys/class/leds/white:* /sys/class/leds/blue:* /sys/class/leds/amber:* /sys/class/leds/qca8k-* /sys/class/leds/ath10k-phy* /sys/class/leds/wil6210-phy*; do
 			[ -d "$d" ] || continue
 			name="${d##*/}"
 			trig="$(get_active_trigger "$d")"
@@ -31,11 +220,14 @@ leds_off() {
 		done
 	fi
 
-	for d in /sys/class/leds/white:* /sys/class/leds/ath10k-phy* /sys/class/leds/wil6210-phy*; do
+	for d in /sys/class/leds/white:* /sys/class/leds/blue:* /sys/class/leds/amber:* /sys/class/leds/qca8k-* /sys/class/leds/ath10k-phy* /sys/class/leds/wil6210-phy*; do
 		[ -d "$d" ] || continue
 		echo none > "$d/trigger" 2>/dev/null
 		echo 0 > "$d/brightness" 2>/dev/null
 	done
+
+	# Also turn off blue paddle antenna LEDs via PCA9554 GPIO fallback if blue:antenna not in sysfs
+	[ -d "$ANT_LED" ] || antenna_set off >/dev/null 2>&1 || true
 
 	logger -t r9000-led-ctl "LED night mode enabled (all LEDs off)."
 }
@@ -46,6 +238,9 @@ leds_on() {
 		while IFS='|' read -r name trig bright; do
 			d="/sys/class/leds/$name"
 			[ -d "$d" ] || continue
+			case "$name" in
+			qca8k-*|blue:antenna) continue ;;
+			esac
 			[ -n "$trig" ] && echo "$trig" > "$d/trigger" 2>/dev/null
 			if [ "$trig" = "none" ] && [ -n "$bright" ]; then
 				echo "$bright" > "$d/brightness" 2>/dev/null
@@ -54,12 +249,15 @@ leds_on() {
 		rm -f "$STATE_FILE"
 	fi
 
-	# Ensure UCI-configured LED triggers (netdev, usbport, phyXtpt) are restored
+	# Ensure UCI-configured LED triggers (netdev, usbport) are restored
 	[ -x /etc/init.d/led ] && /etc/init.d/led restart >/dev/null 2>&1
 	for d in /sys/class/leds/white:power /sys/class/leds/white:system; do
 		[ -w "$d/brightness" ] && echo 255 > "$d/brightness" 2>/dev/null
 	done
 	[ -x /usr/bin/r9000-button-ctl ] && [ -f /etc/r9000-guest.expiry ] && /usr/bin/r9000-button-ctl guest tick >/dev/null 2>&1 || true
+
+	# Re-apply antenna blue LED & QCA8337 switch LAN/WAN LED config
+	apply_uci_config
 
 	logger -t r9000-led-ctl "LED night mode disabled (LEDs restored)."
 }
@@ -85,8 +283,54 @@ status)
 		echo "on"
 	fi
 	;;
+antenna)
+	case "$2" in
+	on|1)
+		antenna_set on
+		;;
+	off|0)
+		antenna_set off
+		;;
+	toggle)
+		if [ "$(antenna_status)" = "on" ]; then
+			antenna_set off
+		else
+			antenna_set on
+		fi
+		;;
+	status|'')
+		antenna_status
+		;;
+	*)
+		echo "Usage: $0 antenna {on|off|toggle|status}" >&2
+		exit 1
+		;;
+	esac
+	;;
+lan)
+	case "$2" in
+	auto|steady|amber|white|off)
+		lan_leds_set "$2"
+		;;
+	status|'')
+		if has_qca8k_leds; then
+			val="$(uci -q get r9000.leds.lan_led_mode)"
+			echo "${val:-auto}"
+		else
+			echo "unsupported"
+		fi
+		;;
+	*)
+		echo "Usage: $0 lan {auto|steady|amber|white|off|status}" >&2
+		exit 1
+		;;
+	esac
+	;;
+apply)
+	apply_uci_config
+	;;
 *)
-	echo "Usage: $0 {on|off|toggle|status}" >&2
+	echo "Usage: $0 {on|off|toggle|status|antenna|lan|apply}" >&2
 	exit 1
 	;;
 esac

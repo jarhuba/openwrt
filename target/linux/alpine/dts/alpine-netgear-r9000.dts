@@ -162,6 +162,27 @@
 					label = "lan6";
 					phy-mode = "internal";
 					phy-handle = <&switch1_phy1>;
+
+					leds {
+						#address-cells = <1>;
+						#size-cells = <0>;
+
+						led@0 {
+							reg = <0>;
+							color = <LED_COLOR_ID_WHITE>;
+							function = LED_FUNCTION_LAN;
+							function-enumerator = <6>;
+							default-state = "keep";
+						};
+
+						led@1 {
+							reg = <1>;
+							color = <LED_COLOR_ID_AMBER>;
+							function = LED_FUNCTION_LAN;
+							function-enumerator = <6>;
+							default-state = "keep";
+						};
+					};
 				};
 
 				port@2 {
@@ -169,6 +190,27 @@
 					label = "lan5";
 					phy-mode = "internal";
 					phy-handle = <&switch1_phy2>;
+
+					leds {
+						#address-cells = <1>;
+						#size-cells = <0>;
+
+						led@0 {
+							reg = <0>;
+							color = <LED_COLOR_ID_WHITE>;
+							function = LED_FUNCTION_LAN;
+							function-enumerator = <5>;
+							default-state = "keep";
+						};
+
+						led@1 {
+							reg = <1>;
+							color = <LED_COLOR_ID_AMBER>;
+							function = LED_FUNCTION_LAN;
+							function-enumerator = <5>;
+							default-state = "keep";
+						};
+					};
 				};
 
 				port@3 {
@@ -176,6 +218,27 @@
 					label = "lan4";
 					phy-mode = "internal";
 					phy-handle = <&switch1_phy3>;
+
+					leds {
+						#address-cells = <1>;
+						#size-cells = <0>;
+
+						led@0 {
+							reg = <0>;
+							color = <LED_COLOR_ID_WHITE>;
+							function = LED_FUNCTION_LAN;
+							function-enumerator = <4>;
+							default-state = "keep";
+						};
+
+						led@1 {
+							reg = <1>;
+							color = <LED_COLOR_ID_AMBER>;
+							function = LED_FUNCTION_LAN;
+							function-enumerator = <4>;
+							default-state = "keep";
+						};
+					};
 				};
 
 				port@4 {
@@ -183,6 +246,27 @@
 					label = "lan3";
 					phy-mode = "internal";
 					phy-handle = <&switch1_phy4>;
+
+					leds {
+						#address-cells = <1>;
+						#size-cells = <0>;
+
+						led@0 {
+							reg = <0>;
+							color = <LED_COLOR_ID_WHITE>;
+							function = LED_FUNCTION_LAN;
+							function-enumerator = <3>;
+							default-state = "keep";
+						};
+
+						led@1 {
+							reg = <1>;
+							color = <LED_COLOR_ID_AMBER>;
+							function = LED_FUNCTION_LAN;
+							function-enumerator = <3>;
+							default-state = "keep";
+						};
+					};
 				};
 			};
 
@@ -254,6 +338,27 @@
 				label = "lan2";
 				phy-mode = "internal";
 				phy-handle = <&switch0_phy1>;
+
+				leds {
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					led@0 {
+						reg = <0>;
+						color = <LED_COLOR_ID_WHITE>;
+						function = LED_FUNCTION_LAN;
+						function-enumerator = <2>;
+						default-state = "keep";
+					};
+
+					led@1 {
+						reg = <1>;
+						color = <LED_COLOR_ID_AMBER>;
+						function = LED_FUNCTION_LAN;
+						function-enumerator = <2>;
+						default-state = "keep";
+					};
+				};
 			};
 
 			port@2 {
@@ -261,6 +366,27 @@
 				label = "lan1";
 				phy-mode = "internal";
 				phy-handle = <&switch0_phy2>;
+
+				leds {
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					led@0 {
+						reg = <0>;
+						color = <LED_COLOR_ID_WHITE>;
+						function = LED_FUNCTION_LAN;
+						function-enumerator = <1>;
+						default-state = "keep";
+					};
+
+					led@1 {
+						reg = <1>;
+						color = <LED_COLOR_ID_AMBER>;
+						function = LED_FUNCTION_LAN;
+						function-enumerator = <1>;
+						default-state = "keep";
+					};
+				};
 			};
 
 			port@3 {
@@ -268,6 +394,25 @@
 				label = "wan";
 				phy-mode = "internal";
 				phy-handle = <&switch0_phy3>;
+
+				leds {
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					led@0 {
+						reg = <0>;
+						color = <LED_COLOR_ID_WHITE>;
+						function = LED_FUNCTION_WAN;
+						default-state = "keep";
+					};
+
+					led@1 {
+						reg = <1>;
+						color = <LED_COLOR_ID_AMBER>;
+						function = LED_FUNCTION_WAN;
+						default-state = "keep";
+					};
+				};
 			};
 
 			switch0_port6: port@6 {

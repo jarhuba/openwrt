@@ -13,3 +13,13 @@ config guest 'guest'
 	option rssi_kick '-78'
 	option led 'white:wlan-2'
 	option sync_cmd '/usr/bin/guest-wifi-ctl'
+
+config leds 'leds'
+	option antenna_led '1'
+	option lan_led_mode 'auto'
+
+config wigig 'wigig'
+	option watchdog '1'
+
+config wifi 'wifi'
+	option art_bdf '1'

@@ -1,0 +1,178 @@
+#!/bin/sh
+# 60 GHz WiGig (wil6210) link-loss & firmware hang watchdog for Netgear R9000
+# Runs ONLY while the 60 GHz radio is enabled and r9000.wigig.watchdog != 0.
+# Unlike stock Netgear 11ad_linkloss_wd.sh, tracks dmesg incrementally (never runs dmesg -c).
+
+DEV="$1"
+POLL_INTERVAL=10
+COOLDOWN_SEC=120
+DOWN_LIMIT=6
+STATE_LAST="/var/run/r9000-wigig-wd.last"
+
+find_60g_dev() {
+	local d
+	for d in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+		if [ "$(uci -q get "wireless.${d}.band")" = "60g" ]; then
+			echo "$d"
+			return 0
+		fi
+	done
+	return 1
+}
+
+wigig_should_run() {
+	local wd dis vif vdev vdis has_vif=0
+	wd="$(uci -q get r9000.wigig.watchdog)"
+	[ "$wd" = "0" ] && return 1
+
+	dis="$(uci -q get "wireless.${DEV}.disabled")"
+	[ "$dis" = "1" ] && return 1
+
+	for vif in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+		vdev="$(uci -q get "wireless.${vif}.device")"
+		[ "$vdev" = "$DEV" ] || continue
+		vdis="$(uci -q get "wireless.${vif}.disabled")"
+		if [ "$vdis" != "1" ]; then
+			has_vif=1
+			break
+		fi
+	done
+	[ "$has_vif" = "1" ]
+}
+
+find_wil_phy() {
+	local d
+	for d in /sys/class/leds/wil6210-phy*; do
+		[ -d "$d" ] || continue
+		echo "${d##*/wil6210-}"
+		return 0
+	done
+	return 1
+}
+
+get_latest_dmesg_ts() {
+	dmesg 2>/dev/null | awk '
+		/^\[[ ]*[0-9]+\.[0-9]+\]/ {
+			t = $0
+			sub(/^\[[ ]*/, "", t)
+			sub(/\].*/, "", t)
+			last = t
+		}
+		END { if (last != "") print last; else print "0.000000" }
+	'
+}
+
+[ -n "$DEV" ] || DEV="$(find_60g_dev)" || exit 0
+wigig_should_run || exit 0
+
+LAST_TS="$(get_latest_dmesg_ts)"
+LAST_RECOVER=0
+DOWN_TICKS=0
+WMI_RING_CNT=0
+WMI_PROTO_CNT=0
+
+logger -t r9000-wigig-wd "Started 60 GHz WiGig watchdog for ${DEV} (cursor ts=${LAST_TS})."
+
+while sleep "$POLL_INTERVAL"; do
+	if ! wigig_should_run; then
+		logger -t r9000-wigig-wd "60 GHz WiGig or watchdog disabled; stopping."
+		exit 0
+	fi
+
+	# Parse only new dmesg lines strictly newer than LAST_TS (non-destructive)
+	eval "$(dmesg 2>/dev/null | awk -v prev="$LAST_TS" '
+		BEGIN {
+			max_ts = prev + 0
+			max_str = prev
+			ring = 0
+			proto = 0
+			fatal = 0
+		}
+		/^\[[ ]*[0-9]+\.[0-9]+\]/ {
+			t = $0
+			sub(/^\[[ ]*/, "", t)
+			sub(/\].*/, "", t)
+			tv = t + 0
+			if (tv <= (prev + 0)) next
+			if (tv > max_ts) {
+				max_ts = tv
+				max_str = t
+			}
+			if (index($0, "wil6210") == 0 && index($0, "WMI ring full") == 0 && index($0, "proto 1 wmi 6") == 0)
+				next
+			if (index($0, "WMI ring full") > 0)
+				ring++
+			if (index($0, "proto 1 wmi 6") > 0 || index($0, "wil_wmi_call") > 0 && index($0, "timed out") > 0)
+				proto++
+			if (index($0, "Firmware error detected") > 0 ||
+			    index($0, "Notify about firmware error") > 0 ||
+			    index($0, "wil_fw_error_recovery") > 0 ||
+			    index($0, "HALP") > 0 && index($0, "timeout") > 0)
+				fatal++
+		}
+		END {
+			printf "NEW_TS=%s\nNEW_RING=%d\nNEW_PROTO=%d\nNEW_FATAL=%d\n", max_str, ring, proto, fatal
+		}
+	')"
+
+	[ -n "$NEW_TS" ] && LAST_TS="$NEW_TS"
+
+	if [ "${NEW_RING:-0}" -gt 0 ]; then
+		WMI_RING_CNT=$((WMI_RING_CNT + NEW_RING))
+	else
+		WMI_RING_CNT=0
+	fi
+
+	if [ "${NEW_PROTO:-0}" -gt 0 ]; then
+		WMI_PROTO_CNT=$((WMI_PROTO_CNT + NEW_PROTO))
+	else
+		WMI_PROTO_CNT=0
+	fi
+
+	# Check whether the 60 GHz AP netdev is UP
+	PHY="$(find_wil_phy)"
+	IF_UP=0
+	if [ -n "$PHY" ]; then
+		for iface in /sys/class/net/"${PHY}"-ap*; do
+			[ -d "$iface" ] || continue
+			if [ "$(cat "$iface/operstate" 2>/dev/null)" = "up" ]; then
+				IF_UP=1
+				break
+			fi
+		done
+	fi
+
+	if [ "$IF_UP" = "1" ]; then
+		DOWN_TICKS=0
+	else
+		DOWN_TICKS=$((DOWN_TICKS + 1))
+	fi
+
+	REASON=""
+	if [ "${NEW_FATAL:-0}" -gt 0 ]; then
+		REASON="wil6210 firmware error"
+	elif [ "$WMI_RING_CNT" -ge 5 ]; then
+		REASON="WMI ring full (${WMI_RING_CNT}x)"
+	elif [ "$WMI_PROTO_CNT" -ge 6 ]; then
+		REASON="WMI timeout / proto error (${WMI_PROTO_CNT}x)"
+	elif [ "$DOWN_TICKS" -ge "$DOWN_LIMIT" ]; then
+		REASON="60 GHz AP interface down for $((DOWN_TICKS * POLL_INTERVAL))s"
+	fi
+
+	if [ -n "$REASON" ]; then
+		NOW="$(date +%s)"
+		if [ $((NOW - LAST_RECOVER)) -ge "$COOLDOWN_SEC" ]; then
+			logger -t r9000-wigig-wd "Fault detected (${REASON}); restarting ${DEV}..."
+			printf '%s|%s\n' "$NOW" "$REASON" > "$STATE_LAST"
+			wifi down "$DEV" >/dev/null 2>&1 || true
+			sleep 2
+			wifi up "$DEV" >/dev/null 2>&1 || true
+			LAST_RECOVER="$(date +%s)"
+			LAST_TS="$(get_latest_dmesg_ts)"
+			DOWN_TICKS=0
+			WMI_RING_CNT=0
+			WMI_PROTO_CNT=0
+			logger -t r9000-wigig-wd "Recovery cycle completed for ${DEV}."
+		fi
+	fi
+done

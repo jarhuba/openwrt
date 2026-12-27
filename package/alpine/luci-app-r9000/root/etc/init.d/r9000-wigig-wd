@@ -1,0 +1,52 @@
+#!/bin/sh /etc/rc.common
+# 60 GHz WiGig (wil6210) watchdog service — runs ONLY when 60 GHz is enabled.
+
+START=96
+STOP=10
+USE_PROCD=1
+
+find_60g_dev() {
+	local d
+	for d in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+		if [ "$(uci -q get "wireless.${d}.band")" = "60g" ]; then
+			echo "$d"
+			return 0
+		fi
+	done
+	return 1
+}
+
+wigig_enabled() {
+	local dev="$1" dis vif vdev vdis has_vif=0
+	[ -n "$dev" ] || return 1
+	[ "$(uci -q get r9000.wigig.watchdog)" = "0" ] && return 1
+	dis="$(uci -q get "wireless.${dev}.disabled")"
+	[ "$dis" = "1" ] && return 1
+	for vif in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+		vdev="$(uci -q get "wireless.${vif}.device")"
+		[ "$vdev" = "$dev" ] || continue
+		vdis="$(uci -q get "wireless.${vif}.disabled")"
+		if [ "$vdis" != "1" ]; then
+			has_vif=1
+			break
+		fi
+	done
+	[ "$has_vif" = "1" ]
+}
+
+start_service() {
+	local dev
+	dev="$(find_60g_dev)" || return 0
+	wigig_enabled "$dev" || return 0
+
+	procd_open_instance wigig_wd
+	procd_set_param command /usr/bin/r9000-wigig-wd "$dev"
+	procd_set_param respawn 3600 10 5
+	procd_set_param stdout 0
+	procd_set_param stderr 0
+	procd_close_instance
+}
+
+service_triggers() {
+	procd_add_reload_trigger "r9000" "wireless"
+}

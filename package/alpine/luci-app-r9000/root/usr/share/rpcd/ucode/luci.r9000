@@ -3,7 +3,7 @@
 
 'use strict';
 
-import { access, basename, glob, lsdir, open, popen, readfile, readlink, realpath } from 'fs';
+import { access, basename, glob, lsdir, open, popen, readfile, readlink, realpath, stat } from 'fs';
 import { cursor } from 'uci';
 import { connect as ubus_connect } from 'ubus';
 import { statvfs } from 'luci.core';
@@ -11,6 +11,12 @@ import * as nl80211 from 'nl80211';
 
 const FAN_TEST_LOCK = '/var/run/r9000-fan-test.lock';
 const GUEST_EXPIRY_FILE = '/etc/r9000-guest.expiry';
+const WIGIG_WD_LAST_FILE = '/var/run/r9000-wigig-wd.last';
+const ART_BOARD_BIN = '/lib/firmware/ath10k/QCA9984/hw1.0/board-2.bin';
+const ART_BOARD_BAK = '/lib/firmware/ath10k/QCA9984/hw1.0/board-2.bin.upstream';
+const ART_PENDING_FILE = '/var/run/r9000-art-bdf.pending';
+const ART_BOARD_SIZE = 24268;
+const VALID_LAN_LED_MODES = [ 'auto', 'steady', 'amber', 'white', 'off' ];
 
 function read_trim(path) {
 	let s = readfile(path);
@@ -1048,6 +1054,135 @@ function get_buttons_config() {
 	return cfg;
 }
 
+function ensure_r9000_config() {
+	if (!access('/etc/config/r9000')) {
+		let f = open('/etc/config/r9000', 'w');
+		if (f) {
+			f.write("config buttons 'buttons'\n");
+			f.close();
+		}
+	}
+}
+
+function get_antenna_led_live(cfg_on) {
+	if (access('/sys/class/leds/blue:antenna')) {
+		return (read_int('/sys/class/leds/blue:antenna/brightness') || 0) > 0;
+	}
+	for (let c in glob('/sys/class/gpio/gpiochip*')) {
+		let lbl = read_trim(`${c}/label`) || '';
+		if (lbl == '0-0020' || match(lbl, /pca9554|pca953/i)) {
+			let base = read_int(`${c}/base`);
+			if (base != null) {
+				let val = read_int(`/sys/class/gpio/gpio${base}/value`);
+				if (val != null)
+					return val > 0;
+			}
+		}
+	}
+	return cfg_on;
+}
+
+function get_hw_leds_status() {
+	let ant_cfg = true;
+	let lan_mode = 'auto';
+
+	try {
+		let uci = cursor();
+		if (uci.load('r9000')) {
+			let s = uci.get_all('r9000', 'leds');
+			if (s) {
+				if (s.antenna_led != null)
+					ant_cfg = (s.antenna_led != '0');
+				if (s.lan_led_mode && index(VALID_LAN_LED_MODES, s.lan_led_mode) >= 0)
+					lan_mode = s.lan_led_mode;
+			}
+		}
+	} catch (e) {}
+
+	let qca_leds = glob('/sys/class/leds/qca8k-*') || [];
+	return {
+		antenna_led: ant_cfg,
+		antenna_led_live: get_antenna_led_live(ant_cfg),
+		has_blue_antenna_led: access('/sys/class/leds/blue:antenna') ? true : false,
+		lan_led_mode: lan_mode,
+		has_qca8k_leds: length(qca_leds) > 0,
+		qca8k_led_count: length(qca_leds)
+	};
+}
+
+function get_wigig_watchdog_status(ubus) {
+	let enabled = true;
+	try {
+		let uci = cursor();
+		if (uci.load('r9000')) {
+			let s = uci.get_all('r9000', 'wigig');
+			if (s && s.watchdog != null)
+				enabled = (s.watchdog != '0');
+		}
+	} catch (e) {}
+
+	let running = false;
+	if (ubus) {
+		try {
+			let svcs = ubus.call('service', 'list', { name: 'r9000-wigig-wd' }) || {};
+			let insts = svcs['r9000-wigig-wd']?.instances;
+			if (insts && type(insts) == 'object') {
+				for (let k in insts) {
+					if (insts[k]?.running) {
+						running = true;
+						break;
+					}
+				}
+			}
+		} catch (e) {}
+	}
+
+	let last_ts = null;
+	let last_reason = null;
+	let last_txt = read_trim(WIGIG_WD_LAST_FILE);
+	if (last_txt) {
+		let parts = split(last_txt, '|', 2);
+		if (length(parts) >= 1 && match(parts[0], /^[0-9]+$/))
+			last_ts = +parts[0];
+		if (length(parts) >= 2)
+			last_reason = parts[1];
+	}
+
+	return {
+		installed: access('/usr/bin/r9000-wigig-wd', 'x') ? true : false,
+		enabled,
+		running,
+		last_recovery_ts: last_ts,
+		last_recovery_reason: last_reason
+	};
+}
+
+function get_art_bdf_status() {
+	let enabled = true;
+	try {
+		let uci = cursor();
+		if (uci.load('r9000')) {
+			let s = uci.get_all('r9000', 'wifi');
+			if (s && s.art_bdf != null)
+				enabled = (s.art_bdf != '0');
+		}
+	} catch (e) {}
+
+	let mtd_txt = readfile('/proc/mtd') || '';
+	let art_present = match(mtd_txt, /"ART"/) ? true : false;
+	let st = stat(ART_BOARD_BIN);
+	let installed = (st && st.size == ART_BOARD_SIZE && access(ART_BOARD_BAK)) ? true : false;
+	let reboot_required = access(ART_PENDING_FILE) ? true : false;
+
+	return {
+		tool_available: access('/usr/bin/r9000-art-bdf', 'x') ? true : false,
+		art_present,
+		enabled,
+		installed,
+		reboot_required
+	};
+}
+
 const methods = {
 	get_status: {
 		call: function() {
@@ -1057,6 +1192,9 @@ const methods = {
 				board: read_trim('/tmp/sysinfo/model') || 'Netgear Nighthawk X10 R9000',
 				leds: get_leds(),
 				leds_night_mode: access('/var/run/r9000-leds.state') ? true : false,
+				hw_leds: get_hw_leds_status(),
+				wigig_watchdog: get_wigig_watchdog_status(ubus),
+				art_bdf: get_art_bdf_status(),
 				buttons: get_buttons_config(),
 				guest: get_guest_status(ubus),
 				ports: get_ethernet_ports(),
@@ -1216,6 +1354,96 @@ const methods = {
 				ok: true,
 				rpm,
 				duration
+			};
+		}
+	},
+
+	set_hw_leds: {
+		args: { antenna_led: true, lan_led_mode: 'auto' },
+		call: function(req) {
+			let cur = get_hw_leds_status();
+			let ant = (req.args?.antenna_led != null) ? !!req.args.antenna_led : cur.antenna_led;
+			let lan = req.args?.lan_led_mode ?? cur.lan_led_mode;
+			if (type(lan) != 'string' || index(VALID_LAN_LED_MODES, lan) < 0)
+				return { ok: false, error: 'invalid lan_led_mode' };
+
+			ensure_r9000_config();
+			let uci = cursor();
+			uci.load('r9000');
+			if (!uci.get('r9000', 'leds'))
+				uci.set('r9000', 'leds', 'leds');
+			uci.set('r9000', 'leds', 'antenna_led', ant ? '1' : '0');
+			uci.set('r9000', 'leds', 'lan_led_mode', lan);
+			uci.commit('r9000');
+
+			if (access('/usr/bin/r9000-led-ctl', 'x'))
+				system([ '/usr/bin/r9000-led-ctl', 'apply' ]);
+
+			return {
+				ok: true,
+				hw_leds: get_hw_leds_status()
+			};
+		}
+	},
+
+	set_wigig_watchdog: {
+		args: { enabled: true },
+		call: function(req) {
+			let en = (req.args?.enabled != null) ? !!req.args.enabled : true;
+
+			ensure_r9000_config();
+			let uci = cursor();
+			uci.load('r9000');
+			if (!uci.get('r9000', 'wigig'))
+				uci.set('r9000', 'wigig', 'wigig');
+			uci.set('r9000', 'wigig', 'watchdog', en ? '1' : '0');
+			uci.commit('r9000');
+
+			if (access('/etc/init.d/r9000-wigig-wd', 'x')) {
+				if (en)
+					system([ '/etc/init.d/r9000-wigig-wd', 'restart' ]);
+				else
+					system([ '/etc/init.d/r9000-wigig-wd', 'stop' ]);
+			}
+
+			let ubus = ubus_connect();
+			let wd = get_wigig_watchdog_status(ubus);
+			if (ubus)
+				ubus.disconnect();
+
+			return {
+				ok: true,
+				wigig_watchdog: wd
+			};
+		}
+	},
+
+	set_art_bdf: {
+		args: { enabled: true },
+		call: function(req) {
+			let en = (req.args?.enabled != null) ? !!req.args.enabled : true;
+
+			ensure_r9000_config();
+			let uci = cursor();
+			uci.load('r9000');
+			if (!uci.get('r9000', 'wifi'))
+				uci.set('r9000', 'wifi', 'wifi');
+			uci.set('r9000', 'wifi', 'art_bdf', en ? '1' : '0');
+			uci.commit('r9000');
+
+			let out = '';
+			if (access('/usr/bin/r9000-art-bdf', 'x')) {
+				let fd = popen(`/usr/bin/r9000-art-bdf ${en ? 'apply' : 'restore'} 2>&1`);
+				if (fd) {
+					out = trim(fd.read('all') || '');
+					fd.close();
+				}
+			}
+
+			return {
+				ok: true,
+				message: out,
+				art_bdf: get_art_bdf_status()
 			};
 		}
 	}

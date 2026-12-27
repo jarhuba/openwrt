@@ -1,0 +1,23 @@
+#!/bin/sh /etc/rc.common
+# Apply Netgear R9000 hardware LED preferences (antenna blue LED + QCA8337 switch LEDs)
+# and keep router-native ART board-2.bin synchronized with /etc/config/r9000.
+
+START=95
+
+boot() {
+	start
+}
+
+start() {
+	if [ -x /usr/bin/r9000-led-ctl ]; then
+		/usr/bin/r9000-led-ctl apply >/dev/null 2>&1 || true
+	fi
+
+	if [ -x /usr/bin/r9000-art-bdf ]; then
+		if [ "$(uci -q get r9000.wifi.art_bdf)" = "0" ]; then
+			/usr/bin/r9000-art-bdf restore >/dev/null 2>&1 || true
+		else
+			/usr/bin/r9000-art-bdf apply >/dev/null 2>&1 || true
+		fi
+	fi
+}

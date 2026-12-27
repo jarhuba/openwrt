@@ -858,3 +858,108 @@ msgstr "1×1 — Tylko Antena 3 (0x4, wyłącza ANT 1–2, 4)"
 
 msgid "1×1 — Antenna 2 only (0x2, disables ANT 1, 3–4)"
 msgstr "1×1 — Tylko Antena 2 (0x2, wyłącza ANT 1, 3–4)"
+
+msgid "Antenna Blue LEDs (×4)"
+msgstr "Niebieskie diody anten (×4)"
+
+msgid "Amber"
+msgstr "Bursztynowa"
+
+msgid "White"
+msgstr "Biała"
+
+msgid "Ant LEDs"
+msgstr "Diody anten"
+
+msgid "Toggle all 4 blue antenna paddle LEDs (shared PCA9554 pin 0)."
+msgstr "Przełącz wszystkie 4 niebieskie diody na antenach (wspólny pin 0 PCA9554)."
+
+msgid "Watchdog"
+msgstr "Watchdog"
+
+msgid "Monitors wil6210 WMI/firmware errors and auto-recovers 60 GHz only while 60 GHz is enabled."
+msgstr "Monitoruje błędy WMI/firmware wil6210 i automatycznie restartuje 60 GHz wyłącznie gdy 60 GHz jest włączone."
+
+msgid "Link-loss Watchdog"
+msgstr "Watchdog 60 GHz"
+
+msgid "Active (monitoring)"
+msgstr "Aktywny (monitoruje)"
+
+msgid "Standby (60 GHz OFF)"
+msgstr "Czuwanie (60 GHz WYŁ.)"
+
+msgid "Last"
+msgstr "Ostatnio"
+
+msgid "Blue Antenna Paddle LEDs (×4)"
+msgstr "Niebieskie diody LED anten (×4)"
+
+msgid "Night mode"
+msgstr "Tryb nocny"
+
+msgid "Turn OFF Blue LEDs"
+msgstr "Wyłącz niebieskie diody"
+
+msgid "Turn ON Blue LEDs"
+msgstr "Włącz niebieskie diody"
+
+msgid "All 4 paddle blue LEDs are wired in parallel to one PCA9554 GPIO pin on R9000 hardware (cannot be toggled per antenna). Individual RF chains A1–A4 remain independently selectable above."
+msgstr "Wszystkie 4 niebieskie diody w łopatkach anten są podłączone równolegle do jednego pinu GPIO PCA9554 na płycie R9000 (nie da się ich przełączać pojedynczo). Same tory radiowe RF A1–A4 nadal wybierasz niezależnie powyżej."
+
+msgid "Switch White & Amber Port LEDs"
+msgstr "Białe i bursztynowe diody portów LAN/WAN"
+
+msgid "QCA8337 HW offload"
+msgstr "Sprzętowy QCA8337"
+
+msgid "Saved (needs new DTB)"
+msgstr "Zapisano (wymaga nowego DTB)"
+
+msgid "Auto — White 1000M / Amber 100M & 10M (blink)"
+msgstr "Auto — Biała 1000M / Bursztynowa 100M i 10M (miga)"
+
+msgid "Steady — White 1000M / Amber 100M & 10M (no blink)"
+msgstr "Stałe — Biała 1000M / Bursztynowa 100M i 10M (bez migania)"
+
+msgid "Amber only — all active links Amber (blink)"
+msgstr "Tylko bursztynowe — wszystkie aktywne linki bursztynowe (miga)"
+
+msgid "White only — all active links White (blink)"
+msgstr "Tylko białe — wszystkie aktywne linki białe (miga)"
+
+msgid "Off — disable switch port LEDs"
+msgstr "Wyłączone — zgaś diody portów switcha"
+
+msgid "Controls QCA8337 white (1000M) and amber (100M/10M) Ethernet port LEDs via native Linux qca8k hardware offload (saved in /etc/config/r9000)."
+msgstr "Steruje białymi (1000M) i bursztynowymi (100M/10M) diodami portów Ethernet QCA8337 sprzętowo przez sterownik Linux qca8k (zapisywane w /etc/config/r9000)."
+
+msgid "Factory ART Calibration (board-2.bin)"
+msgstr "Fabryczna kalibracja ART (board-2.bin)"
+
+msgid "Reboot required"
+msgstr "Wymagany restart"
+
+msgid "Active (Factory ART)"
+msgstr "Aktywna (Fabryczny ART)"
+
+msgid "Upstream default"
+msgstr "Domyślna upstream"
+
+msgid "Applying…"
+msgstr "Zastosowywanie…"
+
+msgid "Restore Upstream BDF"
+msgstr "Przywróć domyślny BDF"
+
+msgid "Enable Factory ART BDF"
+msgstr "Włącz fabryczny ART BDF"
+
+msgid "Factory ART board-2.bin generated from NAND ART. Reboot router to load it into ath10k."
+msgstr "Wygenerowano board-2.bin z fabrycznej partycji NAND ART. Zrestartuj router, aby ath10k ją załadował."
+
+msgid "Upstream ath10k board-2.bin restored. Reboot router to apply."
+msgstr "Przywrócono domyślny plik board-2.bin z upstream. Zrestartuj router, aby zastosować."
+
+msgid "Generates ath10k QCA9984 board-2.bin on-device from this router's own NAND ART partition (CUS239 5 GHz + CUS260 2.4 GHz, XOR-verified) with factory PA/LNA calibration tables and zero proprietary blobs in firmware."
+msgstr "Generuje plik board-2.bin dla ath10k QCA9984 bezpośrednio na routerze z jego własnej partycji NAND ART (CUS239 5 GHz + CUS260 2.4 GHz, z weryfikacją XOR) — pełne fabryczne tabele PA/LNA bez binarnych blobów w firmware."
