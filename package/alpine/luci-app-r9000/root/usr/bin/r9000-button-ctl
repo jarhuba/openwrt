@@ -11,6 +11,7 @@ FAN_PREV="/var/run/r9000-fan-test.prev"
 GUEST_EXPIRY_FILE="/etc/r9000-guest.expiry"
 GUEST_SYNC_KEY="/etc/dropbear/guest_sync_ed25519"
 GUEST_CRON_TAG="# r9000-guest-tick"
+GUEST_GUARD_PID="/var/run/guest-rssi-guard.pid"
 
 find_fan_hwmon() {
 	local d name
@@ -294,6 +295,37 @@ guest_find_ifname() {
 	done
 }
 
+guest_guard_stop() {
+	local pid
+	if [ -f "$GUEST_GUARD_PID" ]; then
+		pid="$(cat "$GUEST_GUARD_PID" 2>/dev/null)"
+		[ -n "$pid" ] && kill "$pid" 2>/dev/null || true
+		rm -f "$GUEST_GUARD_PID"
+	fi
+}
+
+guest_guard_ensure() {
+	local iface ssid r_assoc r_probe r_kick pid
+	[ -x /usr/bin/guest-rssi-guard ] || return 0
+	if [ -f "$GUEST_GUARD_PID" ]; then
+		pid="$(cat "$GUEST_GUARD_PID" 2>/dev/null)"
+		if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+			return 0
+		fi
+		rm -f "$GUEST_GUARD_PID"
+	fi
+	iface="$(guest_cfg_iface)"
+	ssid="$(uci -q get "wireless.${iface}.ssid")"
+	[ -n "$ssid" ] || return 0
+	r_assoc="$(uci -q get r9000.guest.rssi_assoc)"
+	r_probe="$(uci -q get r9000.guest.rssi_probe)"
+	r_kick="$(uci -q get r9000.guest.rssi_kick)"
+	case "$r_assoc" in -[0-9]*) ;; *) r_assoc="-72" ;; esac
+	case "$r_probe" in -[0-9]*) ;; *) r_probe="-74" ;; esac
+	case "$r_kick"  in -[0-9]*) ;; *) r_kick="-78"  ;; esac
+	/usr/bin/guest-rssi-guard "$ssid" "$r_assoc" "$r_probe" "$r_kick" </dev/null >/dev/null 2>&1 &
+}
+
 guest_kick_weak_clients() {
 	local ssid ifname kick_dbm mac sig
 	ssid="$(uci -q get "wireless.$(guest_cfg_iface).ssid")"
@@ -368,6 +400,8 @@ guest_set_state() {
 		else
 			wifi reload >/dev/null 2>&1 || true
 		fi
+		guest_guard_stop
+		guest_guard_ensure
 
 		[ "$nosync" = "1" ] || guest_sync_peers on "$expiry"
 
@@ -379,6 +413,7 @@ guest_set_state() {
 		uci set "wireless.${iface}.disabled=1"
 		uci commit wireless
 		rm -f "$GUEST_EXPIRY_FILE"
+		guest_guard_stop
 		guest_set_led 0
 
 		if [ -n "$dev" ]; then
@@ -439,6 +474,7 @@ guest_cmd() {
 				return 0
 			fi
 			guest_set_led 1
+			guest_guard_ensure
 			guest_kick_weak_clients
 			return 0
 			;;

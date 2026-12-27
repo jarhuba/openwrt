@@ -1,0 +1,159 @@
+#!/usr/bin/ucode
+// Per-BSS real-time RSSI range guard (~10 m) for OpenWrt Guest Wi-Fi.
+// Enforces RSSI thresholds strictly on the guest BSS via hostapd ubus notify_response
+// and periodic nl80211 station RSSI checks, leaving main SSIDs at full range untouched.
+// Usage: guest-rssi-guard <ssid> [rssi_assoc=-72] [rssi_probe=-74] [rssi_kick=-78]
+
+'use strict';
+
+import { writefile, unlink } from 'fs';
+import { connect } from 'ubus';
+import * as nl80211 from 'nl80211';
+import * as uloop from 'uloop';
+
+const PID_FILE = '/var/run/guest-rssi-guard.pid';
+
+let ssid = ARGV[0];
+let rssi_assoc = +(ARGV[1] ?? -72);
+let rssi_probe = +(ARGV[2] ?? -74);
+let rssi_kick  = +(ARGV[3] ?? -78);
+
+if (!ssid || !length(ssid)) {
+	warn('Usage: guest-rssi-guard <ssid> [rssi_assoc] [rssi_probe] [rssi_kick]\n');
+	exit(1);
+}
+
+function to_s32(v) {
+	if (v == null)
+		return null;
+	let n = +v;
+	if (n > 2147483647)
+		n -= 4294967296;
+	return n;
+}
+
+function find_guest_ifname() {
+	let ifaces = nl80211.request(
+		nl80211.const.NL80211_CMD_GET_INTERFACE,
+		nl80211.const.NLM_F_DUMP
+	) || [];
+	for (let wif in ifaces) {
+		if (wif && wif.ssid == ssid && wif.ifname)
+			return wif.ifname;
+	}
+	return null;
+}
+
+uloop.init();
+let u = connect();
+if (!u) {
+	warn('guest-rssi-guard: failed to connect to ubus\n');
+	exit(1);
+}
+
+writefile(PID_FILE, `${getpid()}\n`);
+
+let active_if = null;
+let sub = null;
+let miss_count = 0;
+
+function detach() {
+	if (sub) {
+		try { sub.remove(); } catch (e) {}
+		sub = null;
+	}
+	active_if = null;
+}
+
+function attach(ifname) {
+	detach();
+	let obj = `hostapd.${ifname}`;
+	sub = u.subscriber((req) => {
+		let t = req.type;
+		let d = req.data || {};
+		let sig = to_s32(d.signal);
+		if (sig != null && sig < 0) {
+			if (t == 'probe' && sig < rssi_probe)
+				return 1; // drop weak probe response outside range
+			if ((t == 'auth' || t == 'assoc') && sig < rssi_assoc) {
+				system([ 'logger', '-t', 'guest-rssi-guard',
+					`Rejected weak ${t} from ${d.address || '?'} on ${ifname} (${sig} dBm < ${rssi_assoc} dBm)` ]);
+				return 1; // WLAN_STATUS_UNSPECIFIED_FAILURE
+			}
+		}
+		return 0;
+	}, () => {
+		active_if = null;
+	});
+
+	if (!sub || !sub.subscribe(obj)) {
+		detach();
+		return false;
+	}
+	u.call(obj, 'notify_response', { notify_response: 1 });
+	active_if = ifname;
+	system([ 'logger', '-t', 'guest-rssi-guard',
+		`Active on ${obj} (SSID=${ssid}, assoc>=${rssi_assoc}, probe>=${rssi_probe}, kick<${rssi_kick} dBm)` ]);
+	return true;
+}
+
+function poll_stations() {
+	let ifname = find_guest_ifname();
+	if (!ifname) {
+		miss_count++;
+		detach();
+		// Exit cleanly if guest SSID has been down for > 30s
+		if (miss_count >= 6) {
+			unlink(PID_FILE);
+			uloop.end();
+			return;
+		}
+		return;
+	}
+	miss_count = 0;
+
+	if (active_if != ifname)
+		attach(ifname);
+
+	try {
+		let stas = nl80211.request(
+			nl80211.const.NL80211_CMD_GET_STATION,
+			nl80211.const.NLM_F_DUMP,
+			{ dev: ifname }
+		) || [];
+		for (let sta in stas) {
+			let si = sta?.sta_info;
+			let mac = sta?.mac;
+			if (!si || !mac || si.signal == null)
+				continue;
+			let sig = to_s32(si.signal);
+			if (sig != null && sig < 0 && sig < rssi_kick) {
+				u.call(`hostapd.${ifname}`, 'del_client', {
+					addr: mac,
+					reason: 5,
+					deauth: true,
+					ban_time: 10000
+				});
+				system([ 'logger', '-t', 'guest-rssi-guard',
+					`Kicked out-of-range guest ${mac} on ${ifname} (${sig} dBm < ${rssi_kick} dBm)` ]);
+			}
+		}
+	} catch (e) {}
+}
+
+uloop.signal('SIGTERM', () => { detach(); unlink(PID_FILE); uloop.end(); });
+uloop.signal('SIGINT',  () => { detach(); unlink(PID_FILE); uloop.end(); });
+
+let timer;
+function schedule() {
+	poll_stations();
+	if (miss_count < 6)
+		timer = uloop.timer(5000, schedule);
+}
+
+// Initial short delay to let hostapd finish spawning BSS
+timer = uloop.timer(1500, schedule);
+uloop.run();
+detach();
+unlink(PID_FILE);
+u.disconnect();

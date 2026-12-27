@@ -444,10 +444,10 @@ function get_wil6210_temps(phy) {
 
 	let mac_mc = null;
 	let radio_mc = null;
-	let m1 = match(raw, /T_mac\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)/);
+	let m1 = match(raw, /T_mac[ \t]*=[ \t]*(-?[0-9.]+)/);
 	if (m1)
 		mac_mc = int((+m1[1]) * 1000);
-	let m2 = match(raw, /T_radio\s*=\s*(-?[0-9]+(?:\.[0-9]+)?)/);
+	let m2 = match(raw, /T_radio[ \t]*=[ \t]*(-?[0-9.]+)/);
 	if (m2)
 		radio_mc = int((+m2[1]) * 1000);
 
@@ -485,7 +485,6 @@ function get_wifi_status(sensors, ubus) {
 				let pname = w.wiphy_name || `phy${w.wiphy}`;
 				let ppath = phy_path(pname);
 				let slot = ppath ? basename(ppath) : null;
-				let wtemps = get_wil6210_temps(pname);
 				entry = {
 					wiphy: w.wiphy,
 					phy: pname,
@@ -494,8 +493,8 @@ function get_wifi_status(sensors, ubus) {
 					avail_rx: null,
 					tx_ant: null,
 					rx_ant: null,
-					temp_mc: temp_by_phy[pname] ?? (wtemps ? wtemps.mac_mc : null),
-					radio_temp_mc: wtemps ? wtemps.radio_mc : null,
+					temp_mc: temp_by_phy[pname] ?? null,
+					radio_temp_mc: null,
 					fw_stats: get_ath10k_fw_stats(pname),
 					interfaces: []
 				};
@@ -694,8 +693,19 @@ function get_wifi_status(sensors, ubus) {
 		let fws = pentry ? pentry.fw_stats : null;
 		let is_up = (primary_if != null && primary_if.freq > 0 && !dfs_cac_active && hostapd_status != 'DFS');
 		let width_str = primary_if ? primary_if.width : '';
-		if (band == '60g' && is_up && (!width_str || width_str == '20 MHz (no HT)'))
-			width_str = '2160 MHz (DMG)';
+		let temp_mc = pentry ? pentry.temp_mc : null;
+		let radio_temp_mc = pentry ? pentry.radio_temp_mc : null;
+		if (band == '60g' && is_up) {
+			if (!width_str || width_str == '20 MHz (no HT)')
+				width_str = '2160 MHz (DMG)';
+			if (pentry && temp_mc == null) {
+				let wtemps = get_wil6210_temps(pentry.phy);
+				if (wtemps) {
+					temp_mc = wtemps.mac_mc;
+					radio_temp_mc = wtemps.radio_mc;
+				}
+			}
+		}
 
 		push(radios, {
 			uci_name: name,
@@ -712,8 +722,8 @@ function get_wifi_status(sensors, ubus) {
 			avail_rx: pentry ? pentry.avail_rx : null,
 			tx_ant: pentry ? pentry.tx_ant : null,
 			rx_ant: pentry ? pentry.rx_ant : null,
-			temp_mc: pentry ? pentry.temp_mc : null,
-			radio_temp_mc: pentry ? pentry.radio_temp_mc : null,
+			temp_mc,
+			radio_temp_mc,
 			up: is_up,
 			dfs_cac_active,
 			dfs_cac_left,
