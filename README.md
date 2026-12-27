@@ -1,18 +1,55 @@
-## Netgear R9000 — OpenWrt Main (`alpine/generic` DSA, PR #24057)
+## Netgear Nighthawk X10 R9000 / XR700 — OpenWrt Main (`alpine/generic` DSA, Linux 6.18)
 
 <p align="center">
   <img src="docs/img/r9000-card.svg" alt="Netgear Nighthawk X10 R9000 LuCI Hardware Panel" width="780" />
 </p>
 
+Custom OpenWrt `main` branch for **Netgear Nighthawk X10 R9000** (and compatible **XR700**) on the **Annapurna Labs Alpine AL314** SoC (Quad-core ARMv7 Cortex-A15 @ 1.7 GHz, 1 GiB RAM, 512 MiB NAND, Linux `6.18.68`), rebased cleanly on latest OpenWrt `main` and **[PR #24057](https://github.com/openwrt/openwrt/pull/24057)**.
+
+### Key Features & Verified Hardware Support
+
+- **10G SFP+ & Dual Cascaded QCA8337 DSA Switches (`qca8k`):**
+  - 10G SFP+ (`al_eth` MSI-X quirk + 64-bit byte counters) and all 6× GbE LAN + 1× GbE WAN ports across both cascaded QCA8337 switches (`switch0` + `switch1` NULL-PHY & `dsa,member=<1 0>` fix).
+  - **14 hardware-offloaded White + Amber port LEDs** (`qca8k` `netdev` trigger with `offloaded=1`) controllable via UCI/LuCI (`auto`, `steady`, `amber`, `white`, `off`).
+- **Tri-Band Wi-Fi (`2.4 GHz` → `5 GHz` → `60 GHz` 802.11ad WiGig):**
+  - Dual `ath10k` QCA9984 (`2.4 GHz` & `5 GHz`) with hwmon thermal sensors, **per-antenna `A1–A4` chainmask control** (non-contiguous chainmask patch + HT/VHT cap refresh for hardware repair/workaround), and on-device **Factory ART `board-2.bin` builder** (`r9000-art-bdf` — extracts & XOR-verifies this unit's own `/dev/mtd2` `ART` partition with zero proprietary blobs in git).
+  - `wil6210` Sparrow B0 **60 GHz WiGig AP** (`backports-7.2` AP bring-up & boot warning fix), native Sparrow hardware LED (`led_id=2` via `led_classdev`), and on-demand **60 GHz link-loss watchdog** (`r9000-wigig-wd`, runs only while 60 GHz is enabled).
+- **Hardware Cryptographic Acceleration (`al_crypto`, PCI `0000:00:04.0`):**
+  - Full Linux `6.18` port & bugfixes (`kmod-crypto-hw-alpine`, `AutoLoad 90`) supporting 22 hardware algorithms (`AES ECB/CBC/CTR`, `3DES`, `MD5/SHA1/SHA256/SHA384/SHA512`, `HMAC`, `AEAD authenc`, `CRC32C`).
+  - Verified **182/182 bit-exact** vs CPU (`0` kernel warnings), reaching up to **848 MB/s** AES-128-CBC (**14.1×** vs CPU NEON), **859 MB/s** AES-256-CTR (**10.1×**), and **688 MB/s** 4-thread OpenSSL `AF_ALG` — see **[docs/AL-CRYPTO-BENCHMARKS.md](docs/AL-CRYPTO-BENCHMARKS.md)**.
+- **Full LED, Button & Active Cooling Control:**
+  - Native **4× blue paddle antenna LEDs** (`blue:antenna` via `leds-pca` on PCA9554), split `2.4 GHz` / `5 GHz` / `60 GHz` Wi-Fi LEDs, USB 1/2 triggers, Night Mode, and `alpine-fan-control` v2 (`g762` PWM/RPM thermal curve).
+  - Front **Wi-Fi button (left):** toggles Fan Turbo Boost (illuminates `white:wlan-1` while active); **WPS button (right):** toggles 24-hour Guest 2.4 GHz Wi-Fi with per-BSS `guest-rssi-guard` range limiter.
+- **LuCI Hardware Control Center (`luci-app-r9000`, EN + PL):**
+  - Live interactive R9000 SVG panel (ports, antennas, blue paddle LEDs, USB 1/2, SFP+, sorted `2.4 → 5 → 60 GHz` bands, fan/temps), fan curve tuning, hardware LED modes, 60 GHz watchdog, Factory ART calibration, and per-antenna Wi-Fi Repair.
+- **Included Ready-to-Use Stack (`configs/r9000.diffconfig`):**
+  - Full OpenSSL stack (`wpad-openssl`, `luci-ssl-openssl`, `libopenssl-afalg`), Argon v3.2.1 theme, USB 3.0 NAS (`ksmbd`, `minidlna`, `wsdd2`, `avahi`, `smartmontools`, `hd-idle`), B.A.T.M.A.N.-adv + `usteer` roaming, RTL-SDR `dump1090` ADS-B radar, `librespeed-go`, `ttyd`, and `luci-app-statistics`.
+
 ### Documentation & Benchmarks
 
-- 🔐 **[`al_crypto` Hardware Crypto Benchmarks (AL314, Linux 6.18)](docs/AL-CRYPTO-BENCHMARKS.md)** — bit-exact verification (182/182 vectors) and CPU NEON vs HW `tcrypt` / OpenSSL `AF_ALG` results (up to **858 MB/s / 14.1×** speedup).
+- 🔐 **[`al_crypto` Hardware Crypto Benchmarks (AL314, Linux 6.18)](docs/AL-CRYPTO-BENCHMARKS.md)** — bit-exact verification (182/182 vectors), kernel `tcrypt` & userspace OpenSSL `AF_ALG` tables, and full Linux 6.18 fix summary.
+
+### Building for Netgear R9000
+
+```bash
+./scripts/feeds update -a && ./scripts/feeds install -a
+git clone -b v3.2.1 https://github.com/jerrykuku/luci-theme-argon.git package/openwrt-packages/luci-theme-argon
+cp configs/r9000.diffconfig .config
+make defconfig
+make -j$(nproc)
+```
+
+Outputs are generated in `bin/targets/alpine/generic/`:
+- `openwrt-alpine-generic-netgear_r9000-squashfs-sysupgrade.bin` (OpenWrt `sysupgrade`)
+- `openwrt-alpine-generic-netgear_r9000-squashfs-factory.img` (stock Netgear / TFTP recovery)
+
+> **Note on 60 GHz (`wil6210`) firmware:** Proprietary firmware files (`/lib/firmware/wil6210.fw` and `wil6210.brd`) are not stored in this repository. Copy them to the router and add both paths to `/etc/sysupgrade.conf` to preserve 60 GHz support across upgrades.
 
 ### Credits & Upstream Attribution
 
 This branch builds upon **[OpenWrt (`openwrt/openwrt`)](https://github.com/openwrt/openwrt)** (`GPL-2.0`) and **[PR #24057 (`sanderpqr/openwrt`)](https://github.com/openwrt/openwrt/pull/24057)** (`alpine/generic` target + DSA support for Netgear R9000/XR700 & Check Point L-71/L-72), preserving original licenses, copyright headers, and git history from:
 - **[Sander van Deijck (`sanderpqr/openwrt`)](https://github.com/sanderpqr/openwrt)** — upstream `alpine/generic` Linux 6.18 target, `al_eth` 64-bit stats, and `qca8k` DSA integration for Netgear R9000/XR700.
-- **[Alexander Egorenkov (`egorenar/openwrt`)](https://github.com/egorenar/openwrt)** — original Netgear R9000 / Annapurna Labs Alpine DTS & kernel work.
+- **[Alexander Egorenkov (`egorenar/openwrt`)](https://github.com/egorenar/openwrt)** — original Netgear R9000 / Annapurna Labs Alpine DTS, kernel work, and Linux 6.6 `al_crypto` port (forward-ported & fixed for Linux 6.18 here).
 - **Kenneth Kasilag** (`GPL-3.0`) — original `alpine-fan-control` daemon & R9000 GPIO LED/button DTS work.
 - **[Jerry KuKu (`jerrykuku/luci-theme-argon`)](https://github.com/jerrykuku/luci-theme-argon)** (`Apache-2.0`) — Argon v3.2.1 LuCI theme.
 
