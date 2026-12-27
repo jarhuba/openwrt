@@ -154,3 +154,8 @@ CONFIG_PACKAGE_speedtest-netperf=y
 CONFIG_PACKAGE_openssh-sftp-server=y
 CONFIG_PACKAGE_nano=y
 CONFIG_PACKAGE_ustp=y
+
+# Hardware crypto engine (AL314 PCI 0000:00:04.0 al_crypto) + OpenSSL AF_ALG offload
+CONFIG_PACKAGE_kmod-crypto-hw-alpine=y
+CONFIG_PACKAGE_kmod-crypto-user=y
+CONFIG_PACKAGE_libopenssl-afalg=y
