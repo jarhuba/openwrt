@@ -40,6 +40,22 @@ action_led_night() {
 	return 1
 }
 
+fan_boost_set_led() {
+	local state="$1" dir="/sys/class/leds/white:wlan-1" maxb
+	[ -d "$dir" ] || return 0
+	if [ "$state" = "1" ] && [ -f /var/run/r9000-leds.state ]; then
+		return 0
+	fi
+	echo none > "$dir/trigger" 2>/dev/null || true
+	if [ "$state" = "1" ]; then
+		maxb="$(cat "$dir/max_brightness" 2>/dev/null)"
+		case "$maxb" in ''|*[!0-9]*) maxb=1 ;; esac
+		echo "$maxb" > "$dir/brightness" 2>/dev/null || true
+	else
+		echo 0 > "$dir/brightness" 2>/dev/null || true
+	fi
+}
+
 action_fan_boost() {
 	local dir target_file rpm dur prev pid
 	dir="$(find_fan_hwmon)" || { echo "Fan controller not found" >&2; return 1; }
@@ -57,6 +73,7 @@ action_fan_boost() {
 		esac
 		echo "$prev" > "$target_file" 2>/dev/null || true
 		rm -f "$FAN_LOCK" "$FAN_PID" "$FAN_PREV"
+		fan_boost_set_led 0
 		logger -t r9000-button-ctl "Fan boost cancelled (restored target ${prev} RPM)."
 		echo "Fan boost stopped"
 		return 0
@@ -77,10 +94,11 @@ action_fan_boost() {
 	echo "$prev" > "$FAN_PREV"
 	echo "$rpm" > "$FAN_LOCK"
 	echo "$rpm" > "$target_file" 2>/dev/null || true
+	fan_boost_set_led 1
 
 	(
 		echo "$$" > "$FAN_PID"
-		trap 'p="$(cat '"$FAN_PREV"' 2>/dev/null || echo 0)"; echo "$p" > '"$target_file"' 2>/dev/null; rm -f '"$FAN_LOCK"' '"$FAN_PID"' '"$FAN_PREV"'; exit 0' EXIT INT TERM
+		trap 'p="$(cat '"$FAN_PREV"' 2>/dev/null || echo 0)"; echo "$p" > '"$target_file"' 2>/dev/null; echo 0 > /sys/class/leds/white:wlan-1/brightness 2>/dev/null; rm -f '"$FAN_LOCK"' '"$FAN_PID"' '"$FAN_PREV"'; exit 0' EXIT INT TERM
 		sleep "$dur"
 	) </dev/null >/dev/null 2>&1 &
 

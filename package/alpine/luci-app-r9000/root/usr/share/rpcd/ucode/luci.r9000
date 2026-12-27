@@ -752,6 +752,9 @@ function get_wifi_status(sensors, ubus) {
 		});
 	});
 
+	let band_order = { '2g': 1, '5g': 2, '60g': 3 };
+	sort(radios, (a, b) => (band_order[a.band] || 9) - (band_order[b.band] || 9));
+
 	return radios;
 }
 

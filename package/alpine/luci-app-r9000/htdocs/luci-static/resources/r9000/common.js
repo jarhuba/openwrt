@@ -774,8 +774,8 @@ function renderRouterSVG(status, fanRunning, callbacks) {
 	}, 'WI-FI RF'));
 
 	var radioCards = [
-		{ radio: r5, title: '5 GHz', y: 204, edgeX: 786 },
-		{ radio: r2, title: '2.4 GHz', y: 248, edgeX: 806 }
+		{ radio: r2, title: '2.4 GHz', y: 204, edgeX: 786 },
+		{ radio: r5, title: '5 GHz',   y: 248, edgeX: 806 }
 	];
 	for (i = 0; i < radioCards.length; i++) {
 		var rc = radioCards[i];

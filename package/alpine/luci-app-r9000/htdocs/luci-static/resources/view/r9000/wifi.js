@@ -841,6 +841,14 @@ return view.extend({
 			var band = uci.get('wireless', section_id, 'band');
 			return band === '2g' || band === '5g';
 		};
+		radioSection.cfgsections = function() {
+			var rank = { '2g': 1, '5g': 2, '60g': 3 };
+			return form.TypedSection.prototype.cfgsections.call(this).sort(function(a, b) {
+				var ba = uci.get('wireless', a, 'band') || '';
+				var bb = uci.get('wireless', b, 'band') || '';
+				return (rank[ba] || 9) - (rank[bb] || 9);
+			});
+		};
 
 		o = radioSection.option(form.Flag, 'disabled', _('Disable radio'),
 			_('Cleanly disable this wireless radio (recommended if its entire RF power rail has failed).'));
