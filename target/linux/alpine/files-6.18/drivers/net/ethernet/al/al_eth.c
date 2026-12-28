@@ -38,7 +38,9 @@
 #include <linux/time.h>
 #include <linux/timer.h>
 #include <net/checksum.h>
+#include <net/dsa.h>
 #include <net/ip.h>
+#include <net/ipv6.h>
 #include <net/tcp.h>
 
 #include "al_eth.h"
@@ -595,9 +597,16 @@ static void al_eth_mdiobus_teardown(struct al_eth_adapter *adapter) {
 
 static void al_eth_tx_timeout(struct net_device *dev, unsigned int txqueue) {
   struct al_eth_adapter *adapter = netdev_priv(dev);
+  struct unit_regs __iomem *regs_base =
+      (struct unit_regs __iomem *)adapter->udma_base;
 
-  if (netif_msg_tx_err(adapter))
-    netdev_err(dev, "transmit timed out!!!!\n");
+  netdev_err(dev,
+             "transmit queue %u timed out (m2s_state=0x%08x s2m_state=0x%08x)\n",
+             txqueue, al_reg_read32(&regs_base->m2s.m2s.state),
+             al_reg_read32(&regs_base->s2m.s2m.state));
+
+  set_bit(AL_ETH_STATE_NEED_FLR, &adapter->state_flags);
+  schedule_work(&adapter->reset_task);
 }
 
 static int al_eth_change_mtu(struct net_device *dev, int new_mtu) {
@@ -639,15 +648,30 @@ static int al_eth_function_reset(struct al_eth_adapter *adapter) {
   struct al_eth_board_params params;
   int rc;
 
+  if (adapter->sw_mdio_bus)
+    mutex_lock(&adapter->sw_mdio_bus->mdio_lock);
+
   /* save board params so we restore it after reset */
   al_eth_board_params_get(adapter->mac_base, &params);
-  al_eth_mac_addr_read(adapter->ec_base, 0, adapter->mac_addr);
+  if (!is_valid_ether_addr(adapter->mac_addr))
+    al_eth_mac_addr_read(adapter->ec_base, 0, adapter->mac_addr);
   rc = al_eth_flr_rmn(&al_eth_read_pci_config, &al_eth_write_pci_config,
                       adapter->pdev, adapter->mac_base);
 
   /* restore params */
   al_eth_board_params_set(adapter->mac_base, &params);
   al_eth_mac_addr_store(adapter->ec_base, 0, adapter->mac_addr);
+
+  if (adapter->sw_mdio_bus) {
+    if (adapter->hal_adapter.mac_regs_base)
+      al_eth_mdio_config(&adapter->hal_adapter,
+                         (adapter->phy_if == AL_ETH_BOARD_PHY_IF_XMDIO)
+                             ? AL_ETH_MDIO_TYPE_CLAUSE_45
+                             : AL_ETH_MDIO_TYPE_CLAUSE_22,
+                         AL_TRUE /*shared_mdio_if*/, adapter->ref_clk_freq,
+                         adapter->mdio_freq);
+    mutex_unlock(&adapter->sw_mdio_bus->mdio_lock);
+  }
   return rc;
 }
 
@@ -898,10 +922,13 @@ static int al_eth_hw_init(struct al_eth_adapter *adapter) {
   if (rc)
     return rc;
 
+  if (adapter->sw_mdio_bus)
+    mutex_lock(&adapter->sw_mdio_bus->mdio_lock);
+
   rc = al_eth_mac_config(&adapter->hal_adapter, adapter->mac_mode);
   if (rc < 0) {
     dev_err(&adapter->pdev->dev, "%s failed to configure mac!\n", __func__);
-    return rc;
+    goto out_unlock;
   }
 
   if (((adapter->mac_mode == AL_ETH_MAC_MODE_SGMII) &&
@@ -916,7 +943,7 @@ static int al_eth_hw_init(struct al_eth_adapter *adapter) {
     if (rc) {
       dev_err(&adapter->pdev->dev, "%s failed to configure link parameters!\n",
               __func__);
-      return rc;
+      goto out_unlock;
     }
   }
 
@@ -928,10 +955,14 @@ static int al_eth_hw_init(struct al_eth_adapter *adapter) {
                           adapter->mdio_freq);
   if (rc) {
     dev_err(&adapter->pdev->dev, "%s failed at mdio config!\n", __func__);
-    return rc;
+    goto out_unlock;
   }
 
   al_eth_flow_ctrl_init(adapter);
+
+out_unlock:
+  if (adapter->sw_mdio_bus)
+    mutex_unlock(&adapter->sw_mdio_bus->mdio_lock);
 
   return rc;
 }
@@ -939,6 +970,9 @@ static int al_eth_hw_init(struct al_eth_adapter *adapter) {
 static int al_eth_udma_queues_disable_all(struct al_eth_adapter *adapter);
 
 static int al_eth_hw_stop(struct al_eth_adapter *adapter) {
+  bool aborted, need_flr;
+  int rc_q = 0, rc_stop = 0;
+
   al_eth_mac_stop(&adapter->hal_adapter);
 
   /* wait till pending rx packets written and UDMA becomes idle,
@@ -947,12 +981,25 @@ static int al_eth_hw_stop(struct al_eth_adapter *adapter) {
    */
   udelay(10);
 
-  /* disable hw queues */
-  al_eth_udma_queues_disable_all(adapter);
-  al_eth_adapter_stop(&adapter->hal_adapter);
+  aborted = (al_udma_state_get(&adapter->hal_adapter.tx_udma) == UDMA_ABORT) ||
+            (al_udma_state_get(&adapter->hal_adapter.rx_udma) == UDMA_ABORT);
+  need_flr = test_and_clear_bit(AL_ETH_STATE_NEED_FLR, &adapter->state_flags);
+
+  if (!aborted && !need_flr) {
+    /* disable hw queues */
+    rc_q = al_eth_udma_queues_disable_all(adapter);
+    rc_stop = al_eth_adapter_stop(&adapter->hal_adapter);
+  }
 
   /* disable flow ctrl to avoid pause packets*/
   al_eth_flow_ctrl_disable(adapter);
+
+  if (aborted || need_flr || rc_q || rc_stop) {
+    netdev_warn(adapter->netdev,
+                "UDMA stop requires FLR (aborted=%d req=%d rc_q=%d rc_stop=%d)\n",
+                aborted, need_flr, rc_q, rc_stop);
+    al_eth_function_reset(adapter);
+  }
 
   return 0;
 }
@@ -1007,14 +1054,20 @@ static int al_eth_udma_queue_disable(struct al_eth_adapter *adapter,
 }
 
 static int al_eth_udma_queues_disable_all(struct al_eth_adapter *adapter) {
-  int i;
+  int i, rc = 0, err;
 
-  for (i = 0; i < adapter->num_tx_queues; i++)
-    al_eth_udma_queue_disable(adapter, UDMA_TX, i);
+  for (i = 0; i < adapter->num_tx_queues; i++) {
+    err = al_eth_udma_queue_disable(adapter, UDMA_TX, i);
+    if (err && !rc)
+      rc = err;
+  }
 
-  for (i = 0; i < adapter->num_rx_queues; i++)
-    al_eth_udma_queue_disable(adapter, UDMA_RX, i);
-  return 0;
+  for (i = 0; i < adapter->num_rx_queues; i++) {
+    err = al_eth_udma_queue_disable(adapter, UDMA_RX, i);
+    if (err && !rc)
+      rc = err;
+  }
+  return rc;
 }
 
 static void al_eth_init_rings(struct al_eth_adapter *adapter) {
@@ -1419,6 +1472,9 @@ static void al_eth_free_tx_bufs(struct al_eth_adapter *adapter,
   struct al_eth_ring *tx_ring = &adapter->tx_ring[qid];
   unsigned int i;
 
+  if (!tx_ring->tx_buffer_info)
+    return;
+
   for (i = 0; i < AL_ETH_DEFAULT_TX_SW_DESCS; i++) {
     struct al_eth_tx_buffer *tx_info = &tx_ring->tx_buffer_info[i];
     struct al_buf *al_buf;
@@ -1444,6 +1500,7 @@ static void al_eth_free_tx_bufs(struct al_eth_adapter *adapter,
     }
 
     dev_kfree_skb_any(tx_info->skb);
+    tx_info->skb = NULL;
   }
   netdev_tx_reset_queue(netdev_get_tx_queue(adapter->netdev, qid));
 }
@@ -1451,7 +1508,7 @@ static void al_eth_free_tx_bufs(struct al_eth_adapter *adapter,
 static void al_eth_free_all_tx_bufs(struct al_eth_adapter *adapter) {
   int i;
 
-  for (i = 0; i < adapter->num_rx_queues; i++)
+  for (i = 0; i < adapter->num_tx_queues; i++)
     al_eth_free_tx_bufs(adapter, i);
 }
 
@@ -1472,9 +1529,11 @@ static int al_eth_tx_poll(struct napi_struct *napi, int budget) {
   unsigned int wire_pkts = 0;
   unsigned int wire_bytes = 0;
   unsigned int total_done;
+  unsigned int acked_descs = 0;
   u16 next_to_clean;
   int tx_pkt = 0;
-  total_done = al_eth_comp_tx_get(tx_ring->dma_q);
+
+  total_done = al_udma_cdesc_get_all(tx_ring->dma_q, NULL);
   dev_dbg(&adapter->pdev->dev, "tx_poll: q %d total completed descs %x\n", qid,
           total_done);
   next_to_clean = tx_ring->next_to_clean;
@@ -1488,7 +1547,8 @@ static int al_eth_tx_poll(struct napi_struct *napi, int budget) {
 
     tx_info = &tx_ring->tx_buffer_info[next_to_clean];
     /* stop if not all descriptors of the packet are completed */
-    if (tx_info->tx_descs > total_done)
+    if (unlikely(!tx_info->skb || !tx_info->tx_descs ||
+                 tx_info->tx_descs > total_done))
       break;
 
     skb = tx_info->skb;
@@ -1520,11 +1580,15 @@ static int al_eth_tx_poll(struct napi_struct *napi, int budget) {
       wire_bytes += extra * skb_tcp_all_headers(skb);
     }
     dev_dbg(&adapter->pdev->dev, "tx_poll: q %d skb %p completed\n", qid, skb);
-      dev_kfree_skb(skb);
+    dev_kfree_skb(skb);
     tx_pkt++;
     total_done -= tx_info->tx_descs;
+    acked_descs += tx_info->tx_descs;
     next_to_clean = AL_ETH_TX_RING_IDX_NEXT(tx_ring, next_to_clean);
   }
+
+  if (acked_descs)
+    al_udma_cdesc_ack(tx_ring->dma_q, acked_descs);
 
   netdev_tx_completed_queue(txq, tx_pkt, tx_bytes);
   if (wire_pkts)
@@ -1551,8 +1615,8 @@ static int al_eth_tx_poll(struct napi_struct *napi, int budget) {
   }
 
   /* all work done, exit the polling mode */
-  napi_complete(napi);
-  al_reg_write32_relaxed(tx_ring->unmask_reg_offset, tx_ring->unmask_val);
+  if (napi_complete_done(napi, 0))
+    al_reg_write32(tx_ring->unmask_reg_offset, tx_ring->unmask_val);
   return 0;
 }
 static struct sk_buff *al_eth_rx_skb(struct al_eth_adapter *adapter,
@@ -1756,11 +1820,68 @@ static int al_eth_rx_poll(struct napi_struct *napi, int budget) {
   } else if (budget > 0) {
     dev_dbg(&adapter->pdev->dev, "rx_poll: q %d done next to clean %x\n", qid,
             next_to_clean);
-    napi_complete(napi);
-    al_reg_write32_relaxed(rx_ring->unmask_reg_offset, rx_ring->unmask_val);
+    if (napi_complete_done(napi, work_done))
+      al_reg_write32(rx_ring->unmask_reg_offset, rx_ring->unmask_val);
   }
 
   return work_done;
+}
+
+static void al_eth_handle_group_d_err(struct al_eth_adapter *adapter) {
+  struct unit_regs __iomem *regs_base =
+      (struct unit_regs __iomem *)adapter->udma_base;
+  u32 cause_d, cause_m2s, cause_s2m;
+  u32 m2s_state, s2m_state;
+  bool aborted;
+
+  cause_d = al_udma_iofic_read_cause(regs_base, AL_UDMA_IOFIC_LEVEL_PRIMARY,
+                                     AL_INT_GROUP_D);
+  cause_m2s = al_udma_iofic_read_cause(
+      regs_base, AL_UDMA_IOFIC_LEVEL_SECONDARY, AL_INT_GROUP_A);
+  cause_s2m = al_udma_iofic_read_cause(
+      regs_base, AL_UDMA_IOFIC_LEVEL_SECONDARY, AL_INT_GROUP_B);
+
+  m2s_state = al_reg_read32(&regs_base->m2s.m2s.state);
+  s2m_state = al_reg_read32(&regs_base->s2m.s2m.state);
+  aborted = (al_udma_state_get(&adapter->hal_adapter.tx_udma) == UDMA_ABORT) ||
+            (al_udma_state_get(&adapter->hal_adapter.rx_udma) == UDMA_ABORT);
+
+  if (cause_d || cause_m2s || cause_s2m || aborted) {
+    netdev_err(
+        adapter->netdev,
+        "UDMA error: group_d=0x%08x m2s_cause=0x%08x s2m_cause=0x%08x "
+        "m2s_state=0x%08x s2m_state=0x%08x\n",
+        cause_d, cause_m2s, cause_s2m, m2s_state, s2m_state);
+    if (cause_m2s)
+      netdev_err(adapter->netdev, "M2S log: %08x %08x %08x %08x\n",
+                 al_reg_read32(&regs_base->m2s.m2s.log_0),
+                 al_reg_read32(&regs_base->m2s.m2s.log_1),
+                 al_reg_read32(&regs_base->m2s.m2s.log_2),
+                 al_reg_read32(&regs_base->m2s.m2s.log_3));
+    if (cause_s2m)
+      netdev_err(adapter->netdev, "S2M log: %08x %08x %08x %08x\n",
+                 al_reg_read32(&regs_base->s2m.s2m.log_0),
+                 al_reg_read32(&regs_base->s2m.s2m.log_1),
+                 al_reg_read32(&regs_base->s2m.s2m.log_2),
+                 al_reg_read32(&regs_base->s2m.s2m.log_3));
+  }
+
+  if (aborted || (cause_d & (AL_INT_GROUP_D_M2S | AL_INT_GROUP_D_S2M)) ||
+      cause_m2s || cause_s2m) {
+    if (cause_m2s)
+      al_iofic_clear_cause(
+          al_udma_iofic_reg_base_get(regs_base, AL_UDMA_IOFIC_LEVEL_SECONDARY),
+          AL_INT_GROUP_A, cause_m2s);
+    if (cause_s2m)
+      al_iofic_clear_cause(
+          al_udma_iofic_reg_base_get(regs_base, AL_UDMA_IOFIC_LEVEL_SECONDARY),
+          AL_INT_GROUP_B, cause_s2m);
+    set_bit(AL_ETH_STATE_NEED_FLR, &adapter->state_flags);
+    schedule_work(&adapter->reset_task);
+  } else if (adapter->int_mode == AL_IOFIC_MODE_MSIX_PER_Q) {
+    al_udma_iofic_unmask(regs_base, AL_UDMA_IOFIC_LEVEL_PRIMARY,
+                         AL_INT_GROUP_A, AL_INT_GROUP_A_GROUP_D_SUM);
+  }
 }
 
 /**
@@ -1779,23 +1900,8 @@ static irqreturn_t al_eth_intr_intx_all(int irq, void *data) {
   if (likely(reg))
     pr_debug("%s group A cause %x\n", __func__, reg);
 
-  if (unlikely(reg & AL_INT_GROUP_A_GROUP_D_SUM)) {
-    struct al_iofic_grp_ctrl __iomem *sec_ints_base;
-    uint32_t cause_d = al_udma_iofic_read_cause(
-        regs_base, AL_UDMA_IOFIC_LEVEL_PRIMARY, AL_INT_GROUP_D);
-
-    sec_ints_base = &regs_base->gen.interrupt_regs.secondary_iofic_ctrl[0];
-    if (cause_d) {
-      pr_debug("got interrupt from group D. cause %x\n", cause_d);
-
-      cause_d = al_iofic_read_cause(sec_ints_base, AL_INT_GROUP_A);
-      pr_debug("secondary A cause %x\n", cause_d);
-
-      cause_d = al_iofic_read_cause(sec_ints_base, AL_INT_GROUP_B);
-
-      pr_debug("secondary B cause %x\n", cause_d);
-    }
-  }
+  if (unlikely(reg & AL_INT_GROUP_A_GROUP_D_SUM))
+    al_eth_handle_group_d_err(adapter);
   if (reg & AL_INT_GROUP_A_GROUP_B_SUM) {
     uint32_t cause_b = al_udma_iofic_read_cause(
         regs_base, AL_UDMA_IOFIC_LEVEL_PRIMARY, AL_INT_GROUP_B);
@@ -1847,7 +1953,9 @@ static irqreturn_t al_eth_intr_msix_all(int irq, void *data) {
  * @data: pointer to a network interface device structure
  **/
 static irqreturn_t al_eth_intr_msix_mgmt(int irq, void *data) {
-  pr_info("got mgmt interrupt\n");
+  struct al_eth_adapter *adapter = data;
+
+  al_eth_handle_group_d_err(adapter);
   return IRQ_HANDLED;
 }
 
@@ -2132,14 +2240,13 @@ static void al_eth_interrupts_mask(struct al_eth_adapter *adapter);
 static void al_eth_disable_int_sync(struct al_eth_adapter *adapter) {
   int i;
 
-  if (!netif_running(adapter->netdev))
-    return;
-
   /* mask hw interrupts */
   al_eth_interrupts_mask(adapter);
 
-  for (i = 0; i < adapter->irq_vecs; i++)
-    synchronize_irq(adapter->irq_tbl[i].vector);
+  for (i = 0; i < adapter->irq_vecs; i++) {
+    if (adapter->irq_tbl[i].requested)
+      synchronize_irq(adapter->irq_tbl[i].vector);
+  }
 }
 
 static void al_eth_interrupts_unmask(struct al_eth_adapter *adapter) {
@@ -2458,11 +2565,16 @@ static void al_eth_restore_ethtool_params(struct al_eth_adapter *adapter) {
                            adapter->rss_ind_tbl[i]);
 }
 
+static void al_eth_set_rx_mode(struct net_device *netdev);
+
 static void al_eth_up_complete(struct al_eth_adapter *adapter) {
   al_eth_configure_int_mode(adapter);
 
   /*config rx fwd*/
   al_eth_config_rx_fwd(adapter);
+  netif_addr_lock_bh(adapter->netdev);
+  al_eth_set_rx_mode(adapter->netdev);
+  netif_addr_unlock_bh(adapter->netdev);
 
   al_eth_init_napi(adapter);
   al_eth_napi_enable_all(adapter);
@@ -2760,6 +2872,55 @@ static void al_eth_down(struct al_eth_adapter *adapter) {
   al_eth_free_all_rx_bufs(adapter);
   al_eth_free_all_tx_resources(adapter);
   al_eth_free_all_rx_resources(adapter);
+}
+
+static void al_eth_reset_task(struct work_struct *work) {
+  struct al_eth_adapter *adapter =
+      container_of(work, struct al_eth_adapter, reset_task);
+  struct net_device *netdev = adapter->netdev;
+  int rc;
+
+  rtnl_lock();
+
+  if (!netif_running(netdev) || !adapter->up)
+    goto out;
+
+  if (test_and_set_bit(AL_ETH_STATE_RESETTING, &adapter->state_flags))
+    goto out;
+
+  netdev_warn(netdev, "resetting adapter via FLR\n");
+  set_bit(AL_ETH_STATE_NEED_FLR, &adapter->state_flags);
+
+  if (adapter->use_lm)
+    cancel_delayed_work_sync(&adapter->link_status_task);
+
+  al_eth_down(adapter);
+
+  rc = al_eth_up(adapter);
+  if (rc) {
+    netdev_err(netdev, "adapter reset failed (%d)\n", rc);
+    clear_bit(AL_ETH_STATE_RESETTING, &adapter->state_flags);
+    goto out;
+  }
+
+  /* Restore carrier state after reset */
+  if (adapter->phydev) {
+    if (adapter->phydev->link)
+      netif_carrier_on(netdev);
+  } else if (adapter->use_lm) {
+    if (adapter->last_link)
+      netif_carrier_on(netdev);
+    schedule_delayed_work(&adapter->link_status_task,
+                          msecs_to_jiffies(AL_ETH_FIRST_LINK_POLL_INTERVAL));
+  } else {
+    netif_carrier_on(netdev);
+  }
+
+  clear_bit(AL_ETH_STATE_RESETTING, &adapter->state_flags);
+  netdev_info(netdev, "adapter reset complete\n");
+
+out:
+  rtnl_unlock();
 }
 
 static void al_eth_link_status_task(struct work_struct *work) {
@@ -3598,50 +3759,140 @@ static const struct ethtool_ops al_eth_ethtool_ops = {
 
 };
 
-static void al_eth_tx_csum(struct al_eth_ring *tx_ring,
-                           struct al_eth_tx_buffer *tx_info,
-                           struct al_eth_pkt *hal_pkt, struct sk_buff *skb) {
-  u32 mss = skb_shinfo(skb)->gso_size;
-  if ((skb->ip_summed == CHECKSUM_PARTIAL) || mss) {
-    struct al_eth_meta_data *meta = &tx_ring->hal_meta;
-    if (mss)
-      hal_pkt->flags |= AL_ETH_TX_FLAGS_TSO | AL_ETH_TX_FLAGS_L4_CSUM;
-    else
-      hal_pkt->flags |=
-          AL_ETH_TX_FLAGS_L4_CSUM | AL_ETH_TX_FLAGS_L4_PARTIAL_CSUM;
+static netdev_features_t al_eth_features_check(struct sk_buff *skb,
+                                               struct net_device *dev,
+                                               netdev_features_t features) {
+  features = vlan_features_check(skb, features);
 
-    switch (skb->protocol) {
-    case __constant_htons(ETH_P_IP):
-      hal_pkt->l3_proto_idx = AL_ETH_PROTO_ID_IPv4;
-      if (mss)
-        hal_pkt->flags |= AL_ETH_TX_FLAGS_IPV4_L3_CSUM;
-      if (ip_hdr(skb)->protocol == IPPROTO_TCP)
-        hal_pkt->l4_proto_idx = AL_ETH_PROTO_ID_TCP;
-      else
-        hal_pkt->l4_proto_idx = AL_ETH_PROTO_ID_UDP;
-      break;
-    case __constant_htons(ETH_P_IPV6):
-      hal_pkt->l3_proto_idx = AL_ETH_PROTO_ID_IPv6;
-      /* TODO: add support for csum offloading for ipv6 with options */
-      if (ipv6_hdr(skb)->nexthdr == IPPROTO_TCP)
-        hal_pkt->l4_proto_idx = AL_ETH_PROTO_ID_TCP;
-      else
-        hal_pkt->l4_proto_idx = AL_ETH_PROTO_ID_UDP;
-      break;
-    default:
-      break;
+  if (skb->ip_summed != CHECKSUM_PARTIAL && !skb_is_gso(skb))
+    return features;
+
+  /*
+   * Hardware TX checksum/TSO metadata expects an untagged Ethernet header
+   * and only supports plain IPv4/IPv6 TCP/UDP (no DSA tags, VLAN tags,
+   * IPv6 extension headers, ICMPv6, or tunneling).
+   */
+  if (netdev_uses_dsa(dev))
+    return features & ~(NETIF_F_CSUM_MASK | NETIF_F_GSO_MASK);
+
+  if (skb_is_gso(skb) &&
+      (skb_shinfo(skb)->gso_type &
+       ~(SKB_GSO_TCPV4 | SKB_GSO_TCP_ECN | SKB_GSO_TCPV6)))
+    features &= ~NETIF_F_GSO_MASK;
+
+  if (!skb_transport_header_was_set(skb) || skb_network_offset(skb) < 0 ||
+      skb_network_offset(skb) > 255 || skb_network_header_len(skb) <= 0 ||
+      skb_network_header_len(skb) > 255)
+    return features & ~(NETIF_F_CSUM_MASK | NETIF_F_GSO_MASK);
+
+  if (skb->protocol == htons(ETH_P_IP)) {
+    u8 proto;
+
+    if (skb_network_offset(skb) + sizeof(struct iphdr) > skb_headlen(skb))
+      return features & ~(NETIF_F_CSUM_MASK | NETIF_F_GSO_MASK);
+
+    proto = ip_hdr(skb)->protocol;
+    if (proto != IPPROTO_TCP && proto != IPPROTO_UDP)
+      features &= ~(NETIF_F_CSUM_MASK | NETIF_F_GSO_MASK);
+    else if (proto != IPPROTO_TCP)
+      features &= ~NETIF_F_GSO_MASK;
+  } else if (skb->protocol == htons(ETH_P_IPV6)) {
+    u8 nexthdr;
+
+    if (skb_network_header_len(skb) != sizeof(struct ipv6hdr) ||
+        skb_network_offset(skb) + sizeof(struct ipv6hdr) > skb_headlen(skb))
+      return features & ~(NETIF_F_CSUM_MASK | NETIF_F_GSO_MASK);
+
+    nexthdr = ipv6_hdr(skb)->nexthdr;
+    if (nexthdr != IPPROTO_TCP && nexthdr != IPPROTO_UDP)
+      features &= ~(NETIF_F_CSUM_MASK | NETIF_F_GSO_MASK);
+    else if (nexthdr != IPPROTO_TCP)
+      features &= ~NETIF_F_GSO_MASK;
+  } else {
+    features &= ~(NETIF_F_CSUM_MASK | NETIF_F_GSO_MASK);
+  }
+
+  return features;
+}
+
+static int al_eth_tx_csum(struct al_eth_ring *tx_ring,
+                          struct al_eth_tx_buffer *tx_info,
+                          struct al_eth_pkt *hal_pkt, struct sk_buff *skb) {
+  u32 mss = skb_shinfo(skb)->gso_size;
+
+  hal_pkt->l3_proto_idx = 0;
+  hal_pkt->l4_proto_idx = 0;
+  hal_pkt->meta = NULL;
+
+  if ((skb->ip_summed != CHECKSUM_PARTIAL) && !mss)
+    return 0;
+
+  if (!netdev_uses_dsa(tx_ring->netdev) && skb_transport_header_was_set(skb) &&
+      skb_network_offset(skb) >= 0 && skb_network_offset(skb) <= 255 &&
+      skb_network_header_len(skb) > 0 && skb_network_header_len(skb) <= 255) {
+    u8 l3_proto = 0;
+    u8 l4_proto = 0;
+
+    if (skb->protocol == htons(ETH_P_IP) &&
+        skb_network_offset(skb) + sizeof(struct iphdr) <= skb_headlen(skb)) {
+      u8 proto = ip_hdr(skb)->protocol;
+
+      if (proto == IPPROTO_TCP) {
+        l3_proto = AL_ETH_PROTO_ID_IPv4;
+        l4_proto = AL_ETH_PROTO_ID_TCP;
+      } else if (proto == IPPROTO_UDP && !mss) {
+        l3_proto = AL_ETH_PROTO_ID_IPv4;
+        l4_proto = AL_ETH_PROTO_ID_UDP;
+      }
+    } else if (skb->protocol == htons(ETH_P_IPV6) &&
+               skb_network_header_len(skb) == sizeof(struct ipv6hdr) &&
+               skb_network_offset(skb) + sizeof(struct ipv6hdr) <=
+                   skb_headlen(skb)) {
+      u8 nexthdr = ipv6_hdr(skb)->nexthdr;
+
+      if (nexthdr == IPPROTO_TCP) {
+        l3_proto = AL_ETH_PROTO_ID_IPv6;
+        l4_proto = AL_ETH_PROTO_ID_TCP;
+      } else if (nexthdr == IPPROTO_UDP && !mss) {
+        l3_proto = AL_ETH_PROTO_ID_IPv6;
+        l4_proto = AL_ETH_PROTO_ID_UDP;
+      }
     }
 
-    meta->words_valid = 4;
-    meta->l3_header_len = skb_network_header_len(skb);
-    meta->l3_header_offset = skb_network_offset(skb);
-    meta->l4_header_len = tcp_hdr(skb)->doff; /* this param needed only
-    for TSO */
-    meta->mss_idx_sel = 0; /* TODO: check how to select MSS */
-    meta->mss_val = skb_shinfo(skb)->gso_size;
-    hal_pkt->meta = meta;
-  } else
-    hal_pkt->meta = NULL;
+    if (l3_proto && l4_proto &&
+        (!mss || (skb_transport_offset(skb) >= 0 &&
+                  skb_transport_offset(skb) + sizeof(struct tcphdr) <=
+                      skb_headlen(skb)))) {
+      struct al_eth_meta_data *meta = &tx_ring->hal_meta;
+
+      memset(meta, 0, sizeof(*meta));
+      hal_pkt->l3_proto_idx = l3_proto;
+      hal_pkt->l4_proto_idx = l4_proto;
+
+      if (mss) {
+        hal_pkt->flags |= AL_ETH_TX_FLAGS_TSO | AL_ETH_TX_FLAGS_L4_CSUM;
+        if (l3_proto == AL_ETH_PROTO_ID_IPv4)
+          hal_pkt->flags |= AL_ETH_TX_FLAGS_IPV4_L3_CSUM;
+        meta->l4_header_len = tcp_hdr(skb)->doff;
+        meta->mss_val = mss;
+      } else {
+        hal_pkt->flags |=
+            AL_ETH_TX_FLAGS_L4_CSUM | AL_ETH_TX_FLAGS_L4_PARTIAL_CSUM;
+      }
+
+      meta->words_valid = 4;
+      meta->l3_header_len = skb_network_header_len(skb);
+      meta->l3_header_offset = skb_network_offset(skb);
+      hal_pkt->meta = meta;
+      return 0;
+    }
+  }
+
+  /* Fallback to software checksum for unsupported protocols or DSA frames */
+  if (skb->ip_summed == CHECKSUM_PARTIAL)
+    return skb_checksum_help(skb);
+
+  return 0;
 }
 
 /* Called with netif_tx_lock.
@@ -3653,9 +3904,9 @@ static netdev_tx_t al_eth_start_xmit(struct sk_buff *skb,
   struct al_eth_tx_buffer *tx_info;
   struct al_eth_pkt *hal_pkt;
   struct al_buf *al_buf;
-  u32 len, last_frag;
+  u32 len, last_frag, needed_descs;
   u16 next_to_use;
-  int i, qid;
+  int i, qid, nbufs = 0;
   struct al_eth_ring *tx_ring;
   struct netdev_queue *txq;
 
@@ -3665,67 +3916,102 @@ static netdev_tx_t al_eth_start_xmit(struct sk_buff *skb,
   tx_ring = &adapter->tx_ring[qid];
   txq = netdev_get_tx_queue(dev, qid);
 
-  len = skb_headlen(skb);
+  /*
+   * Linearize packets with more fragments than the UDMA descriptor limit
+   * or an empty linear head (UDMA encodes a 0-byte descriptor as 64 KiB).
+   */
+  if (unlikely(skb_shinfo(skb)->nr_frags > (AL_ETH_PKT_MAX_BUFS - 1) ||
+               !skb_headlen(skb))) {
+    if (skb_linearize(skb)) {
+      dev_kfree_skb_any(skb);
+      return NETDEV_TX_OK;
+    }
+  }
 
-  dma = dma_map_single(tx_ring->dev, skb->data, len, DMA_TO_DEVICE);
-  if (dma_mapping_error(tx_ring->dev, dma)) {
-    dev_kfree_skb(skb);
+  needed_descs = 1 + skb_shinfo(skb)->nr_frags +
+                 ((skb->ip_summed == CHECKSUM_PARTIAL ||
+                   skb_shinfo(skb)->gso_size)
+                      ? 1
+                      : 0);
+  next_to_use = tx_ring->next_to_use;
+  if (unlikely(al_udma_available_get(tx_ring->dma_q) < needed_descs ||
+               tx_ring->tx_buffer_info[next_to_use].skb != NULL)) {
+    netif_tx_stop_queue(txq);
+    smp_mb();
+    if (al_udma_available_get(tx_ring->dma_q) >= needed_descs &&
+        tx_ring->tx_buffer_info[next_to_use].skb == NULL) {
+      netif_tx_wake_queue(txq);
+    } else {
+      return NETDEV_TX_BUSY;
+    }
+  }
+
+  tx_info = &tx_ring->tx_buffer_info[next_to_use];
+  hal_pkt = &tx_info->hal_pkt;
+  memset(hal_pkt, 0, offsetof(struct al_eth_pkt, bufs));
+
+  /* set flags and meta data before DMA mapping (may call skb_checksum_help) */
+  hal_pkt->flags = AL_ETH_TX_FLAGS_INT;
+  if (unlikely(al_eth_tx_csum(tx_ring, tx_info, hal_pkt, skb))) {
+    dev_kfree_skb_any(skb);
     return NETDEV_TX_OK;
   }
 
-  next_to_use = tx_ring->next_to_use;
-  tx_info = &tx_ring->tx_buffer_info[next_to_use];
-  tx_info->skb = skb;
-  hal_pkt = &tx_info->hal_pkt;
+  len = skb_headlen(skb);
+  if (unlikely(!len || len > 0xffff)) {
+    dev_kfree_skb_any(skb);
+    return NETDEV_TX_OK;
+  }
 
-  /* set flags and meta data */
-  hal_pkt->flags = AL_ETH_TX_FLAGS_INT;
-  al_eth_tx_csum(tx_ring, tx_info, hal_pkt, skb);
+  dma = dma_map_single(tx_ring->dev, skb->data, len, DMA_TO_DEVICE);
+  if (dma_mapping_error(tx_ring->dev, dma)) {
+    dev_kfree_skb_any(skb);
+    return NETDEV_TX_OK;
+  }
 
   al_buf = hal_pkt->bufs;
-
   dma_unmap_addr_set(al_buf, addr, dma);
   dma_unmap_len_set(al_buf, len, len);
+  nbufs = 1;
 
   last_frag = skb_shinfo(skb)->nr_frags;
 
   for (i = 0; i < last_frag; i++) {
     const skb_frag_t *frag = &skb_shinfo(skb)->frags[i];
 
-    al_buf++;
-
     len = skb_frag_size(frag);
+    if (unlikely(!len))
+      continue;
+
+    al_buf = &hal_pkt->bufs[nbufs];
     dma = skb_frag_dma_map(tx_ring->dev, frag, 0, len, DMA_TO_DEVICE);
     if (dma_mapping_error(tx_ring->dev, dma))
       goto dma_error;
     dma_unmap_addr_set(al_buf, addr, dma);
     dma_unmap_len_set(al_buf, len, len);
+    nbufs++;
   }
 
-  hal_pkt->num_of_bufs = 1 + last_frag;
-  if (unlikely(last_frag > (AL_ETH_PKT_MAX_BUFS - 2))) {
-    int i;
-    netdev_err(adapter->netdev, "too much descriptors. last_frag %d!\n",
-               last_frag);
-    for (i = 0; i <= last_frag; i++)
-      netdev_err(adapter->netdev, "frag[%d]: addr:0x%llx, len 0x%x\n", i,
-                 (unsigned long long)hal_pkt->bufs[i].addr,
-                 hal_pkt->bufs[i].len);
-    BUG();
-  }
-  netdev_tx_sent_queue(txq, skb->len);
-
-  /*smp_wmb();*/ /* commit the item before incrementing the head */
-  tx_ring->next_to_use = AL_ETH_TX_RING_IDX_NEXT(tx_ring, next_to_use);
+  hal_pkt->num_of_bufs = nbufs;
 
   /* prepare the packet's descriptors to dma engine */
   tx_info->tx_descs = al_eth_tx_pkt_prepare(tx_ring->dma_q, hal_pkt);
+  if (unlikely(!tx_info->tx_descs))
+    goto dma_error;
+
+  tx_info->skb = skb;
+  tx_ring->next_to_use = AL_ETH_TX_RING_IDX_NEXT(tx_ring, next_to_use);
+
+  netdev_tx_sent_queue(txq, skb->len);
 
   /* stop the queue when no more space available, the packet can have up
    * to MAX_SKB_FRAGS + 1 buffers and a meta descriptor */
   if (unlikely(al_udma_available_get(tx_ring->dma_q) < (MAX_SKB_FRAGS + 2))) {
     dev_dbg(&adapter->pdev->dev, "%s stop queue %d\n", __func__, qid);
     netif_tx_stop_queue(txq);
+    smp_mb();
+    if (al_udma_available_get(tx_ring->dma_q) > AL_ETH_TX_WAKEUP_THRESH)
+      netif_tx_wake_queue(txq);
   }
 
   /* trigger the dma engine */
@@ -3734,23 +4020,18 @@ static netdev_tx_t al_eth_start_xmit(struct sk_buff *skb,
   return NETDEV_TX_OK;
 
 dma_error:
-  /* save value of frag that failed */
-  last_frag = i;
-
-  /* start back at beginning and unmap skb */
   tx_info->skb = NULL;
-  al_buf = hal_pkt->bufs;
-  dma_unmap_single(tx_ring->dev, dma_unmap_addr(al_buf, addr),
-                   dma_unmap_len(al_buf, len), DMA_TO_DEVICE);
-
-  /* unmap remaining mapped pages */
-  for (i = 0; i < last_frag; i++) {
-    al_buf++;
-    dma_unmap_page(tx_ring->dev, dma_unmap_addr(al_buf, addr),
-                   dma_unmap_len(al_buf, len), DMA_TO_DEVICE);
+  for (i = 0; i < nbufs; i++) {
+    al_buf = &hal_pkt->bufs[i];
+    if (i == 0)
+      dma_unmap_single(tx_ring->dev, dma_unmap_addr(al_buf, addr),
+                       dma_unmap_len(al_buf, len), DMA_TO_DEVICE);
+    else
+      dma_unmap_page(tx_ring->dev, dma_unmap_addr(al_buf, addr),
+                     dma_unmap_len(al_buf, len), DMA_TO_DEVICE);
   }
 
-  dev_kfree_skb(skb);
+  dev_kfree_skb_any(skb);
   return NETDEV_TX_OK;
 }
 
@@ -3850,6 +4131,7 @@ static const struct net_device_ops al_eth_netdev_ops = {
 #ifdef CONFIG_RFS_ACCEL
     .ndo_rx_flow_steer = al_eth_flow_steer,
 #endif
+    .ndo_features_check = al_eth_features_check,
     .ndo_set_features = al_set_features,
 };
 
@@ -3936,6 +4218,7 @@ static int al_eth_probe(struct pci_dev *pdev, const struct pci_device_id *ent) {
    * cancel it, also on ports with a PHY where it is never scheduled.
    */
   INIT_DELAYED_WORK(&adapter->link_status_task, al_eth_link_status_task);
+  INIT_WORK(&adapter->reset_task, al_eth_reset_task);
   hal_adapter = &adapter->hal_adapter;
   adapter->msg_enable = netif_msg_init(debug, DEFAULT_MSG_ENABLE);
 
@@ -4059,6 +4342,7 @@ static void al_eth_remove(struct pci_dev *pdev) {
     al_eth_sw_mdio_remove(adapter);
 
   unregister_netdev(dev);
+  cancel_work_sync(&adapter->reset_task);
 
   if (adapter->phy_exist)
     al_eth_sw_mdio_remove(adapter);
