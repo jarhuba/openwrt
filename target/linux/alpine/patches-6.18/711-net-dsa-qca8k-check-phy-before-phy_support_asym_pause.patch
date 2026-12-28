@@ -1,0 +1,29 @@
+From: Jaroslaw Huba <jarhuba@gmail.com>
+Subject: [PATCH] net: dsa: qca8k: guard phy_support_asym_pause() against NULL phy
+
+When a QCA8337 user port uses a fixed-link (for example, a cascaded
+second QCA8337 switch connected via SGMII on Netgear Nighthawk X10
+R9000, where port 6 of switch0 is a fixed-link DSA conduit for switch1),
+dev->phydev is NULL when dsa_user_open() invokes qca8k_port_enable().
+
+Calling phy_support_asym_pause(NULL) immediately causes a kernel NULL
+pointer dereference in phy_copy_pause_bits().
+
+Guard the call with a non-NULL check on phy.
+
+Signed-off-by: Jaroslaw Huba <jarhuba@gmail.com>
+---
+ drivers/net/dsa/qca/qca8k-common.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+--- a/drivers/net/dsa/qca/qca8k-common.c
++++ b/drivers/net/dsa/qca/qca8k-common.c
+@@ -784,7 +784,7 @@ int qca8k_port_enable(struct dsa_switch
+ 	qca8k_port_set_status(priv, port, 1);
+ 	priv->port_enabled_map |= BIT(port);
+ 
+-	if (dsa_is_user_port(ds, port))
++	if (dsa_is_user_port(ds, port) && phy)
+ 		phy_support_asym_pause(phy);
+ 
+ 	return 0;
