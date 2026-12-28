@@ -10,7 +10,9 @@ Custom OpenWrt `main` branch for **Netgear Nighthawk X10 R9000** (and compatible
 
 - **10G SFP+ & Dual Cascaded QCA8337 DSA Switches (`qca8k`):**
   - 10G SFP+ (`al_eth` MSI-X quirk + 64-bit byte counters) and all 6× GbE LAN + 1× GbE WAN ports across both cascaded QCA8337 switches (`switch0` + `switch1` NULL-PHY & `dsa,member=<1 0>` fix).
+  - **`al_eth` stability & automatic PCIe FLR recovery:** hardened TX checksum/TSO offload checks for DSA conduits/ICMPv6/IPv6 extensions (`al_eth_features_check` + `skb_checksum_help()` fallback), TX ring & NAPI SMP barrier fixes, and automatic `al_eth_function_reset()` FLR recovery from Group D UDMA `ABORT` (`M2S_STRM_COMPL_MISMATCH`) and `NETDEV WATCHDOG` timeouts (verified at **71 ms** live fault-injection recovery with MDIO & DSA promiscuous mode preserved, **945 Mbps** post-FLR `iperf3`, `0` drops).
   - **14 hardware-offloaded White + Amber port LEDs** (`qca8k` `netdev` trigger with `offloaded=1`) controllable via UCI/LuCI (`auto`, `steady`, `amber`, `white`, `off`).
+  - Official PR `#24057` / stock Netgear **NAND layout** (`ubi = 0x1ca80000`, `reserve = 16 MiB @ 0x1f000000`).
 - **Tri-Band Wi-Fi (`2.4 GHz` → `5 GHz` → `60 GHz` 802.11ad WiGig):**
   - Dual `ath10k` QCA9984 (`2.4 GHz` & `5 GHz`) with hwmon thermal sensors, **per-antenna `A1–A4` chainmask control** (non-contiguous chainmask patch + HT/VHT cap refresh for hardware repair/workaround), and on-device **Factory ART `board-2.bin` builder** (`r9000-art-bdf` — extracts & XOR-verifies this unit's own `/dev/mtd2` `ART` partition with zero proprietary blobs in git).
   - `wil6210` Sparrow B0 **60 GHz WiGig AP** (`backports-7.2` AP bring-up & boot warning fix), native Sparrow hardware LED (`led_id=2` via `led_classdev`), and on-demand **60 GHz link-loss watchdog** (`r9000-wigig-wd`, runs only while 60 GHz is enabled).
