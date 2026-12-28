@@ -246,6 +246,10 @@ struct al_eth_adapter {
   struct al_eth_adapter_params eth_hal_params;
 
   struct delayed_work link_status_task;
+  struct work_struct reset_task;
+  unsigned long state_flags;
+#define AL_ETH_STATE_RESETTING 0
+#define AL_ETH_STATE_NEED_FLR 1
   uint32_t link_poll_interval; /* task interval in mSec */
 
   bool serdes_init;
