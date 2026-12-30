@@ -1,0 +1,22 @@
+From: openwrt/mt76 PR #1229
+Subject: [PATCH] wifi: mt76: mt7996: disable preamble puncturing when channel is unpunctured
+
+Only set force_bitmap_ctrl = 2 in UNI_CMD_PP_EN_CTRL when
+chandef->punctured is non-zero, preventing MU-PP / DL OFDMA MCS 2
+lockups on clean unpunctured 5/6 GHz channels.
+
+Source: https://github.com/openwrt/mt76/pull/1229
+---
+diff --git a/mt7996/mcu.c b/mt7996/mcu.c
+index 73d107db9..037aac1b4 100644
+--- a/mt7996/mcu.c
++++ b/mt7996/mcu.c
+@@ -4845,7 +4845,7 @@ int mt7996_mcu_set_punct(struct mt7996_phy *phy)
+ 		.len = cpu_to_le16(sizeof(req) - 4),
+ 		.mgmt_mode = 1,
+ 		.band_idx = phy->mt76->band_idx,
+-		.force_bitmap_ctrl = 2,
++		.force_bitmap_ctrl = chandef->punctured ? 2 : 0,
+ 		.bitmap = cpu_to_le16(chandef->punctured),
+ 	};
+ 
