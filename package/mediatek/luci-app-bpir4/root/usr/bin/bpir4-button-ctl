@@ -105,6 +105,14 @@ run_action() {
 	none)
 		echo "noop"
 		;;
+	guest_24h)
+		if [ -x /usr/bin/guest-wifi-ctl ]; then
+			/usr/bin/guest-wifi-ctl toggle
+		else
+			echo "guest-wifi-ctl not found" >&2
+			return 1
+		fi
+		;;
 	led_night_toggle)
 		/usr/bin/bpir4-led-ctl toggle
 		/usr/bin/bpir4-led-ctl status
@@ -144,7 +152,7 @@ trigger)
 	btn="$2"
 	case "$btn" in
 	wps)
-		act="$(uci -q get bpir4.buttons.wps_action || echo led_night_toggle)"
+		act="$(uci -q get bpir4.buttons.wps_action || echo guest_24h)"
 		;;
 	quick)
 		act="$(uci -q get bpir4.buttons.quick_action || echo fan_test)"

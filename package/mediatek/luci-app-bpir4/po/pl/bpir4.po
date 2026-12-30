@@ -374,3 +374,6 @@ msgstr "%d bł."
 
 msgid "0 err"
 msgstr "0 bł."
+
+msgid "Toggle Guest Wi-Fi 2.4 GHz (24h synced)"
+msgstr "Przełącz Wi-Fi dla gości 2.4 GHz (24h, synchr.)"

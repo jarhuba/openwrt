@@ -131,6 +131,7 @@ function radioBandTitle(band) {
 function buttonActionLabel(act) {
 	var labels = {
 		'none': _('Disabled (no action)'),
+		'guest_24h': _('Toggle Guest Wi-Fi 2.4 GHz (24h synced)'),
 		'led_night_toggle': _('Toggle LED night mode'),
 		'wifi_all_toggle': _('Toggle all Wi-Fi radios'),
 		'wifi_6g_toggle': _('Toggle 6 GHz Wi-Fi'),

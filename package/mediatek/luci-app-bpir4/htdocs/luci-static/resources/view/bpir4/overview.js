@@ -384,7 +384,7 @@ return view.extend({
 		var servicesHost = E('div');
 
 		var actionChoices = [
-			'led_night_toggle', 'fan_test', 'wifi_all_toggle',
+			'guest_24h', 'led_night_toggle', 'fan_test', 'wifi_all_toggle',
 			'wifi_6g_toggle', 'wifi_5g_toggle', 'wifi_2g_toggle',
 			'wifi_reload', 'reboot', 'none'
 		];
@@ -398,7 +398,7 @@ return view.extend({
 			return E('select', { 'class': 'cbi-input-select' }, opts);
 		}
 
-		var wpsSelect = buildActionSelect((latestStatus.buttons || {}).wps_action || 'led_night_toggle');
+		var wpsSelect = buildActionSelect((latestStatus.buttons || {}).wps_action || 'guest_24h');
 		var quickSelect = buildActionSelect((latestStatus.buttons || {}).quick_action || 'fan_test');
 
 		function refreshAll(st, sto) {

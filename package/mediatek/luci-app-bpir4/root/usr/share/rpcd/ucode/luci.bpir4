@@ -675,7 +675,7 @@ function get_storage_full() {
 
 function is_valid_button_action(act) {
 	return index([
-		'none', 'led_night_toggle', 'wifi_all_toggle', 'wifi_6g_toggle',
+		'none', 'guest_24h', 'led_night_toggle', 'wifi_all_toggle', 'wifi_6g_toggle',
 		'wifi_5g_toggle', 'wifi_2g_toggle', 'fan_test', 'wifi_reload', 'reboot'
 	], act) >= 0;
 }
@@ -684,7 +684,7 @@ function get_buttons_config() {
 	let uci = cursor();
 	uci.load('bpir4');
 	return {
-		wps_action: uci.get('bpir4', 'buttons', 'wps_action') || 'led_night_toggle',
+		wps_action: uci.get('bpir4', 'buttons', 'wps_action') || 'guest_24h',
 		quick_action: uci.get('bpir4', 'buttons', 'quick_action') || 'fan_test'
 	};
 }
@@ -772,7 +772,7 @@ const methods = {
 	},
 
 	set_buttons_config: {
-		args: { wps_action: 'led_night_toggle', quick_action: 'fan_test' },
+		args: { wps_action: 'guest_24h', quick_action: 'fan_test' },
 		call: function(req) {
 			let cur = get_buttons_config();
 			let wps_act = req.args?.wps_action ?? cur.wps_action;

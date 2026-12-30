@@ -126,3 +126,6 @@ msgstr ""
 
 msgid "Test Fan (5s @ 100%)"
 msgstr ""
+
+msgid "Toggle Guest Wi-Fi 2.4 GHz (24h synced)"
+msgstr ""
