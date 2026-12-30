@@ -5,7 +5,7 @@
 if [ ! -f /etc/config/ax6000 ]; then
 	cat > /etc/config/ax6000 <<'EOF'
 config buttons 'buttons'
-	option mesh_action 'led_night'
+	option mesh_action 'guest_24h'
 	option quick_action 'wifi_5g'
 EOF
 fi

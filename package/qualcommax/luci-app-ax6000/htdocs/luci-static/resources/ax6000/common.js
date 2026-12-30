@@ -95,7 +95,7 @@ function triggerButton(button, action) {
 
 function setButtonsConfig(meshAction, quickAction) {
 	return L.resolveDefault(callSetButtonsConfig(
-		meshAction || 'led_night',
+		meshAction || 'guest_24h',
 		quickAction || 'wifi_5g'
 	), { ok: false });
 }
@@ -106,6 +106,7 @@ function rebootDevice() {
 
 function getButtonActions() {
 	return [
+		{ id: 'guest_24h',  label: _('Guest Wi-Fi 2.4 GHz (24h synced)') },
 		{ id: 'led_night',  label: _('LED Night Mode (toggle front LEDs)') },
 		{ id: 'wifi_5g',    label: _('Wi-Fi 5 GHz On/Off (QCN9024 4\u00d74)') },
 		{ id: 'wifi_all',   label: _('All Main Wi-Fi On/Off (5 GHz + 2.4 GHz)') },
@@ -775,6 +776,15 @@ function renderRouterSVG(status, callbacks) {
 				color: '#34d399',
 				bg: 'rgba(16,185,129,0.18)'
 			};
+		case 'guest_24h':
+			var gw = status.guest_wifi || {};
+			return {
+				shortName: _('Guest 24h'),
+				stateText: gw.active ? _('ON') : _('OFF'),
+				active: !!gw.active,
+				color: '#22c55e',
+				bg: 'rgba(34,197,94,0.18)'
+			};
 		case 'wps':
 			return {
 				shortName: 'WPS PBC',
@@ -806,7 +816,7 @@ function renderRouterSVG(status, callbacks) {
 		{
 			key: 'mesh',
 			hwLabel: 'MESH / GPIO38',
-			action: btnCfg.mesh_action || 'led_night',
+			action: btnCfg.mesh_action || 'guest_24h',
 			x: 142, y: 290, w: 286, h: 42
 		},
 		{

@@ -653,6 +653,7 @@ function get_services(ubus) {
 }
 
 const VALID_BUTTON_ACTIONS = [
+	'guest_24h',
 	'led_night',
 	'wifi_5g',
 	'wifi_all',
@@ -669,7 +670,7 @@ function is_valid_button_action(act) {
 
 function get_buttons_config() {
 	let cfg = {
-		mesh_action: 'led_night',
+		mesh_action: 'guest_24h',
 		quick_action: 'wifi_5g'
 	};
 
@@ -689,6 +690,31 @@ function get_buttons_config() {
 	return cfg;
 }
 
+function get_guest_wifi_status() {
+	let active = false;
+	let expiry = read_int('/etc/guest-wifi.expiry') || 0;
+	let now = time();
+	try {
+		let uci = cursor();
+		let iface = 'guest_2g';
+		if (uci.load('guest_wifi')) {
+			let v = uci.get('guest_wifi', 'guest', 'iface');
+			if (v)
+				iface = v;
+		}
+		if (uci.load('wireless')) {
+			let dis = uci.get('wireless', iface, 'disabled');
+			if (dis != null && dis != '1')
+				active = true;
+		}
+	} catch (e) {}
+	return {
+		active,
+		expiry,
+		remaining_s: (active && expiry > now) ? (expiry - now) : 0
+	};
+}
+
 const methods = {
 	get_status: {
 		call: function() {
@@ -701,6 +727,7 @@ const methods = {
 				leds,
 				leds_night_mode: access('/var/run/ax6000-leds.state') ? true : false,
 				buttons: get_buttons_config(),
+				guest_wifi: get_guest_wifi_status(),
 				ports: get_ports(leds),
 				thermals,
 				radios: get_radios(thermals.wifi_sensors, ubus),
@@ -768,7 +795,7 @@ const methods = {
 
 	set_buttons_config: {
 		args: {
-			mesh_action: 'led_night',
+			mesh_action: 'guest_24h',
 			quick_action: 'wifi_5g'
 		},
 		call: function(req) {

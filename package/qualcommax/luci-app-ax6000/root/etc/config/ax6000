@@ -1,3 +1,3 @@
 config buttons 'buttons'
-	option mesh_action 'led_night'
+	option mesh_action 'guest_24h'
 	option quick_action 'wifi_5g'

@@ -447,6 +447,8 @@ return view.extend({
 				return msg.indexOf('disabled') >= 0 ? _('AIoT Wi-Fi radio disabled.') : _('AIoT Wi-Fi radio enabled.');
 			case 'librespeed':
 				return msg.indexOf('stopped') >= 0 ? _('LibreSpeed server stopped.') : _('LibreSpeed server started.');
+			case 'guest_24h':
+				return msg.indexOf('disabled') >= 0 ? _('Guest Wi-Fi 24h disabled.') : _('Guest Wi-Fi 24h enabled.');
 			case 'wps':
 				return _('WPS pairing started.');
 			case 'reboot':
@@ -513,7 +515,7 @@ return view.extend({
 		};
 
 		var initBtns = (initial && initial.buttons) || {
-			mesh_action: 'led_night',
+			mesh_action: 'guest_24h',
 			quick_action: 'wifi_5g'
 		};
 		var actionOpts = ax6000.getButtonActions();
@@ -527,7 +529,7 @@ return view.extend({
 			}));
 		}
 
-		var meshSelect = buildActionSelect(initBtns.mesh_action || 'led_night');
+		var meshSelect = buildActionSelect(initBtns.mesh_action || 'guest_24h');
 		var quickSelect = buildActionSelect(initBtns.quick_action || 'wifi_5g');
 		var btnSaveNote = E('span', { 'class': 'ax6000-btn-save-note' }, '');
 

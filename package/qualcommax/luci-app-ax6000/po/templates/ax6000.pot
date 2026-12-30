@@ -465,3 +465,15 @@ msgstr ""
 
 msgid "external antennas"
 msgstr ""
+
+msgid "Guest Wi-Fi 2.4 GHz (24h synced)"
+msgstr ""
+
+msgid "Guest 24h"
+msgstr ""
+
+msgid "Guest Wi-Fi 24h enabled."
+msgstr ""
+
+msgid "Guest Wi-Fi 24h disabled."
+msgstr ""

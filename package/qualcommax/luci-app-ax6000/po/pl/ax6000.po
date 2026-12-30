@@ -474,3 +474,15 @@ msgstr "kl."
 
 msgid "external antennas"
 msgstr "anten zewn."
+
+msgid "Guest Wi-Fi 2.4 GHz (24h synced)"
+msgstr "Wi-Fi dla gości 2.4 GHz (24h, synchr.)"
+
+msgid "Guest 24h"
+msgstr "Goście 24h"
+
+msgid "Guest Wi-Fi 24h enabled."
+msgstr "Włączono Wi-Fi dla gości (24h)."
+
+msgid "Guest Wi-Fi 24h disabled."
+msgstr "Wyłączono Wi-Fi dla gości."

@@ -145,6 +145,15 @@ action_librespeed() {
 	fi
 }
 
+action_guest_24h() {
+	if [ -x /usr/bin/guest-wifi-ctl ]; then
+		/usr/bin/guest-wifi-ctl toggle
+		return $?
+	fi
+	echo "guest-wifi-ctl not found" >&2
+	return 1
+}
+
 action_wps() {
 	local count=0
 	for sock in /var/run/hostapd/*; do
@@ -179,6 +188,9 @@ run_action() {
 	librespeed)
 		action_librespeed
 		;;
+	guest_24h)
+		action_guest_24h
+		;;
 	wps)
 		action_wps
 		;;
@@ -201,7 +213,7 @@ trigger)
 	case "$btn" in
 	mesh)
 		act="$(uci -q get ax6000.buttons.mesh_action)"
-		[ -n "$act" ] || act="led_night"
+		[ -n "$act" ] || act="guest_24h"
 		run_action "$act"
 		;;
 	quick)
