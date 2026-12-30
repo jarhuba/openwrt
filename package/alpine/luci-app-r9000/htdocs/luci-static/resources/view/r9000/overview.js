@@ -152,7 +152,7 @@ function renderPortsTable(status) {
 
 function renderServicesGrid(status) {
 	var svcs = status.services || {};
-	var host = window.location.hostname || '192.168.1.11';
+	var host = window.location.hostname || '192.168.1.1';
 	var defs = [
 		{ key: 'ksmbd',    title: 'SMB NAS (ksmbd)',     sub: '\\\\' + host + '\\Media', href: null },
 		{ key: 'minidlna', title: 'DLNA (miniDLNA)',     sub: 'http://' + host + ':8200', href: 'http://' + host + ':8200' },
