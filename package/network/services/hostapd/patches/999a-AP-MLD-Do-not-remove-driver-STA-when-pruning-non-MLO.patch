@@ -31,7 +31,7 @@ Signed-off-by: Alvin Chang <alvin.chang@gmail.com>
 
 --- a/src/ap/sta_info.c
 +++ b/src/ap/sta_info.c
-@@ -286,12 +286,36 @@ void ap_free_sta(struct hostapd_data *ha
+@@ -406,12 +406,38 @@ void ap_free_sta(struct hostapd_data *ha
  #endif /* CONFIG_NO_VLAN */
  	int set_beacon = 0;
  	bool remove = true;
@@ -71,7 +71,7 @@ Signed-off-by: Alvin Chang <alvin.chang@gmail.com>
  
  	if (sta->wds_vlan_id) {
  		int ifname_id = sta->wds_vlan_id;
-@@ -326,11 +350,14 @@ void ap_free_sta(struct hostapd_data *ha
+@@ -442,11 +468,14 @@ void ap_free_sta(struct hostapd_data *ha
  					    ifname_id, 0);
  	}
  
