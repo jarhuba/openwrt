@@ -361,7 +361,7 @@ function renderLedsTable(status) {
 
 function renderServicesGrid(status) {
 	var svcs = status.services || {};
-	var host = window.location.hostname || '192.168.1.12';
+	var host = window.location.hostname || '192.168.1.1';
 	var defs = [
 		{ key: 'librespeed-go', title: 'LibreSpeed (LAN Speedtest)', sub: 'http://' + host + ':8989', href: 'http://' + host + ':8989', external: true },
 		{ key: 'ttyd',          title: _('Web Terminal (ttyd)'),     sub: 'http://' + host + ':7681', href: 'http://' + host + ':7681', external: true },
